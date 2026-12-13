@@ -1,6 +1,6 @@
 # ADR-0028: Bind Execution Tenant to Authenticated Gateway Identity
 
-**Status:** Proposed — P0 security decision; implementation blocked pending acceptance  
+**Status:** Accepted — implementation committed; CI and full regression verification pending  
 **Date:** 2026-12-13  
 **Scope:** All public inference execution routes in `gateway-runtime`.
 
@@ -19,7 +19,7 @@ Therefore a caller with a valid key can potentially cause execution to be attrib
 
 ## Decision
 
-**Proposed: the authenticated identity is the sole authority for effective tenant context. Request-body tenant fields are compatibility assertions only.**
+**Accepted: the authenticated identity is the sole authority for effective tenant context. Request-body tenant fields are compatibility assertions only.**
 
 For every execution route:
 
@@ -49,7 +49,16 @@ This ADR binds tenant context to the currently available API-key identity mappin
 - Cache keys and rate-limit partitions must use the same effective tenant context.
 - A dedicated authorization error is added to the frozen v1 error union through the ADR-0001 additive-extension process.
 
-## Required implementation and verification
+## Implementation and verification
+
+Implemented on the Phase 0 branch:
+
+- Added `FORBIDDEN` to the additive `GatewayErrorCode` union and mapped it to HTTP 403.
+- Added shared `resolveAuthenticatedTenant()` in the middleware package. Supplied body fields must match authenticated fields; omitted child scope is inherited from the authenticated identity; caller-supplied scope not granted by the key is rejected.
+- Applied the helper in non-streaming middleware, streaming route and pipeline route. Cache lookup and downstream execution now receive the effective authenticated tenant.
+- Added regression tests for cross-organization mismatch on all three routes, child-scope widening, and authenticated child-scope inheritance.
+
+Remaining verification: run package and repository-wide format, dependency graph, lint, typecheck, coverage tests and build; inspect results and address any failures before closing this ADR.
 
 - Introduce one shared helper for resolving and validating effective tenant context; avoid three independent implementations.
 - Update non-streaming, streaming and pipeline routes to use that helper before any cache lookup, provider call or spend operation.
