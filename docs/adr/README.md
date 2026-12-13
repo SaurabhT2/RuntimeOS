@@ -1,6 +1,6 @@
 # Architecture Decision Records — Index
 
-Twenty-seven ADRs are on record, spanning EM-0 through EM-10 (plus the
+Twenty-eight ADRs are on record, spanning EM-0 through EM-10 (plus the
 EM-10 Engineering Rework), plus one roadmap recommendation (0027) filed
 during the v1.2 documentation-completion pass rather than by an
 engineering milestone.
@@ -66,6 +66,12 @@ Proposed/Draft ADR including it.
 | [0019](0019-milestone-8-definition-conflict.md)                            | Architecture §38.2's "Milestone 8" and the Engineering Blueprint's "EM-8" name incompatible scopes                   | Flags that Architecture §38.2's Milestone 8 (pass-through skeleton only) and the Engineering Blueprint's EM-8 (full Wave 6–7 integration — architecture Milestones 8, 9, 10, and 11's content combined) are not the same scope despite sharing a number. Raised by the EM-8 Independent Architecture & Engineering Review, Finding 3.                                                                       |
 | [0020](0020-runtime-profile-read-sites-gap.md)                             | Architecture §37.4's Runtime Profile read sites 3 and 4, and its `streaming`/`timeoutMs` claim, remain unimplemented | Flags that two of §37.4's four Runtime Profile read sites (Policy Engine lifecycle-state filtering; Circuit Breaker/`maxFallbacks` aggressiveness) have no data path across `StrategyDecision`'s frozen boundary, and that `RuntimeProfile`'s own schema (§37.2) has no field mapping cleanly onto §37.4's `streaming`/`timeoutMs` claim. Raised by the EM-9 Independent Architecture & Engineering Review. |
 | [0025](0025-budget-enforcer-provider-id-and-exclusion-gap.md)              | `BudgetEnforcer.evaluate`'s `providerId` parameter, and `forcedProviderExclusion`'s missing carrier to Policy Engine | Flags that architecture §43.2's `evaluate(tenant, plannedCostUsd, providerId)` assumes a provider is already chosen at a pipeline position (§43.3) where none is yet, and that `BudgetDecision.forcedProviderExclusion` has no field on the frozen `StrategyDecision` (§30.3) to travel through to reach Policy Engine — computed correctly, not yet enforceable. Raised during EM-10.                      |
+
+## Proposed — implementation gaps
+
+| ADR | Title | Description |
+| --- | --- | --- |
+| [0028](0028-authenticated-tenant-binding.md) | Bind Execution Tenant to Authenticated Gateway Identity | P0 security decision: treat request-body tenant fields as compatibility assertions and derive effective tenant scope from the authenticated gateway identity across execute, stream and pipeline routes. |
 
 ## Proposed — roadmap recommendation (not an implementation gap)
 
