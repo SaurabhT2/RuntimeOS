@@ -144,7 +144,7 @@ describe("MiddlewarePipeline.run", () => {
     expect(downstream).not.toHaveBeenCalled();
   });
 
-  it("inherits authenticated child scope when the compatible v1 body supplies only organization", async () =>
+  it("inherits authenticated child scope when the compatible v1 body supplies only organization", async () => {
     const telemetry = fakeTelemetry();
     const scopedTenant = {
       organizationId: "org-1",
@@ -168,7 +168,7 @@ describe("MiddlewarePipeline.run", () => {
     expect(downstream).toHaveBeenCalledTimes(1);
   });
 
-  it("never caches a streaming request's response, so downstream is called every time", async () =>
+  it("never caches a streaming request's response, so downstream is called every time", async () => {
     const pipeline = buildPipeline();
     const downstream = vi.fn(async () => res());
     const streamingReq = req({ constraints: { streaming: true } });
