@@ -31,6 +31,23 @@ describe("POST /v1/execute", () => {
     expect(typeof body.requestId).toBe("string");
   });
 
+  it("returns 403 and does not execute when the body tenant differs from the authenticated tenant", async () => {
+    server = await startTestDispatchServer();
+    const res = await fetch(`${server.baseUrl}/v1/execute`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-key-org-1" },
+      body: JSON.stringify({
+        task: "summarization",
+        input: { text: "must not execute cross-tenant" },
+        tenant: { organizationId: "org-2" },
+      }),
+    });
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe("FORBIDDEN");
+    expect(body.error.message).not.toContain("org-2");
+  });
+
   it("returns 401 for a missing API key", async () => {
     server = await startTestDispatchServer();
     const res = await fetch(`${server.baseUrl}/v1/execute`, {
