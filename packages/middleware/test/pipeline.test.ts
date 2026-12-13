@@ -120,7 +120,31 @@ describe("MiddlewarePipeline.run", () => {
     expect(downstream).not.toHaveBeenCalled();
   });
 
-  it("inherits authenticated child scope when the compatible v1 body supplies only organization", async () => {
+  it("rejects a caller-supplied child scope that is not granted by the API key", async () => {
+    const telemetry = fakeTelemetry();
+    const pipeline = new MiddlewarePipeline({
+      auth: new AuthMiddleware({
+        keys: [{ apiKey: VALID_KEY, tenant: { organizationId: "org-1" }, role: "member" }],
+        telemetry,
+      }),
+      rateLimit: new RateLimitMiddleware({ requestsPerWindow: 60, telemetry }),
+      cache: new CacheMiddleware({ telemetry }),
+    });
+    const downstream = vi.fn(async () => res());
+
+    await expect(
+      pipeline.run(
+        req({ tenant: { organizationId: "org-1", workspaceId: "ws-not-granted" } }),
+        VALID_KEY,
+        downstream,
+      ),
+    ).rejects.toSatisfy(
+      (error: unknown) => isGatewayError(error) && error.code === "FORBIDDEN",
+    );
+    expect(downstream).not.toHaveBeenCalled();
+  });
+
+  it("inherits authenticated child scope when the compatible v1 body supplies only organization", async () =>
     const telemetry = fakeTelemetry();
     const scopedTenant = {
       organizationId: "org-1",
