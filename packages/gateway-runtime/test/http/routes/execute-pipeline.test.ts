@@ -36,7 +36,23 @@ describe("POST /v1/execute/pipeline", () => {
     expect(typeof body.totalLatencyMs).toBe("number");
   });
 
-  it("returns a serialized GatewayError (not a raw exception) for a required step's failure", async () => {
+  it("returns 403 and does not start pipeline steps for an unauthorized body tenant", async () => {
+    server = await startTestDispatchServer();
+    const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-key-org-1" },
+      body: JSON.stringify({
+        id: "cross-tenant-pipeline",
+        tenant: { organizationId: "org-2" },
+        steps: [{ id: "s1", task: "summarization", input: { text: "must not execute" } }],
+      }),
+    });
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe("FORBIDDEN");
+  });
+
+  it("returns a serialized GatewayError (not a raw exception) for a required step's failure", async () =>
     server = await startTestDispatchServer(
       {},
       {
