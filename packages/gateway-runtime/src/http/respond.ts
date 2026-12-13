@@ -1,11 +1,11 @@
 import type { ServerResponse } from "node:http";
 import { GatewayError, isGatewayError, type GatewayErrorCode } from "@ai-gateway/core-contracts";
 
-/** `GatewayErrorCode` → HTTP status. Every non-2xx response body this gateway ever sends is a serialized `GatewayError` (architecture §19.1/§19.3), never a raw stack trace or exception message. */
 const STATUS_BY_CODE: Record<GatewayErrorCode, number> = {
   INVALID_TASK: 400,
   INVALID_SCHEMA: 400,
   CREDENTIAL_INVALID: 401,
+  FORBIDDEN: 403,
   CREDENTIAL_NOT_FOUND: 424,
   RATE_LIMITED: 429,
   TIMEOUT: 504,
@@ -13,11 +13,6 @@ const STATUS_BY_CODE: Record<GatewayErrorCode, number> = {
   CONTENT_FILTERED: 422,
   ALL_PROVIDERS_UNAVAILABLE: 503,
   INTERNAL_ERROR: 500,
-  // EM-10 (architecture §43): 402 Payment Required — the literal,
-  // conventional HTTP status for exactly this scenario, and deliberately
-  // distinct from ALL_PROVIDERS_UNAVAILABLE's 503 (no provider was ever
-  // unavailable; a policy decision was made before any was tried) and
-  // RATE_LIMITED's 429 (a provider-side signal, not a spend-policy one).
   BUDGET_EXCEEDED: 402,
 };
 
