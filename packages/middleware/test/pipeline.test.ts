@@ -109,7 +109,42 @@ describe("MiddlewarePipeline.run", () => {
     expect(downstream).toHaveBeenCalledTimes(1);
   });
 
-  it("never caches a streaming request's response, so downstream is called every time", async () => {
+  it("rejects a body tenant mismatch before cache lookup or downstream execution", async () => {
+    const pipeline = buildPipeline();
+    const downstream = vi.fn(async () => res());
+    await expect(
+      pipeline.run(req({ tenant: { organizationId: "org-2" } }), VALID_KEY, downstream),
+    ).rejects.toSatisfy(
+      (error: unknown) => isGatewayError(error) && error.code === "FORBIDDEN",
+    );
+    expect(downstream).not.toHaveBeenCalled();
+  });
+
+  it("inherits authenticated child scope when the compatible v1 body supplies only organization", async () => {
+    const telemetry = fakeTelemetry();
+    const scopedTenant = {
+      organizationId: "org-1",
+      workspaceId: "ws-authenticated",
+      projectId: "project-authenticated",
+    };
+    const pipeline = new MiddlewarePipeline({
+      auth: new AuthMiddleware({
+        keys: [{ apiKey: VALID_KEY, tenant: scopedTenant, role: "member" }],
+        telemetry,
+      }),
+      rateLimit: new RateLimitMiddleware({ requestsPerWindow: 60, telemetry }),
+      cache: new CacheMiddleware({ telemetry }),
+    });
+    const downstream = vi.fn(async (request: ExecuteRequest) => {
+      expect(request.tenant).toEqual(scopedTenant);
+      return res();
+    });
+
+    await pipeline.run(req({ tenant: { organizationId: "org-1" } }), VALID_KEY, downstream);
+    expect(downstream).toHaveBeenCalledTimes(1);
+  });
+
+  it("never caches a streaming request's response, so downstream is called every time", async () =>
     const pipeline = buildPipeline();
     const downstream = vi.fn(async () => res());
     const streamingReq = req({ constraints: { streaming: true } });
