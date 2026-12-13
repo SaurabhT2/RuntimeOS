@@ -52,7 +52,7 @@ describe("POST /v1/execute/pipeline", () => {
     expect(body.error.code).toBe("FORBIDDEN");
   });
 
-  it("returns a serialized GatewayError (not a raw exception) for a required step's failure", async () =>
+  it("returns a serialized GatewayError (not a raw exception) for a required step's failure", async () => {
     server = await startTestDispatchServer(
       {},
       {
