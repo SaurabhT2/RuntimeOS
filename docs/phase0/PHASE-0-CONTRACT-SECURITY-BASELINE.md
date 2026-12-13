@@ -1,6 +1,6 @@
 # Phase 0 — Contract, Architecture and Security Baseline
 
-**Status:** Source audit complete; architecture decisions proposed, implementation not yet changed  
+**Status:** Source audit complete; tenant-binding ADR accepted and implementation committed; CI/full regression verification pending  
 **Baseline:** `main` at `7983c94fe4f78b687671b28be25bbd880d278aa4`  
 **Work branch:** `assessment/independent-inference-gateway-baseline`  
 **Scope:** Public contracts, HTTP routes, tenant identity, credential ownership/precedence, execution metadata, open ADRs and threat model.
@@ -13,7 +13,7 @@ Phase 0 confirms that RuntimeOS has a small, well-defined public HTTP surface an
 
 This is a P0 security finding, not merely a future enhancement. The request tenant must become a compatibility assertion, never an authority source.
 
-No runtime source files or production configuration were changed in this Phase 0 audit.
+The initial audit changed no runtime source. A follow-on implementation commit now enforces the accepted tenant-binding decision; no production configuration or deployment was changed.
 
 ## 2. Verified public API inventory
 
@@ -214,12 +214,12 @@ This section does not silently ratify existing Proposed ADRs. The Architecture R
 | Public route inventory grounded in route registration | Complete | Four registered routes documented; deferred routes explicitly listed. |
 | Request/response/error/SSE/pipeline contracts mapped | Complete | Zod/type source files identified and summarized. |
 | v1 compatibility approach documented | Recommendation recorded | Requires ADR approval before contract edits. |
-| Tenant identity and authorization semantics defined | Blocked on decision | P0 tenant-body/auth-context mismatch documented; create ADR and regression tests before Phase 1 external exposure. |
+| Tenant identity and authorization semantics defined | Implemented in code; verification pending | ADR-0028 accepted; shared tenant resolver applied to execute, stream and pipeline. Body mismatch returns 403; omitted child scope inherits authenticated scope. |
 | Credential precedence and owner semantics documented | Recommendation recorded | Existing order documented; BYOK-required and no-fallback semantics need ADR. |
 | Execution metadata requirements documented | Complete as target | Extend only through approved additive contracts/internal records. |
 | Open ADRs reviewed | Complete as inventory | Decisions remain with Architecture Review Board. |
 | Threat model and security test plan documented | Complete as baseline | Convert to executable tests in the implementation cycle. |
-| No unresolved P0 ambiguity before durable control-plane work | Not yet met | Tenant binding, principal identity and credential ownership ADRs must be accepted. |
+| No unresolved P0 ambiguity before durable control-plane work | Partially met | Tenant binding is decided and implemented. Application/service principal and credential ownership policy remain separate design decisions. |
 
 ## 10. Security regression tests required before proceeding
 
@@ -242,6 +242,20 @@ RuntimeOS owns inference execution, identity enforcement, provider/credential se
 
 The first consumer integration must prove that a separate application can authenticate and invoke RuntimeOS without RuntimeOS knowing the application's domain.
 
-## 12. Verification boundary
+## 12. Implementation update — authenticated tenant binding
+
+ADR-0028 has been accepted and implemented on this branch:
+
+- `FORBIDDEN` is an additive gateway error mapped to HTTP 403.
+- Shared `resolveAuthenticatedTenant()` validates every supplied body tenant field against the API-key identity and returns the complete authenticated tenant context.
+- Omitted workspace/project/user identifiers are inherited from authentication. A caller cannot introduce a child scope not granted by the key.
+- Non-streaming middleware uses the effective tenant for cache lookup, downstream execution and cache storage.
+- Streaming validates the tenant before opening the SSE response and passes the effective tenant to the orchestrator.
+- Pipeline execution validates once at the pipeline boundary and passes the effective tenant to every step through the pipeline orchestrator.
+- Regression tests cover cross-organization mismatch on all three routes, unauthorized child-scope widening, and inheritance of authenticated child scope.
+
+CI and full repository verification remain pending. Do not treat this implementation as release-certified until formatting, dependency graph, lint, typecheck, tests with coverage and build all pass.
+
+## 13. Verification boundary
 
 This document is based on source inspection of the named `main` baseline and the repository's ADRs. It does not claim local test execution, live provider validation, load/security testing or deployment certification. Those remain explicit implementation and verification tasks.
