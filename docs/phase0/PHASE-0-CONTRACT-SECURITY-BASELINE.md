@@ -1,6 +1,6 @@
 # Phase 0 — Contract, Architecture and Security Baseline
 
-**Status:** Source audit complete; ADR-0028 tenant binding implemented and final-head CI passed (run #49196375879). ADRs 0029 (application/service principal model) and 0030 (default-deny authorization matrix) remain proposed.  
+**Status:** Source audit complete; ADR-0028 tenant binding implemented and standard CI passed on branch head `6754fba7cf79409f409b4fd96794a66fd5173fd1` (run #49197003644). ADRs 0029 (application/service principal model) and 0030 (default-deny authorization matrix) remain proposed.  
 **Baseline:** `main` at `7983c94fe4f78b687671b28be25bbd880d278aa4`  
 **Work branch:** `assessment/independent-inference-gateway-baseline`  
 **Scope:** Public contracts, HTTP routes, tenant identity, credential ownership/precedence, execution metadata, open ADRs and threat model.
@@ -212,7 +212,7 @@ This section does not silently ratify existing Proposed ADRs. The Architecture R
 | Public route inventory grounded in route registration        | Complete                                  | Four registered routes documented; deferred routes explicitly listed.                                                                                           |
 | Request/response/error/SSE/pipeline contracts mapped         | Complete                                  | Zod/type source files identified and summarized.                                                                                                                |
 | v1 compatibility approach documented                         | Recommendation recorded                   | Requires ADR approval before contract edits.                                                                                                                    |
-| Tenant identity and authorization semantics defined          | Implemented in code; verification pending | ADR-0028 accepted; shared tenant resolver applied to execute, stream and pipeline. Body mismatch returns 403; omitted child scope inherits authenticated scope. |
+| Tenant identity and authorization semantics defined          | Implemented and CI-verified | ADR-0028 accepted; shared tenant resolver applied to execute, stream and pipeline. Body mismatch returns 403; omitted child scope inherits authenticated scope. Final-head standard CI run #49197003644 passed. |
 | Credential precedence and owner semantics documented         | Recommendation recorded                   | Existing order documented; BYOK-required and no-fallback semantics need ADR.                                                                                    |
 | Execution metadata requirements documented                   | Complete as target                        | Extend only through approved additive contracts/internal records.                                                                                               |
 | Open ADRs reviewed                                           | Complete as inventory                     | Decisions remain with Architecture Review Board.                                                                                                                |
@@ -252,7 +252,7 @@ ADR-0028 has been accepted and implemented on this branch:
 - Pipeline execution validates once at the pipeline boundary and passes the effective tenant to every step through the pipeline orchestrator.
 - Regression tests cover cross-organization mismatch on all three routes, unauthorized child-scope widening, and inheritance of authenticated child scope.
 
-CI and full repository verification remain pending. Do not treat this implementation as release-certified until formatting, dependency graph, lint, typecheck, tests with coverage and build all pass.
+The final-head standard CI run #49197003644 passed formatting, workspace build, dependency graph/boundary checks, lint, typecheck and tests with coverage. This is repository CI verification only; it does not constitute live-provider validation, load/security testing, operational readiness or production release certification.
 
 ## 13. Verification boundary
 
