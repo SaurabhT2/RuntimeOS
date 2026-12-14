@@ -1,6 +1,6 @@
 # Phase 0 — Contract, Architecture and Security Baseline
 
-**Status:** Source audit complete; ADR-0028 tenant binding implemented and standard CI passed on branch head `6754fba7cf79409f409b4fd96794a66fd5173fd1` (run #49197003644). ADRs 0029 (application/service principal model) and 0030 (default-deny authorization matrix) remain proposed.  
+**Status:** Source audit complete; ADR-0028 tenant binding implemented and standard CI passed on source head `6754fba7cf79409f409b4fd96794a66fd5173fd1` (run #49197003644). ADRs 0029–0032 remain proposed and are not implementation authorization. Latest branch changes are documentation-only and awaiting fresh standard CI.  
 **Baseline:** `main` at `7983c94fe4f78b687671b28be25bbd880d278aa4`  
 **Work branch:** `assessment/independent-inference-gateway-baseline`  
 **Scope:** Public contracts, HTTP routes, tenant identity, credential ownership/precedence, execution metadata, open ADRs and threat model.
