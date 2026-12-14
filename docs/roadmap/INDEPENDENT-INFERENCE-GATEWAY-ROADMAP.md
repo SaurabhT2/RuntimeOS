@@ -156,7 +156,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 
 ### Phase 1 — Durable persistence and key management
 
-**Status:** Design baseline documented. The provider-neutral envelope-encryption primitive, async-compatible credential encryption path, and bootstrap injection seam are implemented on the draft branch with integration tests. Durable database/KMS adapters, migrations, explicit production-profile enforcement and operational verification remain outstanding. No database or KMS target has been selected or provisioned. See [Phase 1 Durable State Design](../phase1/PHASE-1-DURABLE-STATE-DESIGN.md).
+**Status:** Design baseline documented. The provider-neutral envelope-encryption primitive, async-compatible credential encryption path, bootstrap injection seam, and compare-and-swap credential envelope rotation are implemented on the draft branch with integration tests. Durable database/KMS adapters, migrations, explicit production-profile enforcement and operational verification remain outstanding. No database or KMS target has been selected or provisioned. See [Phase 1 Durable State Design](../phase1/PHASE-1-DURABLE-STATE-DESIGN.md).
 
 **Objective:** Remove production dependence on process-local storage for security-sensitive and financially significant state.
 
@@ -164,7 +164,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 
 - Implement durable PostgreSQL adapters behind the existing storage interfaces for credentials, model registry, configuration/policies and budget ledger.
 - Define schema migrations, indexes, tenant-scoped uniqueness, transaction boundaries and backup/restore procedures.
-- Implement a provider-neutral envelope-encryption boundary for provider credentials. The primitive now uses a fresh DEK per secret, AES-256-GCM, versioned KEK metadata and DEK rewrapping; a production KMS adapter and stable key lifecycle remain outstanding.
+- Implement a provider-neutral envelope-encryption boundary for provider credentials. The primitive now uses a fresh DEK per secret, AES-256-GCM, versioned KEK metadata and DEK rewrapping; compare-and-swap rotation prevents stale writes. A production KMS adapter and stable key lifecycle remain outstanding.
 - Keep local/test encryption adapters, and add production startup validation that rejects ephemeral or unsafe credential encryption configuration. The shared bootstrap now accepts injected credential-store and encryptor adapters; fail-closed production-profile enforcement remains outstanding.
 - Introduce a Redis-compatible shared-state adapter for distributed rate-limit counters, cache coordination and shared health/circuit-breaker state where required.
 - Define retention and deletion policies for credentials, usage, audit events and execution metadata.
