@@ -23,10 +23,7 @@ class VersionedTestKeyProvider implements KeyEncryptionProvider {
   }
 
   async unwrapKey(input: { wrappedKey: Uint8Array; keyId: string; keyVersion: string }) {
-    if (
-      input.keyId !== "rotation-test-key" ||
-      !this.availableVersions.has(input.keyVersion)
-    ) {
+    if (input.keyId !== "rotation-test-key" || !this.availableVersions.has(input.keyVersion)) {
       throw new Error("Historical key version unavailable.");
     }
     return Uint8Array.from(input.wrappedKey);
@@ -81,22 +78,15 @@ describe("credential envelope rotation", () => {
     const encryptor = new EnvelopeEncryptor(provider);
     const store = new InMemoryCredentialStore();
     const events: Array<Record<string, unknown>> = [];
-    const registered = await registerCredential(
-      store,
-      encryptor,
-      createAuditLogger(events),
-      {
-        scope: "workspace",
-        provider: "groq",
-        tenant: { organizationId: "org-race", workspaceId: "ws-race" },
-        plaintextKey: "race-secret",
-        actor: "test-actor",
-      },
-    );
+    const registered = await registerCredential(store, encryptor, createAuditLogger(events), {
+      scope: "workspace",
+      provider: "groq",
+      tenant: { organizationId: "org-race", workspaceId: "ws-race" },
+      plaintextKey: "race-secret",
+      actor: "test-actor",
+    });
     const before = await store.getById(registered.rowId);
-    const compareAndSwap = vi
-      .spyOn(store, "compareAndSwapEncryptedKey")
-      .mockResolvedValue(false);
+    const compareAndSwap = vi.spyOn(store, "compareAndSwapEncryptedKey").mockResolvedValue(false);
 
     provider.currentVersion = "v2";
     const rotated = await rotateCredentialEnvelope(

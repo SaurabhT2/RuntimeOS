@@ -41,11 +41,7 @@ export async function rotateCredentialEnvelope(
 
   let updated: boolean;
   try {
-    updated = await store.compareAndSwapEncryptedKey(
-      row.rowId,
-      row.encryptedKey,
-      nextEncryptedKey,
-    );
+    updated = await store.compareAndSwapEncryptedKey(row.rowId, row.encryptedKey, nextEncryptedKey);
   } catch {
     auditLogger.record({
       type: "rotate",
