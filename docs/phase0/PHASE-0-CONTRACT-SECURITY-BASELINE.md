@@ -1,6 +1,6 @@
 # Phase 0 — Contract, Architecture and Security Baseline
 
-**Status:** Source audit complete; ADR-0028 tenant binding implemented and standard CI passed on source head `6754fba7cf79409f409b4fd96794a66fd5173fd1` (run #49197003644). Latest documentation head `3a3dfcab2c119168f866260073098f5c4b5f7f9c` also passed standard CI (run #49198605279). ADRs 0029–0032 remain proposed and are not implementation authorization.  
+**Status:** Source audit complete; ADR-0028 tenant binding implemented and standard CI passed on source head `6754fba7cf79409f409b4fd96794a66fd5173fd1` (run #49197003644). Latest documentation head `650e5195212622fefb56f391e0849b6b3b2ccf20` passed standard CI (run #49199197873). ADRs 0029–0032 remain proposed and are not implementation authorization.  
 **Baseline:** `main` at `7983c94fe4f78b687671b28be25bbd880d278aa4`  
 **Work branch:** `assessment/independent-inference-gateway-baseline`  
 **Scope:** Public contracts, HTTP routes, tenant identity, credential ownership/precedence, execution metadata, open ADRs and threat model.
@@ -204,11 +204,12 @@ This section does not silently ratify existing Proposed ADRs. The Architecture R
 
 ### New decision records required
 
-1. **Authenticated tenant binding:** define body tenant as a compatibility assertion and derive execution tenant from authenticated identity. Add a dedicated 403 authorization error. This is a P0 security correction.
-2. **Application/service principal:** define first-class non-human consumer identity and its relation to organization/workspace/project, gateway keys and usage attribution.
-3. **Credential ownership policy (ADR-0031):** decide BYOK-required, platform-allowed and automatic modes, including no-silent-fallback semantics.
-4. **Execution contract extension (ADR-0032):** decide optional explicit model/provider pinning semantics, authorization, capability validation and response metadata. Preserve task routing as the default.
-5. **Usage/cost provenance:** define reported vs estimated usage/cost and streaming accounting before publishing a usage API.
+1. **Authenticated tenant binding (ADR-0028):** accepted and implemented. Body tenant fields are compatibility assertions; authenticated identity supplies effective scope, and mismatches return 403.
+2. **Application/service principal (ADR-0029):** still proposed; define first-class non-human consumer identity and its relation to organization/workspace/project, gateway keys and usage attribution.
+3. **Authorization matrix (ADR-0030):** still proposed; define default-deny action/resource permissions and resource ancestry before management APIs.
+4. **Credential ownership policy (ADR-0031):** still proposed; decide BYOK-required, platform-allowed and automatic modes, including no-silent-fallback semantics.
+5. **Execution contract extension (ADR-0032):** still proposed; decide optional explicit model/provider pinning semantics, authorization, capability validation and response metadata. Preserve task routing as the default.
+6. **Usage/cost provenance:** define reported vs estimated usage/cost and streaming accounting before publishing a usage API.
 
 ## 9. Phase 0 exit criteria
 
@@ -217,7 +218,8 @@ This section does not silently ratify existing Proposed ADRs. The Architecture R
 | Public route inventory grounded in route registration        | Complete                | Four registered routes documented; deferred routes explicitly listed.                                                                                                    |
 | Request/response/error/SSE/pipeline contracts mapped         | Complete                | Zod/type source files identified and summarized.                                                                                                                         |
 | v1 compatibility approach documented                         | Recommendation recorded | Requires ADR approval before contract edits.                                                                                                                             |
-| Tenant identity and authorization semantics defined          | Implemented             | ADR-0028 accepted; execute, stream and pipeline enforce authenticated tenant scope. Mismatches return 403; omitted child scope is inherited. CI run #49197003644 passed. |
+| Authenticated tenant binding defined and enforced             | Complete                | ADR-0028 accepted; execute, stream and pipeline enforce authenticated tenant scope. Mismatches return 403; omitted child scope is inherited. Latest standard CI run #49199197873 passed. |
+| Full principal and action/resource authorization model defined | Partially met           | Tenant binding is implemented; first-class application/service principals and default-deny RBAC remain proposed in ADR-0029 and ADR-0030. |
 | Credential precedence and owner semantics documented         | Recommendation recorded | Existing order documented; BYOK-required and no-fallback semantics need ADR.                                                                                             |
 | Execution metadata requirements documented                   | Complete as target      | Extend only through approved additive contracts/internal records.                                                                                                        |
 | Open ADRs reviewed                                           | Complete as inventory   | Decisions remain with Architecture Review Board.                                                                                                                         |
@@ -257,7 +259,7 @@ ADR-0028 has been accepted and implemented on this branch:
 - Pipeline execution validates once at the pipeline boundary and passes the effective tenant to every step through the pipeline orchestrator.
 - Regression tests cover cross-organization mismatch on all three routes, unauthorized child-scope widening, and inheritance of authenticated child scope.
 
-The final-head standard CI run #49197003644 passed formatting, workspace build, dependency graph/boundary checks, lint, typecheck and tests with coverage. This is repository CI verification only; it does not constitute live-provider validation, load/security testing, operational readiness or production release certification.
+The latest documentation-head standard CI run #49199197873 passed formatting, workspace build, dependency graph/boundary checks, lint, typecheck and tests with coverage. This is repository CI verification only; it does not constitute live-provider validation, load/security testing, operational readiness or production release certification.
 
 ## 13. Verification boundary
 
