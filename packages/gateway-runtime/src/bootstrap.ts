@@ -269,8 +269,7 @@ export async function bootstrap(
 
   // --- Credential Resolver ------------------------------------------------
   const credentialStore = overrides.credentialStore ?? new InMemoryCredentialStore();
-  const encryptor =
-    overrides.credentialEncryptor ?? new AesGcmEncryptor(generateEncryptionKey());
+  const encryptor = overrides.credentialEncryptor ?? new AesGcmEncryptor(generateEncryptionKey());
   const auditLogger = new DefaultAuditLogger(telemetry);
 
   const resolvers = [
