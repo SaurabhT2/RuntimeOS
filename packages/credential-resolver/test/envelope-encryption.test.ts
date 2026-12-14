@@ -68,6 +68,24 @@ describe("EnvelopeEncryptor", () => {
     ).rejects.toThrow("Unsupported encrypted envelope format.");
   });
 
+  it("rejects non-canonical base64 and invalid fixed-size fields before key lookup", async () => {
+    const encryptor = new EnvelopeEncryptor(new FakeKeyProvider());
+    const valid = JSON.parse(await encryptor.encrypt("secret"));
+
+    await expect(
+      encryptor.decrypt(JSON.stringify({ ...valid, wrappedKey: "%%%not-base64%%%" })),
+    ).rejects.toThrow("Malformed encrypted envelope.");
+    await expect(
+      encryptor.decrypt(JSON.stringify({ ...valid, iv: Buffer.alloc(8).toString("base64") })),
+    ).rejects.toThrow("Malformed encrypted envelope.");
+    await expect(
+      encryptor.decrypt(JSON.stringify({ ...valid, authTag: Buffer.alloc(8).toString("base64") })),
+    ).rejects.toThrow("Malformed encrypted envelope.");
+    await expect(encryptor.decrypt(" ".repeat(1_048_577))).rejects.toThrow(
+      "Malformed encrypted envelope.",
+    );
+  });
+
   it("fails closed when a historical key version is unavailable", async () => {
     const provider = new FakeKeyProvider();
     const encryptor = new EnvelopeEncryptor(provider);
