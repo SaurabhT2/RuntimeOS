@@ -63,6 +63,7 @@ The adapters must not introduce imports from gateway runtime into domain package
 Introduce an explicit runtime persistence profile (for example, `development` versus `production`) rather than relying on whether optional environment variables happen to exist.
 
 Production startup must fail closed when:
+
 - a required durable adapter is missing;
 - a generated or process-local encryption key is selected;
 - key version/material cannot be resolved;
