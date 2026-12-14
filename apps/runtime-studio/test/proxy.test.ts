@@ -187,12 +187,19 @@ describe("proxyToGateway", () => {
     };
 
     let statusWritten: number | undefined;
-    const fakeRes = {
-      writeHead: (status: number) => {
-        statusWritten = status;
-      },
-      write: () => undefined,
-      end: () => undefined,
+    const fakeRes = new EventEmitter() as EventEmitter & {
+      writableEnded: boolean;
+      writeHead: (status: number) => void;
+      write: () => void;
+      end: () => void;
+    };
+    fakeRes.writableEnded = false;
+    fakeRes.writeHead = (status: number) => {
+      statusWritten = status;
+    };
+    fakeRes.write = () => undefined;
+    fakeRes.end = () => {
+      fakeRes.writableEnded = true;
     };
 
     const proxyPromise = proxyToGateway(
@@ -206,7 +213,7 @@ describe("proxyToGateway", () => {
     // before simulating the client disconnecting.
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(upstreamReceivedRequest).toBe(true);
-    fakeReq.emit("close");
+    fakeRes.emit("close");
     await proxyPromise;
 
     // The documented behavior (src/proxy.ts): once the client has
