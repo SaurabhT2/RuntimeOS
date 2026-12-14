@@ -1,0 +1,35 @@
+name: Temporary documentation formatting repair
+
+on:
+  push:
+    branches:
+      - assessment/independent-inference-gateway-baseline
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: assessment/independent-inference-gateway-baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prettier --write docs/phase0/PHASE-0-CONTRACT-SECURITY-BASELINE.md docs/phase1/PHASE-1-DURABLE-STATE-DESIGN.md
+      - name: Commit formatted documentation
+        run: |
+          if git diff --quiet; then
+            echo "Documentation is already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/phase0/PHASE-0-CONTRACT-SECURITY-BASELINE.md docs/phase1/PHASE-1-DURABLE-STATE-DESIGN.md
+          git commit -m "docs: apply Prettier formatting"
+          git push
