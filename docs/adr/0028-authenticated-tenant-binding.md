@@ -1,6 +1,6 @@
 # ADR-0028: Bind Execution Tenant to Authenticated Gateway Identity
 
-**Status:** Accepted — implementation and full verification workflow passed on the formatted source tree; final-head standard CI rerun pending  
+**Status:** Accepted — implementation committed; final-head standard CI passed (run #49196375879)  
 **Date:** 2026-12-13  
 **Scope:** All public inference execution routes in `gateway-runtime`.
 
@@ -58,15 +58,8 @@ Implemented on the Phase 0 branch:
 - Applied the helper in non-streaming middleware, streaming route and pipeline route. Cache lookup and downstream execution now receive the effective authenticated tenant.
 - Added regression tests for cross-organization mismatch on all three routes, child-scope widening, and authenticated child-scope inheritance.
 
-Verification evidence: [workflow run #49195533754](https://github.com/SaurabhT2/RuntimeOS/actions/runs/49195533754) passed formatting, workspace build, dependency graph, lint, typecheck and test-with-coverage. The final PR head subsequently changed CI ordering and removed the temporary verification workflow; standard CI on that exact head remains pending.
+Final-head verification: [standard CI run #49196375879](https://github.com/SaurabhT2/RuntimeOS/actions/runs/49196375879) passed formatting, workspace build, dependency graph, lint, typecheck and test-with-coverage.
 
-- Introduce one shared helper for resolving and validating effective tenant context; avoid three independent implementations.
-- Update non-streaming, streaming and pipeline routes to use that helper before any cache lookup, provider call or spend operation.
-- Ensure the middleware downstream contract receives the effective request (or explicit trusted context), not an untrusted body tenant.
-- Add negative tests for tenant mismatch and partial-scope widening across all three execution routes.
-- Assert mismatch rejection occurs before credential resolution, provider invocation, cache access, pipeline step execution and budget recording.
-- Assert all downstream attribution uses the authenticated tenant.
-- Keep the final-head standard CI run as a merge/release gate; do not treat this ADR as release certification until it passes.
 
 ## Alternatives considered
 
