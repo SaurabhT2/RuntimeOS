@@ -196,13 +196,18 @@ This section does not silently ratify existing Proposed ADRs. The Architecture R
 | ADR-0025 — budget provider ID/exclusion gap    | Proposed                | Decide carrier/placement before claiming provider exclusions are enforced.                                                   |
 | ADR-0026 — budget spend recording scope        | Accepted                | Current decision scopes recording to successful non-streaming execute; Phase 0 flags streaming as a gap to resolve.          |
 | ADR-0027 — OpenAPI generation                  | Proposed recommendation | Adopt generated contract publication from existing Zod schemas; no hand-maintained OpenAPI.                                  |
+| ADR-0028 — authenticated tenant binding        | Accepted                 | Implemented and CI-verified; authenticated scope is authoritative on all execution routes.                                    |
+| ADR-0029 — application/service principals      | Proposed recommendation  | Decide stable workload principals, key lifecycle and validated delegated human identity.                                      |
+| ADR-0030 — authorization action/resource matrix | Proposed recommendation | Approve default-deny permissions, tenant resource ancestry and separate platform-operator authority.                            |
+| ADR-0031 — credential ownership/fallback       | Proposed recommendation  | Decide BYOK-required, platform-allowed and automatic modes; no implicit platform-spend fallback.                               |
+| ADR-0032 — provider/model selection constraints | Proposed recommendation | Decide authorized hard pins, candidate filtering and fallback semantics; task routing remains default.                          |
 
 ### New decision records required
 
 1. **Authenticated tenant binding:** define body tenant as a compatibility assertion and derive execution tenant from authenticated identity. Add a dedicated 403 authorization error. This is a P0 security correction.
 2. **Application/service principal:** define first-class non-human consumer identity and its relation to organization/workspace/project, gateway keys and usage attribution.
-3. **Credential ownership policy:** define BYOK-required, platform-allowed and automatic modes, including no-silent-fallback semantics.
-4. **Execution contract extension:** decide optional explicit model/provider pinning semantics, authorization, capability validation and response metadata. Preserve task routing as the default.
+3. **Credential ownership policy (ADR-0031):** decide BYOK-required, platform-allowed and automatic modes, including no-silent-fallback semantics.
+4. **Execution contract extension (ADR-0032):** decide optional explicit model/provider pinning semantics, authorization, capability validation and response metadata. Preserve task routing as the default.
 5. **Usage/cost provenance:** define reported vs estimated usage/cost and streaming accounting before publishing a usage API.
 
 ## 9. Phase 0 exit criteria
