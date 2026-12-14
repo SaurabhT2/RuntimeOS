@@ -74,8 +74,8 @@ export class EnvelopeEncryptor implements CredentialEncryptor {
       keyId: envelope.keyId,
       keyVersion: envelope.keyVersion,
     });
-    this.assertDataKey(dataEncryptionKey);
     try {
+      this.assertDataKey(dataEncryptionKey);
       const decipher = createDecipheriv(
         "aes-256-gcm",
         dataEncryptionKey,
@@ -88,7 +88,9 @@ export class EnvelopeEncryptor implements CredentialEncryptor {
         decipher.final(),
       ]).toString("utf8");
     } finally {
-      dataEncryptionKey.fill(0);
+      if (dataEncryptionKey instanceof Uint8Array) {
+        dataEncryptionKey.fill(0);
+      }
     }
   }
 
@@ -104,8 +106,8 @@ export class EnvelopeEncryptor implements CredentialEncryptor {
       keyId: envelope.keyId,
       keyVersion: envelope.keyVersion,
     });
-    this.assertDataKey(dataEncryptionKey);
     try {
+      this.assertDataKey(dataEncryptionKey);
       const wrapped = await this.keyProvider.wrapKey(dataEncryptionKey);
       this.assertWrappedKey(wrapped);
       return JSON.stringify({
@@ -115,7 +117,9 @@ export class EnvelopeEncryptor implements CredentialEncryptor {
         wrappedKey: Buffer.from(wrapped.wrappedKey).toString("base64"),
       } satisfies EncryptedEnvelopeV1);
     } finally {
-      dataEncryptionKey.fill(0);
+      if (dataEncryptionKey instanceof Uint8Array) {
+        dataEncryptionKey.fill(0);
+      }
     }
   }
 
