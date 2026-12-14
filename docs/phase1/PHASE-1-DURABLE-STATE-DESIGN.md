@@ -26,7 +26,7 @@ Keep these interfaces as compatibility seams unless a demonstrated correctness r
 
 Implement production adapters in infrastructure-facing packages or a dedicated persistence package, not in the domain packages that own the interfaces. The composition root selects implementations and passes them into existing constructors.
 
-- **Credential adapter:** durable encrypted rows, exact scope/provider lookup, tenant-scoped predicates on every read, lifecycle timestamps, and concurrency-safe uniqueness for the active credential at a scope/provider key.
+- **Credential adapter:** durable encrypted rows, exact scope/provider lookup, tenant-scoped predicates on every read, lifecycle timestamps, and concurrency-safe uniqueness for the active credential at a scope/provider key. A separate `RotatableCredentialStore` capability now defines compare-and-swap ciphertext replacement without breaking the existing `CredentialStore` interface.
 - **Model adapter:** durable provider/model descriptors with deterministic upsert semantics. Model reads remain behind `ModelRegistry`; its TTL cache must not become the source of truth.
 - **Budget adapter:** durable spend events and atomic reservation/commit semantics. A read-then-write implementation of the current `recordSpend/getSpend` interface alone is not sufficient to enforce hard concurrent limits; add an explicit reservation contract only through an approved ADR and compatible migration.
 - **Key management:** the additive `KeyEncryptionProvider` and `EnvelopeEncryptor` boundary now implements per-secret random DEKs, AES-256-GCM payload encryption, key ID/version metadata, and DEK rewrapping. Persist the serialized envelope; keep KEKs outside the database. No cloud KMS adapter is implemented or selected. Historical key versions must remain unwrap-capable until all dependent envelopes are migrated.
@@ -39,7 +39,7 @@ The adapters must not introduce imports from gateway runtime into domain package
 
 - Persist immutable credential identity, provider, owner scope, full tenant attribution, ciphertext, key version, status, created/updated timestamps, and rotation metadata.
 - Enforce tenant scope in the query predicate, then retain resolver-level tenant verification as a second isolation layer.
-- Use a unique constraint for the active scope/provider/scope-identifier tuple; define rotation overlap explicitly before enabling multiple active versions.
+- Use a unique constraint for the active scope/provider/scope-identifier tuple; define rotation overlap explicitly before enabling multiple active versions. Envelope rewrap uses compare-and-swap against the previously read ciphertext so a stale worker cannot overwrite a concurrent credential update.
 - Never return ciphertext or plaintext from public management responses. Never log either.
 - Credential ownership/fallback behavior is governed by ADR-0031, not inferred from database lookup order.
 
@@ -78,7 +78,7 @@ Health reporting should distinguish liveness from readiness and expose dependenc
 
 1. Preserve the existing `CredentialStore` contract and synchronous `Encryptor` compatibility; the async-capable `CredentialEncryptor` contract and bootstrap injection seam are implemented. Freeze migration ownership before selecting infrastructure.
 2. Add schema migrations with tenant-scope indexes, uniqueness constraints, foreign-key strategy, and rollback guidance.
-3. Implement credential adapter and integration tests for cross-tenant negative lookups, scope precedence, duplicate writes, deletion, rotation, and restart durability.
+3. Implement credential adapter and integration tests for cross-tenant negative lookups, scope precedence, duplicate writes, deletion, compare-and-swap key rotation, and restart durability. The provider-neutral rotation service and in-memory CAS implementation now have regression tests; durable CAS semantics remain to be implemented by the selected adapter.
 4. Implement model adapter and tests for idempotent upsert, list/get consistency, concurrent updates, and multi-instance cache staleness.
 5. Decide and implement budget reservation semantics before claiming hard budget enforcement; test concurrent reservations, idempotency, settlement/release, and reconciliation.
 6. Implement a real key-provider adapter and rotation tests, including ciphertext encrypted under old key versions. The provider-neutral envelope primitive and test-double rotation coverage now exist; production key wrapping remains outstanding.
