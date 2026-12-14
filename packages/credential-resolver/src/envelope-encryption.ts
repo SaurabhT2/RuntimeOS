@@ -124,6 +124,11 @@ export class EnvelopeEncryptor implements CredentialEncryptor {
   }
 
   private parse(serialized: string): EncryptedEnvelopeV1 {
+    // Bound parsing and decoding work for values read from a credential store.
+    if (serialized.length > 1_048_576) {
+      throw new Error("Malformed encrypted envelope.");
+    }
+
     let value: unknown;
     try {
       value = JSON.parse(serialized);
@@ -142,20 +147,47 @@ export class EnvelopeEncryptor implements CredentialEncryptor {
     ) {
       throw new Error("Unsupported encrypted envelope format.");
     }
+
     const candidate = value as Partial<EncryptedEnvelopeV1>;
     if (
-      ![
-        candidate.keyId,
-        candidate.keyVersion,
-        candidate.wrappedKey,
-        candidate.iv,
-        candidate.authTag,
-        candidate.ciphertext,
-      ].every((field) => typeof field === "string" && field.length > 0)
+      typeof candidate.keyId !== "string" ||
+      candidate.keyId.length === 0 ||
+      candidate.keyId.length > 256 ||
+      typeof candidate.keyVersion !== "string" ||
+      candidate.keyVersion.length === 0 ||
+      candidate.keyVersion.length > 256 ||
+      typeof candidate.wrappedKey !== "string" ||
+      typeof candidate.iv !== "string" ||
+      typeof candidate.authTag !== "string" ||
+      typeof candidate.ciphertext !== "string" ||
+      candidate.wrappedKey.length === 0 ||
+      candidate.wrappedKey.length > 87_384 ||
+      candidate.ciphertext.length > 1_048_576
     ) {
       throw new Error("Malformed encrypted envelope.");
     }
+
+    const wrappedKey = this.decodeBase64(candidate.wrappedKey);
+    const iv = this.decodeBase64(candidate.iv);
+    const authTag = this.decodeBase64(candidate.authTag);
+    this.decodeBase64(candidate.ciphertext);
+    if (wrappedKey.length === 0 || iv.length !== 12 || authTag.length !== 16) {
+      throw new Error("Malformed encrypted envelope.");
+    }
     return candidate as EncryptedEnvelopeV1;
+  }
+
+  private decodeBase64(value: string): Buffer {
+    // Buffer.from(base64) is intentionally permissive; require canonical
+    // base64 so malformed or truncated envelope fields fail closed.
+    if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
+      throw new Error("Malformed encrypted envelope.");
+    }
+    const decoded = Buffer.from(value, "base64");
+    if (decoded.toString("base64") !== value) {
+      throw new Error("Malformed encrypted envelope.");
+    }
+    return decoded;
   }
 
   private assertWrappedKey(value: {
