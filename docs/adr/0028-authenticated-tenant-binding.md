@@ -1,6 +1,6 @@
 # ADR-0028: Bind Execution Tenant to Authenticated Gateway Identity
 
-**Status:** Accepted — implementation committed; final-head standard CI passed (run #49196375879)  
+**Status:** Accepted — implementation committed; standard CI passed on source head `6754fba7cf79409f409b4fd96794a66fd5173fd1` (run #49197003644); latest documentation head `3a3dfcab2c119168f866260073098f5c4b5f7f9c` also passed standard CI (run #49198605279)  
 **Date:** 2026-12-13  
 **Scope:** All public inference execution routes in `gateway-runtime`.
 
@@ -58,7 +58,7 @@ Implemented on the Phase 0 branch:
 - Applied the helper in non-streaming middleware, streaming route and pipeline route. Cache lookup and downstream execution now receive the effective authenticated tenant.
 - Added regression tests for cross-organization mismatch on all three routes, child-scope widening, and authenticated child-scope inheritance.
 
-Final-head verification: [standard CI run #49196375879](https://github.com/SaurabhT2/RuntimeOS/actions/runs/49196375879) passed formatting, workspace build, dependency graph, lint, typecheck and test-with-coverage.
+Implementation verification: [standard CI run #49197003644](https://github.com/SaurabhT2/RuntimeOS/actions/runs/49197003644) passed on source head `6754fba7cf79409f409b4fd96794a66fd5173fd1`. The later documentation-only branch head also passed all standard CI gates in [run #49198605279](https://github.com/SaurabhT2/RuntimeOS/actions/runs/49198605279).
 
 ## Alternatives considered
 
