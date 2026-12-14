@@ -7,7 +7,11 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 export interface KeyEncryptionProvider {
   wrapKey(
     dataEncryptionKey: Uint8Array,
-  ): Promise<{ wrappedKey: Uint8Array; keyId: string; keyVersion: string }>;
+  ): Promise<{
+    wrappedKey: Uint8Array;
+    keyId: string;
+    keyVersion: string;
+  }>;
   unwrapKey(input: {
     wrappedKey: Uint8Array;
     keyId: string;
@@ -140,19 +144,25 @@ export class EnvelopeEncryptor {
     }
     const candidate = value as Partial<EncryptedEnvelopeV1>;
     if (
-      ![candidate.keyId, candidate.keyVersion, candidate.wrappedKey, candidate.iv,
-        candidate.authTag, candidate.ciphertext].every(
-        (field) => typeof field === "string" && field.length > 0,
-      )
+      ![
+        candidate.keyId,
+        candidate.keyVersion,
+        candidate.wrappedKey,
+        candidate.iv,
+        candidate.authTag,
+        candidate.ciphertext,
+      ].every((field) => typeof field === "string" && field.length > 0)
     ) {
       throw new Error("Malformed encrypted envelope.");
     }
     return candidate as EncryptedEnvelopeV1;
   }
 
-  private assertWrappedKey(
-    value: { wrappedKey: Uint8Array; keyId: string; keyVersion: string },
-  ): void {
+  private assertWrappedKey(value: {
+    wrappedKey: Uint8Array;
+    keyId: string;
+    keyVersion: string;
+  }): void {
     if (
       !(value.wrappedKey instanceof Uint8Array) ||
       value.wrappedKey.length === 0 ||

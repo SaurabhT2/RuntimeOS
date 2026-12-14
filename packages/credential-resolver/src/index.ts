@@ -24,7 +24,11 @@ export {
 } from "./types.js";
 
 export { AesGcmEncryptor, generateEncryptionKey, type Encryptor } from "./encryption.js";
-export { EnvelopeEncryptor, type EncryptedEnvelopeV1, type KeyEncryptionProvider } from "./envelope-encryption.js";
+export {
+  EnvelopeEncryptor,
+  type EncryptedEnvelopeV1,
+  type KeyEncryptionProvider,
+} from "./envelope-encryption.js";
 
 export {
   type CredentialRow,
