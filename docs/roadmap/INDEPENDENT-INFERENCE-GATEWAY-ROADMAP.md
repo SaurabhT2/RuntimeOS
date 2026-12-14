@@ -60,18 +60,18 @@ RuntimeOS may execute a bounded inference request or an explicitly supported inf
 
 The repository already contains a substantial platform foundation. The roadmap is therefore focused on closing production gaps rather than rebuilding existing components.
 
-| Capability | Baseline at v1.2 | Target state |
-|---|---|---|
-| Execution core | Shared gateway runtime, orchestrator, REST and SSE entrypoints | Stable, versioned, documented and independently consumed API |
-| Provider abstraction | Provider SDK and conformance harness; Groq and NVIDIA NIM adapters | Cloud and local inference adapters conforming to the same contract |
-| Model registry | Descriptor/query abstraction with in-memory store | Durable catalog, capability metadata and controlled refresh |
-| Credentials | Scoped resolver, encryption abstraction and internal credential-store operations | Durable BYOK management, stable key management, validation and rotation lifecycle |
-| Identity | API-key authentication and tenant context | Tenant/application/service identities, managed keys and enforced RBAC |
-| Routing | Policy Engine and optional Strategy Layer | Hard eligibility constraints followed by explainable quality/latency/cost optimization |
-| Reliability | Retry, timeout, circuit-breaker, health and SSE foundations | End-to-end cancellation and shared multi-instance operational state |
-| Usage and budgets | Usage/cost foundations and budget enforcement logic | Durable, concurrency-safe attribution and enforceable budgets for streaming and non-streaming execution |
-| Observability | Structured logs and telemetry abstractions | Exported traces/metrics, durable audit trail and operational SLOs |
-| Deployment | Node/container and Vercel composition roots | Repeatable independent deployments with production-safe shared services |
+| Capability           | Baseline at v1.2                                                                 | Target state                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Execution core       | Shared gateway runtime, orchestrator, REST and SSE entrypoints                   | Stable, versioned, documented and independently consumed API                                            |
+| Provider abstraction | Provider SDK and conformance harness; Groq and NVIDIA NIM adapters               | Cloud and local inference adapters conforming to the same contract                                      |
+| Model registry       | Descriptor/query abstraction with in-memory store                                | Durable catalog, capability metadata and controlled refresh                                             |
+| Credentials          | Scoped resolver, encryption abstraction and internal credential-store operations | Durable BYOK management, stable key management, validation and rotation lifecycle                       |
+| Identity             | API-key authentication and tenant context                                        | Tenant/application/service identities, managed keys and enforced RBAC                                   |
+| Routing              | Policy Engine and optional Strategy Layer                                        | Hard eligibility constraints followed by explainable quality/latency/cost optimization                  |
+| Reliability          | Retry, timeout, circuit-breaker, health and SSE foundations                      | End-to-end cancellation and shared multi-instance operational state                                     |
+| Usage and budgets    | Usage/cost foundations and budget enforcement logic                              | Durable, concurrency-safe attribution and enforceable budgets for streaming and non-streaming execution |
+| Observability        | Structured logs and telemetry abstractions                                       | Exported traces/metrics, durable audit trail and operational SLOs                                       |
+| Deployment           | Node/container and Vercel composition roots                                      | Repeatable independent deployments with production-safe shared services                                 |
 
 ### Baseline limitations to retain as explicit work
 
@@ -103,17 +103,17 @@ The intended request path is:
 
 ### Logical component boundaries
 
-| Layer | Responsibility | Existing implementation to evolve |
-|---|---|---|
-| API and identity | Versioned contract, authentication, tenant scope, RBAC | `core-contracts`, `middleware`, gateway runtime |
-| Policy and strategy | Capability resolution, model eligibility, route decision | `policy-engine`, `strategy-layer`, registries |
-| Execution | Bounded inference execution and pipeline entrypoint | `orchestrator`, `pipeline-orchestrator` |
-| Provider adapters | Translate canonical requests to provider protocols | `provider-sdk`, `packages/providers/*` |
-| Credentials | Resolve and protect provider secrets | `credential-resolver` |
-| Durable control plane | Identity, credentials, model catalog, policies, budgets and usage | New implementations behind existing storage interfaces |
-| Shared operational services | Rate limits, cache coordination, health and circuit-breaker state | Existing middleware and reliability interfaces |
-| Observability | Traces, metrics, structured logs and audit | `telemetry` and deployment composition |
-| Hosting | Container and serverless request lifecycle | `gateway-server`, `vercel-adapter` |
+| Layer                       | Responsibility                                                    | Existing implementation to evolve                      |
+| --------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
+| API and identity            | Versioned contract, authentication, tenant scope, RBAC            | `core-contracts`, `middleware`, gateway runtime        |
+| Policy and strategy         | Capability resolution, model eligibility, route decision          | `policy-engine`, `strategy-layer`, registries          |
+| Execution                   | Bounded inference execution and pipeline entrypoint               | `orchestrator`, `pipeline-orchestrator`                |
+| Provider adapters           | Translate canonical requests to provider protocols                | `provider-sdk`, `packages/providers/*`                 |
+| Credentials                 | Resolve and protect provider secrets                              | `credential-resolver`                                  |
+| Durable control plane       | Identity, credentials, model catalog, policies, budgets and usage | New implementations behind existing storage interfaces |
+| Shared operational services | Rate limits, cache coordination, health and circuit-breaker state | Existing middleware and reliability interfaces         |
+| Observability               | Traces, metrics, structured logs and audit                        | `telemetry` and deployment composition                 |
+| Hosting                     | Container and serverless request lifecycle                        | `gateway-server`, `vercel-adapter`                     |
 
 ## 6. Roadmap phases
 
@@ -347,16 +347,16 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 
 ## 7. Milestone dependency map
 
-| Phase | Depends on | Must not start before |
-|---|---|---|
-| Phase 0 — Contract and security baseline | Existing v1.2 implementation and architecture | Nothing; start first |
-| Phase 1 — Durable persistence and key management | Phase 0 identity, data and credential decisions | Storage and key ownership decisions are approved |
-| Phase 2 — Identity, authorization and BYOK | Phase 0; Phase 1 persistence and KMS | Durable identity/credential storage is available |
-| Phase 3 — Reliability and multi-instance operations | Phase 0; shared operational state from Phase 1 | Cancellation contract and shared-state interfaces are agreed |
-| Phase 4 — Provider ecosystem | Phase 0 contract; provider SDK and conformance suite | Canonical execution and capability contract is stable |
-| Phase 5 — Routing and economics | Phases 1–4 | Identity, credential ownership, usage and provider metadata are reliable |
-| Phase 6 — Developer experience and deployment | Phases 0–5 | Public contracts and supported operational behavior are stable |
-| Phase 7 — Production certification | All previous phases | All P0 exit criteria and release evidence are complete |
+| Phase                                               | Depends on                                           | Must not start before                                                    |
+| --------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------ |
+| Phase 0 — Contract and security baseline            | Existing v1.2 implementation and architecture        | Nothing; start first                                                     |
+| Phase 1 — Durable persistence and key management    | Phase 0 identity, data and credential decisions      | Storage and key ownership decisions are approved                         |
+| Phase 2 — Identity, authorization and BYOK          | Phase 0; Phase 1 persistence and KMS                 | Durable identity/credential storage is available                         |
+| Phase 3 — Reliability and multi-instance operations | Phase 0; shared operational state from Phase 1       | Cancellation contract and shared-state interfaces are agreed             |
+| Phase 4 — Provider ecosystem                        | Phase 0 contract; provider SDK and conformance suite | Canonical execution and capability contract is stable                    |
+| Phase 5 — Routing and economics                     | Phases 1–4                                           | Identity, credential ownership, usage and provider metadata are reliable |
+| Phase 6 — Developer experience and deployment       | Phases 0–5                                           | Public contracts and supported operational behavior are stable           |
+| Phase 7 — Production certification                  | All previous phases                                  | All P0 exit criteria and release evidence are complete                   |
 
 Provider adapter development can proceed in parallel with persistence after the public contract is frozen, provided it does not expose production tenant or credential management before Phases 1 and 2 are complete.
 
