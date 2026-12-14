@@ -1,9 +1,8 @@
 # Architecture Decision Records — Index
 
-Twenty-eight ADRs are on record, spanning EM-0 through EM-10 (plus the
-EM-10 Engineering Rework), plus one roadmap recommendation (0027) filed
-during the v1.2 documentation-completion pass rather than by an
-engineering milestone.
+Twenty-nine ADRs are on record, spanning EM-0 through EM-10 (plus the
+EM-10 Engineering Rework), plus two forward-looking architecture/API
+recommendations (0027 and 0029) filed outside an engineering milestone.
 `0000-template.md` is the template used to write all of them, not a
 decision itself.
 
@@ -16,15 +15,11 @@ doing so, exposed a gap or contradiction one layer up. They are recorded
 rather than silently resolved, per the project's "document, don't invent a
 solution" rule for cross-milestone architectural findings. None of the
 open items has been decided by the Architecture Review Board yet.
-**ADR-0027 is a different kind of "Proposed"** — a forward-looking
-roadmap recommendation (generate OpenAPI from `core-contracts`' Zod
-schemas, rather than hand-write one), not a spec-vs-implementation
-inconsistency. It's listed in its own small table, below the
-implementation-gap ADRs, for exactly this reason — the "ten" figure
-elsewhere in this repository's release documentation (e.g.
-`KNOWN_LIMITATIONS.md` §6) refers to implementation-gap ADRs only and
-correctly excludes it; "eleven" (or "28 total ADRs") refers to every
-Proposed/Draft ADR including it.
+**ADR-0027 and ADR-0029 are different kinds of "Proposed"** — forward-looking
+recommendations rather than spec-vs-implementation inconsistencies. ADR-0027
+proposes generated OpenAPI from `core-contracts` Zod schemas; ADR-0029
+proposes first-class application/service principals and delegated identity
+boundaries. They are listed separately below the implementation-gap ADRs.
 
 ## Accepted
 
@@ -68,11 +63,12 @@ Proposed/Draft ADR including it.
 | [0020](0020-runtime-profile-read-sites-gap.md)                             | Architecture §37.4's Runtime Profile read sites 3 and 4, and its `streaming`/`timeoutMs` claim, remain unimplemented | Flags that two of §37.4's four Runtime Profile read sites (Policy Engine lifecycle-state filtering; Circuit Breaker/`maxFallbacks` aggressiveness) have no data path across `StrategyDecision`'s frozen boundary, and that `RuntimeProfile`'s own schema (§37.2) has no field mapping cleanly onto §37.4's `streaming`/`timeoutMs` claim. Raised by the EM-9 Independent Architecture & Engineering Review. |
 | [0025](0025-budget-enforcer-provider-id-and-exclusion-gap.md)              | `BudgetEnforcer.evaluate`'s `providerId` parameter, and `forcedProviderExclusion`'s missing carrier to Policy Engine | Flags that architecture §43.2's `evaluate(tenant, plannedCostUsd, providerId)` assumes a provider is already chosen at a pipeline position (§43.3) where none is yet, and that `BudgetDecision.forcedProviderExclusion` has no field on the frozen `StrategyDecision` (§30.3) to travel through to reach Policy Engine — computed correctly, not yet enforceable. Raised during EM-10.                      |
 
-## Proposed — roadmap recommendation (not an implementation gap)
+## Proposed — forward-looking architecture recommendations (not implementation gaps)
 
 | ADR                                      | Title                                                                                  | Description                                                                                                                                                                                                                                                                                                                                                  |
 | ---------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [0027](0027-api-contract-publication.md) | API Contract Publication — generate OpenAPI from `core-contracts`, don't hand-write it | Recommends a `core-contracts` → Zod schemas → generated OpenAPI pipeline for the currently-nonexistent API schema, explicitly ruling out a hand-maintained OpenAPI document. Filed during the v1.2 documentation-completion pass, not by an engineering milestone — a forward-looking recommendation, not a discovered spec-vs-implementation inconsistency. |
+| [0029](0029-application-service-principal-model.md) | First-Class Application and Service Principals | Proposes stable non-human application identities, API keys as revocable credentials attached to principals, and validated delegation for on-behalf-of human execution. Keeps identity application-neutral and separates it from provider credential ownership. |
 
 ## Template
 
