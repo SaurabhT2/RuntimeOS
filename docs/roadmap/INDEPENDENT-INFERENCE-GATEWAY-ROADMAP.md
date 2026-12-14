@@ -156,7 +156,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 
 ### Phase 1 — Durable persistence and key management
 
-**Status:** Design baseline documented in [Phase 1 Durable State Design](../phase1/PHASE-1-DURABLE-STATE-DESIGN.md). Adapter implementation, migrations, production bootstrap wiring and operational verification have not started. No database or KMS target has been selected or provisioned.
+**Status:** Design baseline documented. The provider-neutral envelope-encryption primitive, async-compatible credential encryption path, and bootstrap injection seam are implemented on the draft branch with integration tests. Durable database/KMS adapters, migrations, explicit production-profile enforcement and operational verification remain outstanding. No database or KMS target has been selected or provisioned. See [Phase 1 Durable State Design](../phase1/PHASE-1-DURABLE-STATE-DESIGN.md).
 
 **Objective:** Remove production dependence on process-local storage for security-sensitive and financially significant state.
 
@@ -164,8 +164,8 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 
 - Implement durable PostgreSQL adapters behind the existing storage interfaces for credentials, model registry, configuration/policies and budget ledger.
 - Define schema migrations, indexes, tenant-scoped uniqueness, transaction boundaries and backup/restore procedures.
-- Add a KMS abstraction using envelope encryption for provider credentials. Support stable key references, key rotation and re-encryption without exposing plaintext.
-- Keep local/test encryption adapters, but ensure production startup rejects ephemeral or unsafe credential encryption configuration.
+- Implement a provider-neutral envelope-encryption boundary for provider credentials. The primitive now uses a fresh DEK per secret, AES-256-GCM, versioned KEK metadata and DEK rewrapping; a production KMS adapter and stable key lifecycle remain outstanding.
+- Keep local/test encryption adapters, and add production startup validation that rejects ephemeral or unsafe credential encryption configuration. The shared bootstrap now accepts injected credential-store and encryptor adapters; fail-closed production-profile enforcement remains outstanding.
 - Introduce a Redis-compatible shared-state adapter for distributed rate-limit counters, cache coordination and shared health/circuit-breaker state where required.
 - Define retention and deletion policies for credentials, usage, audit events and execution metadata.
 - Add migration and recovery tests, including restart and multi-instance scenarios.
@@ -174,7 +174,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 
 - Provider-neutral durable-state design baseline — documented; implementation pending.
 - PostgreSQL implementations and migrations.
-- KMS/envelope-encryption adapter interface and deployment integration.
+- Provider-neutral envelope-encryption primitive and async credential integration — implemented on the draft branch; production KMS adapter and deployment integration remain outstanding.
 - Shared operational-state adapter.
 - Production configuration and fail-closed startup validation.
 - Backup, restore and key-rotation runbooks.
