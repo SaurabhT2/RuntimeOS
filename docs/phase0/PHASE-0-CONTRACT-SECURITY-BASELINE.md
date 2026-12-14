@@ -1,6 +1,6 @@
 # Phase 0 — Contract, Architecture and Security Baseline
 
-**Status:** Source audit complete; tenant-binding ADR accepted and implementation committed; CI/full regression verification pending  
+**Status:** Source audit complete; ADR-0028 tenant binding implemented; full verification passed on formatted source tree; final-head CI rerun pending. ADR-0029 application/service principal model proposed.  
 **Baseline:** `main` at `7983c94fe4f78b687671b28be25bbd880d278aa4`  
 **Work branch:** `assessment/independent-inference-gateway-baseline`  
 **Scope:** Public contracts, HTTP routes, tenant identity, credential ownership/precedence, execution metadata, open ADRs and threat model.
