@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   EnvelopeEncryptor,
-  type KeyEncryptionProvider,
   InMemoryCredentialStore,
   rotateCredentialEnvelope,
+  type AuditEvent,
   type AuditLogger,
+  type KeyEncryptionProvider,
 } from "../src/index.js";
 import { registerCredential } from "../src/resolver.js";
 
@@ -32,7 +33,7 @@ class VersionedTestKeyProvider implements KeyEncryptionProvider {
   }
 }
 
-function createAuditLogger(events: Array<Record<string, unknown>>): AuditLogger {
+function createAuditLogger(events: Array<Omit<AuditEvent, "timestamp">>): AuditLogger {
   return {
     record(event) {
       events.push(event);
@@ -45,7 +46,7 @@ describe("credential envelope rotation", () => {
     const provider = new VersionedTestKeyProvider();
     const encryptor = new EnvelopeEncryptor(provider);
     const store = new InMemoryCredentialStore();
-    const events: Array<Record<string, unknown>> = [];
+    const events: Array<Omit<AuditEvent, "timestamp">> = [];
     const audit = createAuditLogger(events);
     const registered = await registerCredential(store, encryptor, audit, {
       scope: "workspace",
