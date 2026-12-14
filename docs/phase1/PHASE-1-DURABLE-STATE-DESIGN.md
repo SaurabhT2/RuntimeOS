@@ -12,13 +12,13 @@ This phase is an additive persistence/composition change. It does not select a c
 
 ## 2. Source-verified current seams
 
-| Capability        | Existing seam                                                | Current default / gap                                                                            |
-| ----------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| BYOK credentials  | `CredentialStore`: `put`, `getById`, `findByScope`, `delete` | `InMemoryCredentialStore`; row-level scope filtering already exists.                             |
+| Capability        | Existing seam                                                                                            | Current default / gap                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| BYOK credentials  | `CredentialStore`: `put`, `getById`, `findByScope`, `delete`                                             | `InMemoryCredentialStore`; row-level scope filtering already exists.                                         |
 | Secret encryption | `CredentialEncryptor` supports sync or async `encrypt`/`decrypt`; legacy `Encryptor` remains synchronous | AES-256-GCM and provider-neutral `EnvelopeEncryptor` exist; bootstrap still defaults to a process-local key. |
-| Model catalog     | `ModelStore`: `get`, `upsert`, `list`, `delete`              | `InMemoryModelStore` behind `DefaultModelRegistry` and its TTL cache.                            |
-| Budget spend      | `BudgetLedger`: `recordSpend`, `getSpend`                    | `InMemoryBudgetLedger`; process restart loses spend and concurrent writes are not coordinated.   |
-| Composition       | `bootstrap()` plus `BootstrapOverrides`                      | Credential store and encryptor can now be injected; defaults remain in-memory plus a generated key. |
+| Model catalog     | `ModelStore`: `get`, `upsert`, `list`, `delete`                                                          | `InMemoryModelStore` behind `DefaultModelRegistry` and its TTL cache.                                        |
+| Budget spend      | `BudgetLedger`: `recordSpend`, `getSpend`                                                                | `InMemoryBudgetLedger`; process restart loses spend and concurrent writes are not coordinated.               |
+| Composition       | `bootstrap()` plus `BootstrapOverrides`                                                                  | Credential store and encryptor can now be injected; defaults remain in-memory plus a generated key.          |
 
 Keep these interfaces as compatibility seams unless a demonstrated correctness requirement makes an additive interface extension necessary.
 
