@@ -23,7 +23,12 @@ export {
   type CredentialResolver,
 } from "./types.js";
 
-export { AesGcmEncryptor, generateEncryptionKey, type Encryptor } from "./encryption.js";
+export {
+  AesGcmEncryptor,
+  generateEncryptionKey,
+  type CredentialEncryptor,
+  type Encryptor,
+} from "./encryption.js";
 export {
   EnvelopeEncryptor,
   type EncryptedEnvelopeV1,
