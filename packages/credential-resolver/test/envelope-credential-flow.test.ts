@@ -46,9 +46,7 @@ describe("async envelope credential flow", () => {
     const row = await store.getById(registered.rowId);
     expect(row?.encryptedKey).not.toContain("async-provider-secret");
     const source = new DbSecretSource(store, encryptor);
-    await expect(source.fetch(`db://${registered.rowId}`)).resolves.toBe(
-      "async-provider-secret",
-    );
+    await expect(source.fetch(`db://${registered.rowId}`)).resolves.toBe("async-provider-secret");
   });
 
   it("maps asynchronous unwrap failures to a non-retryable credential error", async () => {
