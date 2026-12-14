@@ -11,12 +11,7 @@ export function resolveAuthenticatedTenant(
   requested: TenantContext,
   authenticated: TenantContext,
 ): TenantContext {
-  const fields: (keyof TenantContext)[] = [
-    "organizationId",
-    "workspaceId",
-    "projectId",
-    "userId",
-  ];
+  const fields: (keyof TenantContext)[] = ["organizationId", "workspaceId", "projectId", "userId"];
 
   for (const field of fields) {
     const supplied = requested[field];
