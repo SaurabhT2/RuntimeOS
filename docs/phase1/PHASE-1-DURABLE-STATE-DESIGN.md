@@ -12,13 +12,13 @@ This phase is an additive persistence/composition change. It does not select a c
 
 ## 2. Source-verified current seams
 
-| Capability | Existing seam | Current default / gap |
-| --- | --- | --- |
-| BYOK credentials | `CredentialStore`: `put`, `getById`, `findByScope`, `delete` | `InMemoryCredentialStore`; row-level scope filtering already exists. |
-| Secret encryption | `Encryptor`: `encrypt`, `decrypt` | AES-256-GCM implementation exists; bootstrap generates a fresh process-local key. |
-| Model catalog | `ModelStore`: `get`, `upsert`, `list`, `delete` | `InMemoryModelStore` behind `DefaultModelRegistry` and its TTL cache. |
-| Budget spend | `BudgetLedger`: `recordSpend`, `getSpend` | `InMemoryBudgetLedger`; process restart loses spend and concurrent writes are not coordinated. |
-| Composition | `bootstrap()` in gateway-runtime | Instantiates the in-memory credential/model/budget stores and generated encryption key directly. |
+| Capability        | Existing seam                                                | Current default / gap                                                                            |
+| ----------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| BYOK credentials  | `CredentialStore`: `put`, `getById`, `findByScope`, `delete` | `InMemoryCredentialStore`; row-level scope filtering already exists.                             |
+| Secret encryption | `Encryptor`: `encrypt`, `decrypt`                            | AES-256-GCM implementation exists; bootstrap generates a fresh process-local key.                |
+| Model catalog     | `ModelStore`: `get`, `upsert`, `list`, `delete`              | `InMemoryModelStore` behind `DefaultModelRegistry` and its TTL cache.                            |
+| Budget spend      | `BudgetLedger`: `recordSpend`, `getSpend`                    | `InMemoryBudgetLedger`; process restart loses spend and concurrent writes are not coordinated.   |
+| Composition       | `bootstrap()` in gateway-runtime                             | Instantiates the in-memory credential/model/budget stores and generated encryption key directly. |
 
 Keep these interfaces as compatibility seams unless a demonstrated correctness requirement makes an additive interface extension necessary.
 
