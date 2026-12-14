@@ -88,7 +88,9 @@ describe("MiddlewarePipeline.run", () => {
     expect(downstream).toHaveBeenCalledTimes(1);
   });
 
-  it("returns a cached response on the second identical request without calling downstream again", async () => {
+  it(
+    "returns a cached response on the second identical request without calling downstream again",
+    async () => {
     const pipeline = buildPipeline();
     const downstream = vi.fn(async () => res());
     await pipeline.run(req(), VALID_KEY, downstream);
@@ -96,7 +98,9 @@ describe("MiddlewarePipeline.run", () => {
     expect(downstream).toHaveBeenCalledTimes(1);
   });
 
-  it("caches downstream's response after a miss, so a third call also skips downstream", async () => {
+  it(
+    "caches downstream's response after a miss, so a third call also skips downstream",
+    async () => {
     const pipeline = buildPipeline();
     let calls = 0;
     const downstream = vi.fn(async () => {
@@ -144,7 +148,9 @@ describe("MiddlewarePipeline.run", () => {
     expect(downstream).not.toHaveBeenCalled();
   });
 
-  it("inherits authenticated child scope when the compatible v1 body supplies only organization", async () => {
+  it(
+    "inherits authenticated child scope when the compatible v1 body supplies only organization",
+    async () => {
     const telemetry = fakeTelemetry();
     const scopedTenant = {
       organizationId: "org-1",
@@ -168,7 +174,9 @@ describe("MiddlewarePipeline.run", () => {
     expect(downstream).toHaveBeenCalledTimes(1);
   });
 
-  it("never caches a streaming request's response, so downstream is called every time", async () => {
+  it(
+    "never caches a streaming request's response, so downstream is called every time",
+    async () => {
     const pipeline = buildPipeline();
     const downstream = vi.fn(async () => res());
     const streamingReq = req({ constraints: { streaming: true } });
