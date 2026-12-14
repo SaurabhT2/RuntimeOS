@@ -9,6 +9,7 @@
 RuntimeOS currently authenticates gateway API keys into an `AuthContext` containing tenant, role and a masked key ID. The declared roles are `org_admin`, `workspace_admin` and `member`. The middleware explicitly does not implement the RBAC policy-check step; roles are identity metadata only.
 
 ADR-0029 proposes first-class user and application principals. The authorization model must therefore distinguish:
+
 - a human principal with a tenant-scoped role assignment;
 - an application/service principal with explicit workload permissions;
 - a validated delegated human actor, when present;
@@ -30,24 +31,24 @@ Inference execution is a separately granted action. Authentication alone does no
 
 The following is the proposed baseline for human principals. "Own" means resources directly owned by the authenticated user and still within the user's granted tenant scope.
 
-| Action | org_admin | workspace_admin | member |
-| --- | --- | --- | --- |
-| Execute inference | Granted within organization policy | Granted within assigned workspace policy | Granted only within assigned project/workspace scope |
-| Read own execution history | Granted | Granted | Granted |
-| Read organization usage and spend | Granted for organization | Denied | Denied |
-| Read workspace usage and spend | Granted | Granted for assigned workspace | Denied |
-| Read own usage | Granted | Granted | Granted |
-| Manage organization policy and provider allowlists | Granted | Denied | Denied |
-| Manage workspace policy within organization limits | Granted | Granted for assigned workspace | Denied |
-| Manage project configuration | Granted | Granted within assigned workspace | Denied by default; may be granted separately |
-| Create/rotate/revoke organization gateway keys | Granted | Denied | Denied |
-| Create/rotate/revoke workspace-scoped gateway keys | Granted | Granted within assigned workspace | Denied |
-| Manage organization provider credentials | Granted | Denied | Denied |
-| Manage workspace provider credentials | Granted | Granted within assigned workspace | Denied |
-| Read organization audit records | Granted | Denied | Denied |
-| Read workspace audit records | Granted | Granted within assigned workspace | Denied |
-| Manage principals and role assignments | Granted within organization | Denied by default | Denied |
-| Platform operator actions | Denied | Denied | Denied |
+| Action                                             | org_admin                          | workspace_admin                          | member                                               |
+| -------------------------------------------------- | ---------------------------------- | ---------------------------------------- | ---------------------------------------------------- |
+| Execute inference                                  | Granted within organization policy | Granted within assigned workspace policy | Granted only within assigned project/workspace scope |
+| Read own execution history                         | Granted                            | Granted                                  | Granted                                              |
+| Read organization usage and spend                  | Granted for organization           | Denied                                   | Denied                                               |
+| Read workspace usage and spend                     | Granted                            | Granted for assigned workspace           | Denied                                               |
+| Read own usage                                     | Granted                            | Granted                                  | Granted                                              |
+| Manage organization policy and provider allowlists | Granted                            | Denied                                   | Denied                                               |
+| Manage workspace policy within organization limits | Granted                            | Granted for assigned workspace           | Denied                                               |
+| Manage project configuration                       | Granted                            | Granted within assigned workspace        | Denied by default; may be granted separately         |
+| Create/rotate/revoke organization gateway keys     | Granted                            | Denied                                   | Denied                                               |
+| Create/rotate/revoke workspace-scoped gateway keys | Granted                            | Granted within assigned workspace        | Denied                                               |
+| Manage organization provider credentials           | Granted                            | Denied                                   | Denied                                               |
+| Manage workspace provider credentials              | Granted                            | Granted within assigned workspace        | Denied                                               |
+| Read organization audit records                    | Granted                            | Denied                                   | Denied                                               |
+| Read workspace audit records                       | Granted                            | Granted within assigned workspace        | Denied                                               |
+| Manage principals and role assignments             | Granted within organization        | Denied by default                        | Denied                                               |
+| Platform operator actions                          | Denied                             | Denied                                   | Denied                                               |
 
 An organization administrator is not a platform administrator. Platform operations require a separate platform-operator identity and control plane, outside tenant role inheritance.
 

@@ -40,6 +40,7 @@ Do not use API key IDs, API key prefixes, application names, or caller-supplied 
 A gateway API key authenticates one principal. It is not itself the principal and must not own an independent tenant or role definition.
 
 The key record should reference:
+
 - stable key ID;
 - principal ID;
 - secret verifier/hash (not recoverable plaintext);
