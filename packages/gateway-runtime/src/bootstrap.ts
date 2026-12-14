@@ -24,7 +24,9 @@ import {
   InMemoryCredentialStore,
   PlatformScopeResolver,
   generateEncryptionKey,
+  type CredentialEncryptor,
   type CredentialResolver,
+  type CredentialStore,
 } from "@ai-gateway/credential-resolver";
 import {
   DefaultHealthMonitor,
@@ -215,6 +217,10 @@ export interface BootstrapOverrides {
   modelRegistrySeed?: ModelDescriptor[];
   instrumentationName?: string;
   defaultActor?: string;
+  /** Inject durable credential storage from the hosting composition root. */
+  credentialStore?: CredentialStore;
+  /** Inject an asynchronous KMS-backed or synchronous local encryptor. */
+  credentialEncryptor?: CredentialEncryptor;
 }
 
 async function loadGatewayConfig(path: string | undefined): Promise<GatewayConfig> {
@@ -262,8 +268,9 @@ export async function bootstrap(
   });
 
   // --- Credential Resolver ------------------------------------------------
-  const credentialStore = new InMemoryCredentialStore();
-  const encryptor = new AesGcmEncryptor(generateEncryptionKey());
+  const credentialStore = overrides.credentialStore ?? new InMemoryCredentialStore();
+  const encryptor =
+    overrides.credentialEncryptor ?? new AesGcmEncryptor(generateEncryptionKey());
   const auditLogger = new DefaultAuditLogger(telemetry);
 
   const resolvers = [
