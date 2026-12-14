@@ -121,14 +121,16 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 
 ### Phase 0 — Contract, architecture and security baseline
 
+**Status:** Partially complete. ADR-0028 authenticated tenant binding is accepted, implemented across non-streaming, streaming and pipeline execution, and covered by tests. Principal/service identity, default-deny RBAC, credential ownership policy and provider/model hard constraints remain proposed in ADR-0029 through ADR-0032.
+
 **Objective:** Freeze the external behavior and security boundaries before introducing persistent services or more providers.
 
 **Work**
 
 - Audit every public request, response, error, streaming and pipeline contract against the actual Zod schemas and route handlers.
 - Decide how to support task-based routing and explicit provider/model pinning without breaking existing v1 clients. Use an additive v1 extension only if compatibility can be proven; otherwise define a versioned v2 contract.
-- Define canonical tenant, organization, workspace, project, user, application and service identity semantics.
-- Define credential ownership, precedence and fallback behavior. A caller-mandated BYOK request must never silently incur platform spend.
+- Define canonical tenant, organization, workspace, project, user, application and service identity semantics. The authenticated tenant binding portion is implemented by ADR-0028; application/service principal and authorization semantics remain open.
+- Define credential ownership, precedence and fallback behavior. A caller-mandated BYOK request must never silently incur platform spend. ADR-0031 records a proposed policy; it is not yet accepted.
 - Define the minimum normalized execution metadata: selected provider/model, credential owner, route reason, usage, cost-estimation status, latency, request correlation and terminal outcome.
 - Review open ADRs that affect cancellation, configuration, policy, middleware, Runtime Profiles and budget provider exclusion. Record decisions before implementation.
 - Produce a threat model and data classification for credentials, prompts, outputs, tenant identifiers, usage and audit records.
@@ -141,6 +143,11 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - ADR decisions or explicit deferred decisions with owners.
 - Threat model and security test plan.
 
+**Current evidence**
+
+- ADR-0028 closes the P0 body-tenant spoofing gap: authenticated identity supplies effective tenant scope; mismatches are rejected with 403; omitted child scope inherits authenticated scope. Non-streaming, streaming and pipeline paths are covered by tests.
+- ADR-0029 through ADR-0032 are proposed design decisions and must not be treated as accepted implementation authority.
+
 **Exit criteria**
 
 - Existing v1 behavior has regression tests.
@@ -148,6 +155,8 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Interface changes have approved ADRs and migration plans.
 
 ### Phase 1 — Durable persistence and key management
+
+**Status:** Design baseline documented in [Phase 1 Durable State Design](../phase1/PHASE-1-DURABLE-STATE-DESIGN.md). Adapter implementation, migrations, production bootstrap wiring and operational verification have not started. No database or KMS target has been selected or provisioned.
 
 **Objective:** Remove production dependence on process-local storage for security-sensitive and financially significant state.
 
@@ -163,6 +172,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 
 **Deliverables**
 
+- Provider-neutral durable-state design baseline — documented; implementation pending.
 - PostgreSQL implementations and migrations.
 - KMS/envelope-encryption adapter interface and deployment integration.
 - Shared operational-state adapter.
@@ -177,7 +187,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Two or more gateway instances observe shared rate-limit and health state correctly.
 - Tenant-isolation and restore tests pass.
 
-**Infrastructure guidance:** Evaluate the existing Supabase/PostgreSQL environment before introducing another database service. Keep the storage interfaces portable. Redis and KMS implementations must remain replaceable.
+**Infrastructure guidance:** Evaluate the existing Supabase/PostgreSQL environment before introducing another database service, but do not reuse an unrelated project without explicit authorization. Keep the storage interfaces portable. Redis and KMS implementations must remain replaceable.
 
 ### Phase 2 — Tenant identity, authorization and BYOK management
 
