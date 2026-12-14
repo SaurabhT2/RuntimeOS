@@ -1,0 +1,27 @@
+name: Temporary format inspection
+
+on:
+  push:
+    branches:
+      - assessment/independent-inference-gateway-baseline
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Format and print files
+        run: |
+          pnpm exec prettier --write packages/credential-resolver/src/envelope-encryption.ts packages/credential-resolver/test/envelope-encryption.test.ts
+          echo '--- ENVELOPE SOURCE ---'
+          cat packages/credential-resolver/src/envelope-encryption.ts
+          echo '--- ENVELOPE TESTS ---'
+          cat packages/credential-resolver/test/envelope-encryption.test.ts
