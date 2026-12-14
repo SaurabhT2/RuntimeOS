@@ -86,6 +86,7 @@ For backward compatibility, retain the body tenant fields in v1 initially, but a
 Roles currently declared are `org_admin`, `workspace_admin` and `member`. They are identity metadata only today; the auth middleware explicitly documents that it does not implement the policy-check step.
 
 Before adding management APIs, define an action/resource permission matrix. At minimum distinguish:
+
 - execute inference;
 - inspect own application usage;
 - manage project/workspace configuration;
@@ -114,6 +115,7 @@ Add a dedicated authorization error (HTTP 403) as an additive error-code variant
 ### Required ownership semantics
 
 Every execution must have an explicit credential owner classification:
+
 - platform-managed credential;
 - organization/workspace/project/user BYOK credential;
 - no eligible credential.

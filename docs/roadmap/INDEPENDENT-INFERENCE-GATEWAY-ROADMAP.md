@@ -124,6 +124,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 **Objective:** Freeze the external behavior and security boundaries before introducing persistent services or more providers.
 
 **Work**
+
 - Audit every public request, response, error, streaming and pipeline contract against the actual Zod schemas and route handlers.
 - Decide how to support task-based routing and explicit provider/model pinning without breaking existing v1 clients. Use an additive v1 extension only if compatibility can be proven; otherwise define a versioned v2 contract.
 - Define canonical tenant, organization, workspace, project, user, application and service identity semantics.
@@ -133,6 +134,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Produce a threat model and data classification for credentials, prompts, outputs, tenant identifiers, usage and audit records.
 
 **Deliverables**
+
 - Contract compatibility matrix and API evolution decision.
 - Identity and authorization model.
 - Credential precedence policy.
@@ -140,6 +142,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Threat model and security test plan.
 
 **Exit criteria**
+
 - Existing v1 behavior has regression tests.
 - No ambiguous tenant or credential ownership semantics remain for the first production release.
 - Interface changes have approved ADRs and migration plans.
@@ -149,6 +152,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 **Objective:** Remove production dependence on process-local storage for security-sensitive and financially significant state.
 
 **Work**
+
 - Implement durable PostgreSQL adapters behind the existing storage interfaces for credentials, model registry, configuration/policies and budget ledger.
 - Define schema migrations, indexes, tenant-scoped uniqueness, transaction boundaries and backup/restore procedures.
 - Add a KMS abstraction using envelope encryption for provider credentials. Support stable key references, key rotation and re-encryption without exposing plaintext.
@@ -158,6 +162,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Add migration and recovery tests, including restart and multi-instance scenarios.
 
 **Deliverables**
+
 - PostgreSQL implementations and migrations.
 - KMS/envelope-encryption adapter interface and deployment integration.
 - Shared operational-state adapter.
@@ -165,6 +170,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Backup, restore and key-rotation runbooks.
 
 **Exit criteria**
+
 - Credentials remain decryptable across restarts and deployment replacement.
 - No production credential is encrypted using an unpersisted process-generated key.
 - Budget and usage records survive restarts and concurrent writes.
@@ -178,6 +184,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 **Objective:** Make RuntimeOS safe for independent application and enterprise tenants.
 
 **Work**
+
 - Introduce persistent application/service credentials with hashed-at-rest tokens, rotation, revocation, expiry and scoped permissions.
 - Enforce RBAC and resource-level tenant authorization on every management and execution route.
 - Define administrative roles and permission boundaries for organization, workspace, project and application scopes.
@@ -189,6 +196,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Add negative authorization tests for cross-tenant access, privilege escalation and credential substitution.
 
 **Deliverables**
+
 - Tenant and service identity implementation.
 - RBAC policy enforcement.
 - Gateway client-key lifecycle.
@@ -196,6 +204,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Durable credential audit trail.
 
 **Exit criteria**
+
 - Every route has explicit authentication and authorization tests.
 - Cross-tenant access is denied by default.
 - BYOK can be registered, validated, rotated and revoked without exposing plaintext.
@@ -206,6 +215,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 **Objective:** Make inference execution bounded, cancellable and predictable under concurrency and provider failure.
 
 **Work**
+
 - Add an end-to-end cancellation contract using `AbortSignal` or an equivalent provider-neutral primitive across HTTP/SSE, orchestrator, retry engine and provider adapters.
 - Ensure client disconnects, deadlines and explicit cancellation abort underlying provider network work where supported.
 - Complete shared rate limiting, cache coordination, circuit-breaker and health state using the shared operational backend.
@@ -216,6 +226,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Register OpenTelemetry SDK/exporters through deployment configuration and define baseline service-level indicators.
 
 **Deliverables**
+
 - End-to-end cancellation support.
 - Shared reliability adapters.
 - Retry/idempotency policy and runbooks.
@@ -223,6 +234,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Exported telemetry and operational dashboards.
 
 **Exit criteria**
+
 - Cancellation terminates provider work or reports a documented provider limitation.
 - Multi-instance rate limits and provider health decisions are consistent.
 - Fault injection demonstrates bounded retries and correct failover.
@@ -233,18 +245,21 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 **Objective:** Expand provider choice without changing the canonical execution core.
 
 **Initial adapters**
+
 - OpenAI.
 - Anthropic Claude.
 - Google Gemini.
 - Local inference endpoints, beginning with Ollama and compatible local OpenAI-style endpoints.
 
 **Subsequent adapters, based on demand**
+
 - Azure OpenAI.
 - AWS Bedrock.
 - Additional OpenAI-compatible hosted endpoints.
 - Other provider-specific APIs when a concrete consumer or operational need exists.
 
 **Work**
+
 - Build each adapter as an isolated package implementing the existing ProviderAdapter contract.
 - Extend conformance tests for tool use, structured output, multimodal inputs, streaming, usage reporting, rate limits, error translation, cancellation and provider-specific capability limits.
 - Add real model identifiers and capability metadata to the model registry; remove placeholder identifiers from production configuration.
@@ -253,6 +268,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Verify local inference endpoint configuration, authentication, timeout, cancellation and health behavior. Local runtime access must be an explicit provider/deployment capability, not a consumer-specific worker dependency.
 
 **Deliverables**
+
 - Provider adapters and conformance reports.
 - Production model catalog entries.
 - Provider capability matrix.
@@ -260,6 +276,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Provider onboarding template and checklist.
 
 **Exit criteria**
+
 - Every released adapter passes the common conformance suite.
 - Live sandbox tests pass for each enabled provider.
 - Model capability metadata matches observed provider behavior.
@@ -270,6 +287,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 **Objective:** Make routing controllable, explainable and economically accountable.
 
 **Work**
+
 - Apply hard eligibility constraints before optimization: tenant allowlists, explicit model constraints, modality, context window, structured output/tool support, region/data residency, credential availability and provider health.
 - Apply soft optimization only after hard constraints: quality, latency, cost, reliability and configured preferences.
 - Support explicit model pinning and task/capability-driven routing as separate modes with clear precedence.
@@ -282,6 +300,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Add quota, alert, block and downgrade tests, including race conditions and boundary conditions.
 
 **Deliverables**
+
 - Explainable routing decision model.
 - Usage and cost reporting API.
 - Durable usage/budget ledger.
@@ -289,6 +308,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Cost and reliability dashboards.
 
 **Exit criteria**
+
 - Hard constraints cannot be overridden by soft optimization.
 - Usage attribution is complete for supported execution paths.
 - Budget enforcement remains correct across restarts and concurrent instances.
@@ -300,6 +320,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 **Objective:** Make RuntimeOS consumable without repository-specific knowledge or direct internal integration.
 
 **Work**
+
 - Generate and publish an OpenAPI specification from the canonical runtime schemas.
 - Provide a supported TypeScript SDK and clear HTTP examples; add other SDKs only when there is a concrete adoption requirement.
 - Document authentication, BYOK, routing modes, explicit model selection, streaming, cancellation, usage, errors, quotas and rate limits.
@@ -311,6 +332,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Verify a clean external consumer can integrate using only the API specification and SDK, without importing RuntimeOS internal packages.
 
 **Deliverables**
+
 - OpenAPI and SDK.
 - Integration examples and quickstart.
 - Container and Vercel deployment guides.
@@ -318,6 +340,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Independent consumer integration test.
 
 **Exit criteria**
+
 - A clean consumer project can authenticate, execute, stream, cancel and inspect usage using the public interface only.
 - Container deployment passes production readiness checks.
 - Vercel deployment passes its supported workload and cancellation checks.
@@ -328,6 +351,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 **Objective:** Release RuntimeOS as an independently operated inference service.
 
 **Work**
+
 - Complete threat-model remediation, dependency and secret scanning, penetration testing and tenant-isolation review.
 - Run load, soak, fault-injection, recovery and provider sandbox tests against the release candidate.
 - Validate operational alerts, dashboards, on-call ownership, SLOs and incident runbooks.
@@ -338,6 +362,7 @@ The phases are dependency ordered. They are outcome-based rather than calendar c
 - Obtain explicit production deployment approval before enabling production traffic.
 
 **Exit criteria**
+
 - All P0 security, durability and reliability gates are closed.
 - No unresolved critical/high security findings.
 - All supported provider adapters pass conformance and sandbox validation.
@@ -386,6 +411,7 @@ A production release is blocked unless all of the following are true:
 ### Definition of done
 
 A roadmap item is complete only when:
+
 - The implementation is merged through the repository's normal review process.
 - Public interface changes have an ADR and compatibility tests.
 - Unit, integration and relevant conformance tests pass.
@@ -412,6 +438,7 @@ A roadmap item is complete only when:
 ## 10. Explicit non-goals
 
 This roadmap does not make RuntimeOS responsible for:
+
 - Meeting Intelligence, meeting capture, meeting summaries or application-specific intelligence fields.
 - Consumer-specific local agents, Windows worker polling, job claiming or application job queues.
 - Domain-specific multi-agent workflows and business process orchestration.

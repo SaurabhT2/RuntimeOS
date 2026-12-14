@@ -30,6 +30,7 @@ Inspected the main tree, root README, architecture specification, engineering bl
 Main points to commit 7983c94fe4f78b687671b28be25bbd880d278aa4 (2026-07-23). The latest Actions run returned for that exact commit is CI run 14, completed successfully. The repository reports nine runs total; the preceding eight runs shown in history failed. No run against a commit later than the current main SHA was present in the queried Actions history. This assessment did not execute the test suite locally or make live provider calls.
 
 Status definitions:
+
 - **Implemented and verified:** source and relevant tests/CI evidence inspected; verification is limited to the named scope.
 - **Implemented, not independently verified:** implementation exists, but required runtime/integration/security evidence was not available.
 - **Partially implemented:** a foundation exists but required production behavior or surfaces are missing.
@@ -60,6 +61,7 @@ Status definitions:
 ## 4. Production blockers to close before a multi-tenant release
 
 ### P0-A — Durable persistence and key management
+
 - Introduce production implementations behind existing CredentialStore, ModelStore, BudgetLedger and configuration interfaces.
 - Use durable PostgreSQL for tenant configuration, credentials metadata/ciphertext, model registry and budget ledger.
 - Introduce a KMS/envelope-encryption abstraction with stable key wrapping and rotation; do not persist data encrypted under a per-process generated key.
@@ -67,18 +69,21 @@ Status definitions:
 - Keep in-memory adapters for tests/local development only and make production startup fail closed if unsafe adapters are selected.
 
 ### P0-B — Identity and tenant authorization
+
 - Define organization/workspace/project/user/application/service identity semantics and tenant hierarchy.
 - Add persistent gateway client/service credentials, rotation/revocation and hashed-at-rest key storage.
 - Enforce role/permission checks at route/action boundaries, not merely attach a role to AuthContext.
 - Test cross-tenant reads/writes and privilege escalation across every management endpoint.
 
 ### P0-C — BYOK lifecycle
+
 - Add authenticated create/list/validate/rotate/revoke/status APIs.
 - Validate keys through the appropriate provider adapter without introducing provider SDK dependencies into the credential-resolver package.
 - Store only encrypted secrets; ensure no plaintext in API responses, logs, traces or audit payloads.
 - Add provider credential health, last-validated metadata and safe rotation semantics.
 
 ### P0-D — Reliability and economic correctness
+
 - Add an end-to-end AbortSignal/cancellation contract through gateway, orchestrator, adapter and HTTP/SSE lifecycle.
 - Move shared operational state out of process memory.
 - Make budget ledger durable and concurrency-safe; close the provider-exclusion routing gap and expose safe policy configuration.
