@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import type { CredentialEncryptor } from "./encryption.js";
 
 /**
  * A deployment-owned key-encryption service. Implementations wrap and unwrap
@@ -37,7 +38,7 @@ export interface EncryptedEnvelopeV1 {
  * provider wraps that DEK using a deployment-managed KEK. This class does
  * not select a cloud KMS, persist credentials, or manage KEK lifecycle.
  */
-export class EnvelopeEncryptor {
+export class EnvelopeEncryptor implements CredentialEncryptor {
   constructor(private readonly keyProvider: KeyEncryptionProvider) {}
 
   async encrypt(plaintext: string): Promise<string> {
