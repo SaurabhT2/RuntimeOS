@@ -5,9 +5,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
  * data-encryption keys (DEKs); they must never persist or log plaintext DEKs.
  */
 export interface KeyEncryptionProvider {
-  wrapKey(
-    dataEncryptionKey: Uint8Array,
-  ): Promise<{
+  wrapKey(dataEncryptionKey: Uint8Array): Promise<{
     wrappedKey: Uint8Array;
     keyId: string;
     keyVersion: string;
@@ -50,10 +48,7 @@ export class EnvelopeEncryptor {
       const iv = randomBytes(12);
       const cipher = createCipheriv("aes-256-gcm", dataEncryptionKey, iv);
       cipher.setAAD(Buffer.from("runtimeos-envelope-v1:aes-256-gcm", "utf8"));
-      const ciphertext = Buffer.concat([
-        cipher.update(plaintext, "utf8"),
-        cipher.final(),
-      ]);
+      const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
       const envelope: EncryptedEnvelopeV1 = {
         format: "runtimeos-envelope",
         version: 1,

@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  EnvelopeEncryptor,
-  type KeyEncryptionProvider,
-} from "../src/envelope-encryption.js";
+import { EnvelopeEncryptor, type KeyEncryptionProvider } from "../src/envelope-encryption.js";
 
 class FakeKeyProvider implements KeyEncryptionProvider {
   public version = "v1";
@@ -17,11 +14,7 @@ class FakeKeyProvider implements KeyEncryptionProvider {
     };
   }
 
-  async unwrapKey(input: {
-    wrappedKey: Uint8Array;
-    keyId: string;
-    keyVersion: string;
-  }) {
+  async unwrapKey(input: { wrappedKey: Uint8Array; keyId: string; keyVersion: string }) {
     if (input.keyId !== "test-kek" || !this.versions.has(input.keyVersion)) {
       throw new Error("Unknown test key version.");
     }
@@ -65,9 +58,7 @@ describe("EnvelopeEncryptor", () => {
 
   it("rejects malformed and unsupported envelopes", async () => {
     const encryptor = new EnvelopeEncryptor(new FakeKeyProvider());
-    await expect(encryptor.decrypt("not-json")).rejects.toThrow(
-      "Invalid encrypted envelope.",
-    );
+    await expect(encryptor.decrypt("not-json")).rejects.toThrow("Invalid encrypted envelope.");
     await expect(
       encryptor.decrypt(JSON.stringify({ format: "other", version: 2 })),
     ).rejects.toThrow("Unsupported encrypted envelope format.");
@@ -78,8 +69,6 @@ describe("EnvelopeEncryptor", () => {
     const encryptor = new EnvelopeEncryptor(provider);
     const envelope = await encryptor.encrypt("secret");
     provider.version = "v2";
-    await expect(encryptor.decrypt(envelope)).rejects.toThrow(
-      "Unknown test key version.",
-    );
+    await expect(encryptor.decrypt(envelope)).rejects.toThrow("Unknown test key version.");
   });
 });
