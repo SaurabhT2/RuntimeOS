@@ -2,7 +2,7 @@ import { GatewayError } from "@ai-gateway/core-contracts";
 import type { CredentialReference, SecretSource } from "../types.js";
 import { parseCredentialReference } from "../types.js";
 import type { CredentialStore } from "../store/credential-store.js";
-import type { Encryptor } from "../encryption.js";
+import type { CredentialEncryptor } from "../encryption.js";
 
 export const DB_SECRET_SOURCE_ID = "db";
 
@@ -18,7 +18,7 @@ export class DbSecretSource implements SecretSource {
 
   constructor(
     private readonly store: CredentialStore,
-    private readonly encryptor: Encryptor,
+    private readonly encryptor: CredentialEncryptor,
   ) {}
 
   async fetch(reference: CredentialReference): Promise<string> {
@@ -41,7 +41,7 @@ export class DbSecretSource implements SecretSource {
     }
 
     try {
-      return this.encryptor.decrypt(row.encryptedKey);
+      return await this.encryptor.decrypt(row.encryptedKey);
     } catch (cause) {
       // A decryption failure (bad key, corrupted ciphertext) is a
       // credential-integrity problem, not a "we retried and it'll work
