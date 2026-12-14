@@ -12,7 +12,14 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
  * package's tests and `InMemoryCredentialStore`'s default do, is
  * appropriate for development/tests, not for a production deployment.
  */
-export interface Encryptor {
+/** Supports synchronous local encryption and asynchronous KMS-backed envelope encryption. */
+export interface CredentialEncryptor {
+  encrypt(plaintext: string): string | Promise<string>;
+  decrypt(ciphertext: string): string | Promise<string>;
+}
+
+/** Backward-compatible synchronous encryption contract. */
+export interface Encryptor extends CredentialEncryptor {
   encrypt(plaintext: string): string;
   decrypt(ciphertext: string): string;
 }
