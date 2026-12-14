@@ -60,7 +60,6 @@ Implemented on the Phase 0 branch:
 
 Final-head verification: [standard CI run #49196375879](https://github.com/SaurabhT2/RuntimeOS/actions/runs/49196375879) passed formatting, workspace build, dependency graph, lint, typecheck and test-with-coverage.
 
-
 ## Alternatives considered
 
 1. **Trust the body tenant and use the API key only for rate limiting.** Rejected: authentication would not establish the tenant security boundary.
