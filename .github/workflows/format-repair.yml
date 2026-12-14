@@ -32,6 +32,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Apply Prettier
         run: pnpm format
+      - name: Build packages before dependency resolution
+        run: pnpm build
       - name: Dependency graph
         run: pnpm graph:check:ci
       - name: Lint
@@ -40,8 +42,6 @@ jobs:
         run: pnpm typecheck
       - name: Test with coverage
         run: pnpm test:coverage
-      - name: Build
-        run: pnpm build
       - name: Commit formatting
         run: |
           git config user.name "github-actions[bot]"
