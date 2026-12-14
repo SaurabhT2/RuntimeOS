@@ -33,10 +33,10 @@ describe("bootstrap credential adapter injection", () => {
     const tenant = { organizationId: "org-injected", workspaceId: "ws-injected" };
     const credentialStore = new InMemoryCredentialStore();
     const credentialEncryptor = new EnvelopeEncryptor(new TestKeyProvider());
-    const app = await bootstrap(
-      testRuntimeConfig({ credentialPriority: ["workspace", "platform"] }),
-      { credentialStore, credentialEncryptor },
-    );
+    const app = await bootstrap(testRuntimeConfig({ credentialPriority: ["workspace", "platform"] }), {
+      credentialStore,
+      credentialEncryptor,
+    });
 
     await registerCredential(credentialStore, credentialEncryptor, auditLogger, {
       scope: "workspace",
