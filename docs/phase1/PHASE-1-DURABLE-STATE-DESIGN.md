@@ -15,10 +15,10 @@ This phase is an additive persistence/composition change. It does not select a c
 | Capability        | Existing seam                                                | Current default / gap                                                                            |
 | ----------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | BYOK credentials  | `CredentialStore`: `put`, `getById`, `findByScope`, `delete` | `InMemoryCredentialStore`; row-level scope filtering already exists.                             |
-| Secret encryption | `Encryptor`: `encrypt`, `decrypt`                            | AES-256-GCM implementation exists; bootstrap generates a fresh process-local key.                |
+| Secret encryption | `CredentialEncryptor` supports sync or async `encrypt`/`decrypt`; legacy `Encryptor` remains synchronous | AES-256-GCM and provider-neutral `EnvelopeEncryptor` exist; bootstrap still defaults to a process-local key. |
 | Model catalog     | `ModelStore`: `get`, `upsert`, `list`, `delete`              | `InMemoryModelStore` behind `DefaultModelRegistry` and its TTL cache.                            |
 | Budget spend      | `BudgetLedger`: `recordSpend`, `getSpend`                    | `InMemoryBudgetLedger`; process restart loses spend and concurrent writes are not coordinated.   |
-| Composition       | `bootstrap()` in gateway-runtime                             | Instantiates the in-memory credential/model/budget stores and generated encryption key directly. |
+| Composition       | `bootstrap()` plus `BootstrapOverrides`                      | Credential store and encryptor can now be injected; defaults remain in-memory plus a generated key. |
 
 Keep these interfaces as compatibility seams unless a demonstrated correctness requirement makes an additive interface extension necessary.
 
@@ -29,7 +29,7 @@ Implement production adapters in infrastructure-facing packages or a dedicated p
 - **Credential adapter:** durable encrypted rows, exact scope/provider lookup, tenant-scoped predicates on every read, lifecycle timestamps, and concurrency-safe uniqueness for the active credential at a scope/provider key.
 - **Model adapter:** durable provider/model descriptors with deterministic upsert semantics. Model reads remain behind `ModelRegistry`; its TTL cache must not become the source of truth.
 - **Budget adapter:** durable spend events and atomic reservation/commit semantics. A read-then-write implementation of the current `recordSpend/getSpend` interface alone is not sufficient to enforce hard concurrent limits; add an explicit reservation contract only through an approved ADR and compatible migration.
-- **Key management:** a provider-neutral key-encryption boundary. Persist ciphertext plus key-version metadata; keep key material outside the database. Support key rotation and decrypt-old/encrypt-new migration without exposing plaintext to logs or API responses.
+- **Key management:** the additive `KeyEncryptionProvider` and `EnvelopeEncryptor` boundary now implements per-secret random DEKs, AES-256-GCM payload encryption, key ID/version metadata, and DEK rewrapping. Persist the serialized envelope; keep KEKs outside the database. No cloud KMS adapter is implemented or selected. Historical key versions must remain unwrap-capable until all dependent envelopes are migrated.
 
 The adapters must not introduce imports from gateway runtime into domain packages. Domain packages must not depend on a concrete SQL driver, cloud SDK, or deployment provider.
 
@@ -60,7 +60,7 @@ The adapters must not introduce imports from gateway runtime into domain package
 
 ## 5. Production bootstrap and failure policy
 
-Introduce an explicit runtime persistence profile (for example, `development` versus `production`) rather than relying on whether optional environment variables happen to exist.
+Introduce an explicit runtime persistence profile (for example, `development` versus `production`) rather than relying on whether optional environment variables happen to exist. `BootstrapOverrides` now accepts injected `CredentialStore` and `CredentialEncryptor` implementations, and the credential registration/read path awaits either synchronous or asynchronous encryptors. This is an adapter-injection seam, not production enforcement: bootstrap still selects ephemeral defaults when no overrides are supplied.
 
 Production startup must fail closed when:
 
@@ -76,12 +76,12 @@ Health reporting should distinguish liveness from readiness and expose dependenc
 
 ## 6. Migration and verification plan
 
-1. Freeze adapter contracts and migration ownership; preserve current domain interfaces where possible.
+1. Preserve the existing `CredentialStore` contract and synchronous `Encryptor` compatibility; the async-capable `CredentialEncryptor` contract and bootstrap injection seam are implemented. Freeze migration ownership before selecting infrastructure.
 2. Add schema migrations with tenant-scope indexes, uniqueness constraints, foreign-key strategy, and rollback guidance.
 3. Implement credential adapter and integration tests for cross-tenant negative lookups, scope precedence, duplicate writes, deletion, rotation, and restart durability.
 4. Implement model adapter and tests for idempotent upsert, list/get consistency, concurrent updates, and multi-instance cache staleness.
 5. Decide and implement budget reservation semantics before claiming hard budget enforcement; test concurrent reservations, idempotency, settlement/release, and reconciliation.
-6. Implement key-provider adapter and rotation tests, including ciphertext encrypted under old key versions.
+6. Implement a real key-provider adapter and rotation tests, including ciphertext encrypted under old key versions. The provider-neutral envelope primitive and test-double rotation coverage now exist; production key wrapping remains outstanding.
 7. Add production bootstrap validation and tests proving that missing durable dependencies fail startup.
 8. Run multi-instance integration tests against the selected database/key provider before production certification.
 
