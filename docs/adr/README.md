@@ -1,8 +1,8 @@
 # Architecture Decision Records — Index
 
-Thirty ADRs are on record, spanning EM-0 through EM-10 (plus the
-EM-10 Engineering Rework), plus two forward-looking architecture/API
-recommendations (0027, 0029 and 0030) filed outside an engineering milestone.
+Thirty-two ADRs are on record, spanning EM-0 through EM-10 (plus the
+EM-10 Engineering Rework), plus five forward-looking architecture/API
+recommendations (0027, 0029, 0030, 0031 and 0032) filed outside an engineering milestone.
 `0000-template.md` is the template used to write all of them, not a
 decision itself.
 
@@ -15,12 +15,13 @@ doing so, exposed a gap or contradiction one layer up. They are recorded
 rather than silently resolved, per the project's "document, don't invent a
 solution" rule for cross-milestone architectural findings. None of the
 open items has been decided by the Architecture Review Board yet.
-**ADR-0027, ADR-0029 and ADR-0030 are different kinds of "Proposed"** —
+**ADR-0027 and ADR-0029 through ADR-0032 are different kinds of "Proposed"** —
 forward-looking recommendations rather than spec-vs-implementation
 inconsistencies. ADR-0027 proposes generated OpenAPI from `core-contracts`
-Zod schemas; ADR-0029 proposes first-class application/service principals
-and delegated identity boundaries; ADR-0030 proposes default-deny
-authorization by action, resource and principal. They are listed separately
+Zod schemas; ADR-0029 proposes first-class application/service principals;
+ADR-0030 proposes default-deny authorization; ADR-0031 proposes explicit
+credential ownership and platform-spend fallback policy; ADR-0032 proposes
+authorized provider/model selection constraints. They are listed separately
 below the implementation-gap ADRs.
 
 ## Accepted
@@ -72,6 +73,8 @@ below the implementation-gap ADRs.
 | [0027](0027-api-contract-publication.md)             | API Contract Publication — generate OpenAPI from `core-contracts`, don't hand-write it | Recommends a `core-contracts` → Zod schemas → generated OpenAPI pipeline for the currently-nonexistent API schema, explicitly ruling out a hand-maintained OpenAPI document. Filed during the v1.2 documentation-completion pass, not by an engineering milestone — a forward-looking recommendation, not a discovered spec-vs-implementation inconsistency. |
 | [0029](0029-application-service-principal-model.md)  | First-Class Application and Service Principals                                         | Proposes stable non-human application identities, API keys as revocable credentials attached to principals, and validated delegation for on-behalf-of human execution. Keeps identity application-neutral and separates it from provider credential ownership.                                                                                               |
 | [0030](0030-authorization-action-resource-matrix.md) | Default-Deny Authorization by Action, Resource and Principal                           | Proposes a tenant-scoped human role matrix, explicit application workload grants, resource ancestry checks, and auditable default-deny decisions.                                                                                                                                                                                                            |
+| [0031](0031-explicit-credential-ownership-and-fallback-policy.md) | Explicit Credential Ownership and Provider-Spend Fallback Policy | Proposes BYOK-required, platform-allowed and automatic modes; tenant policy controls platform spend eligibility, with explicit owner provenance and fail-closed behavior. |
+| [0032](0032-provider-model-selection-constraints.md) | Explicit Provider and Model Selection Constraints | Proposes authorized hard provider/model constraints while preserving task-based routing by default and prohibiting fallback outside a hard pin. |
 
 ## Template
 
