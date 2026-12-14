@@ -181,26 +181,26 @@ Do not add prompt or model-output retention to this baseline by default. Payload
 
 This section does not silently ratify existing Proposed ADRs. The Architecture Review Board must decide them before dependent implementation changes.
 
-| ADR                                            | Current status          | Phase 0 action                                                                                                               |
-| ---------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| ADR-0004 — provider cancellation primitive     | Proposed draft          | Decide AbortSignal propagation through `ProviderAdapter.invoke` and `invokeStream`; required for true provider cancellation. |
-| ADR-0005 — backoff configuration mismatch      | Proposed                | Confirm config source and behavior before reliability/config wiring.                                                         |
-| ADR-0006 — policy engine config dependency gap | Proposed                | Decide how policy config reaches the policy engine without violating package boundaries.                                     |
-| ADR-0007 — stream manager signature gap        | Proposed                | Confirm stream lifecycle contract alongside cancellation.                                                                    |
-| ADR-0009 — middleware config gap               | Proposed                | Decide config/authorization extension seam; do not add management APIs before RBAC.                                          |
-| ADR-0010 — reliability config unconsumed       | Proposed                | Decide how configured retry/circuit/health policy is consumed.                                                               |
-| ADR-0018 — policy context strategy decision    | Accepted                | Preserve current compatibility; identify any required follow-up separately.                                                  |
-| ADR-0019 — milestone definition conflict       | Proposed                | Review only if Phase 0 scope or implementation sequencing depends on it.                                                     |
-| ADR-0020 — runtime profile read-sites gap      | Proposed                | Resolve before promising profile-driven behavior.                                                                            |
-| ADR-0022 — budget durability and precedence    | Accepted                | Implement durable ledger in Phase 1; preserve DB as source of truth.                                                         |
-| ADR-0025 — budget provider ID/exclusion gap    | Proposed                | Decide carrier/placement before claiming provider exclusions are enforced.                                                   |
-| ADR-0026 — budget spend recording scope        | Accepted                | Current decision scopes recording to successful non-streaming execute; Phase 0 flags streaming as a gap to resolve.          |
-| ADR-0027 — OpenAPI generation                  | Proposed recommendation | Adopt generated contract publication from existing Zod schemas; no hand-maintained OpenAPI.                                  |
-| ADR-0028 — authenticated tenant binding        | Accepted                 | Implemented and CI-verified; authenticated scope is authoritative on all execution routes.                                    |
-| ADR-0029 — application/service principals      | Proposed recommendation  | Decide stable workload principals, key lifecycle and validated delegated human identity.                                      |
-| ADR-0030 — authorization action/resource matrix | Proposed recommendation | Approve default-deny permissions, tenant resource ancestry and separate platform-operator authority.                            |
-| ADR-0031 — credential ownership/fallback       | Proposed recommendation  | Decide BYOK-required, platform-allowed and automatic modes; no implicit platform-spend fallback.                               |
-| ADR-0032 — provider/model selection constraints | Proposed recommendation | Decide authorized hard pins, candidate filtering and fallback semantics; task routing remains default.                          |
+| ADR                                             | Current status          | Phase 0 action                                                                                                               |
+| ----------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| ADR-0004 — provider cancellation primitive      | Proposed draft          | Decide AbortSignal propagation through `ProviderAdapter.invoke` and `invokeStream`; required for true provider cancellation. |
+| ADR-0005 — backoff configuration mismatch       | Proposed                | Confirm config source and behavior before reliability/config wiring.                                                         |
+| ADR-0006 — policy engine config dependency gap  | Proposed                | Decide how policy config reaches the policy engine without violating package boundaries.                                     |
+| ADR-0007 — stream manager signature gap         | Proposed                | Confirm stream lifecycle contract alongside cancellation.                                                                    |
+| ADR-0009 — middleware config gap                | Proposed                | Decide config/authorization extension seam; do not add management APIs before RBAC.                                          |
+| ADR-0010 — reliability config unconsumed        | Proposed                | Decide how configured retry/circuit/health policy is consumed.                                                               |
+| ADR-0018 — policy context strategy decision     | Accepted                | Preserve current compatibility; identify any required follow-up separately.                                                  |
+| ADR-0019 — milestone definition conflict        | Proposed                | Review only if Phase 0 scope or implementation sequencing depends on it.                                                     |
+| ADR-0020 — runtime profile read-sites gap       | Proposed                | Resolve before promising profile-driven behavior.                                                                            |
+| ADR-0022 — budget durability and precedence     | Accepted                | Implement durable ledger in Phase 1; preserve DB as source of truth.                                                         |
+| ADR-0025 — budget provider ID/exclusion gap     | Proposed                | Decide carrier/placement before claiming provider exclusions are enforced.                                                   |
+| ADR-0026 — budget spend recording scope         | Accepted                | Current decision scopes recording to successful non-streaming execute; Phase 0 flags streaming as a gap to resolve.          |
+| ADR-0027 — OpenAPI generation                   | Proposed recommendation | Adopt generated contract publication from existing Zod schemas; no hand-maintained OpenAPI.                                  |
+| ADR-0028 — authenticated tenant binding         | Accepted                | Implemented and CI-verified; authenticated scope is authoritative on all execution routes.                                   |
+| ADR-0029 — application/service principals       | Proposed recommendation | Decide stable workload principals, key lifecycle and validated delegated human identity.                                     |
+| ADR-0030 — authorization action/resource matrix | Proposed recommendation | Approve default-deny permissions, tenant resource ancestry and separate platform-operator authority.                         |
+| ADR-0031 — credential ownership/fallback        | Proposed recommendation | Decide BYOK-required, platform-allowed and automatic modes; no implicit platform-spend fallback.                             |
+| ADR-0032 — provider/model selection constraints | Proposed recommendation | Decide authorized hard pins, candidate filtering and fallback semantics; task routing remains default.                       |
 
 ### New decision records required
 
