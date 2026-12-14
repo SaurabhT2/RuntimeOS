@@ -1,19 +1,15 @@
 # Phase 0 — Contract, Architecture and Security Baseline
 
-**Status:** Source audit complete; ADR-0028 tenant binding implemented; full verification passed on formatted source tree; final-head CI rerun pending. ADRs 0029 (application/service principal model) and 0030 (default-deny authorization matrix) proposed.  
+**Status:** Source audit complete; ADR-0028 tenant binding implemented and final-head CI passed (run #49196375879). ADRs 0029 (application/service principal model) and 0030 (default-deny authorization matrix) remain proposed.  
 **Baseline:** `main` at `7983c94fe4f78b687671b28be25bbd880d278aa4`  
 **Work branch:** `assessment/independent-inference-gateway-baseline`  
 **Scope:** Public contracts, HTTP routes, tenant identity, credential ownership/precedence, execution metadata, open ADRs and threat model.
 
 ## 1. Executive result
 
-Phase 0 confirms that RuntimeOS has a small, well-defined public HTTP surface and a frozen task-oriented v1 contract. It also identifies a critical trust-boundary defect that must be closed before RuntimeOS is exposed as a multi-tenant inference service:
+Phase 0 confirms that RuntimeOS has a small, well-defined public HTTP surface and a frozen task-oriented v1 contract. The source audit identified a P0 trust-boundary defect: request-body tenant fields were not bound to the tenant authenticated by the gateway API key. ADR-0028 is now implemented and verified; authenticated identity is authoritative, while body tenant fields are compatibility assertions only.
 
-**The tenant in the request body is not bound to the tenant authenticated by the gateway API key.** The middleware authenticates the key and uses its tenant for rate limiting, but the non-streaming downstream handler receives the original request (including caller-controlled `req.tenant`). The streaming and pipeline routes likewise authenticate the key but pass the caller-provided tenant into execution. That means authentication does not currently establish the tenant context used consistently by credential resolution, execution attribution and budget accounting.
-
-This is a P0 security finding, not merely a future enhancement. The request tenant must become a compatibility assertion, never an authority source.
-
-The initial audit changed no runtime source. A follow-on implementation commit now enforces the accepted tenant-binding decision; no production configuration or deployment was changed.
+The implementation applies consistently to non-streaming, streaming and pipeline execution. The final-head standard CI run passed; no production configuration or deployment was changed.
 
 ## 2. Verified public API inventory
 
@@ -21,9 +17,9 @@ The shared route table is in `packages/gateway-runtime/src/dispatch.ts`; both No
 
 | Method and path             | Request                                                      | Response / transport                                                                    | Authentication and current notes                                                                                                                         |
 | --------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /v1/execute`          | `ExecuteRequest`, validated by `executeRequestSchema`        | JSON `ExecuteResponse`; errors use `GatewayError` envelope                              | API key authentication, rate limit and cache. Middleware authenticates a tenant but does not bind it to body tenant before orchestration.                |
-| `POST /v1/execute/stream`   | `ExecuteRequest`; server forces `constraints.streaming=true` | SSE carrying `StreamChunk` payloads; post-header errors are framed as SSE data          | API key authentication and rate limit. Client disconnect calls orchestrator cancellation; provider adapter contract has no AbortSignal parameter.        |
-| `POST /v1/execute/pipeline` | Pipeline wire schema in `validate-pipeline-request.ts`       | `PipelineResult`; each step result is an execution response or serialized gateway error | API key authentication and rate limit. Pipeline-level body tenant is passed directly to pipeline orchestration, without binding to authenticated tenant. |
+| `POST /v1/execute`          | `ExecuteRequest`, validated by `executeRequestSchema`        | JSON `ExecuteResponse`; errors use `GatewayError` envelope                              | API key authentication, rate limit and cache. ADR-0028 now validates body tenant assertions against authenticated scope before cache lookup and orchestration.                |
+| `POST /v1/execute/stream`   | `ExecuteRequest`; server forces `constraints.streaming=true` | SSE carrying `StreamChunk` payloads; post-header errors are framed as SSE data          | API key authentication and rate limit. ADR-0028 validates tenant before SSE headers. Client disconnect calls orchestrator cancellation; provider adapter contract has no AbortSignal parameter.        |
+| `POST /v1/execute/pipeline` | Pipeline wire schema in `validate-pipeline-request.ts`       | `PipelineResult`; each step result is an execution response or serialized gateway error | API key authentication and rate limit. ADR-0028 validates the pipeline tenant and passes authenticated scope to pipeline orchestration and its steps. |
 | `GET /v1/health`            | No request body                                              | Health JSON                                                                             | Operational endpoint; confirm intended public/private exposure before external multi-tenant launch.                                                      |
 
 The following routes are not registered in the current router and must not be represented as implemented public endpoints: `/v1/tasks`, `/v1/usage`, and credential-management endpoints such as `POST/DELETE /v1/credentials`. Credential store/resolver functions exist internally; that is not equivalent to an authenticated public management API.
@@ -34,7 +30,7 @@ The following routes are not registered in the current router and must not be re
 | ----------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ExecuteRequest`  | `packages/core-contracts/src/request.ts`                         | Required `task`, `input`, `tenant.organizationId`; optional constraints, preferences, request/correlation IDs. No provider or model field.   |
 | `ExecuteResponse` | `packages/core-contracts/src/response.ts`                        | Output text/JSON/tool calls; token counts and estimated cost; execution provider ID, model class, latency, retries, failover; finish reason. |
-| `GatewayError`    | `packages/core-contracts/src/errors.ts`                          | Closed error-code enum and safe serialized envelope. Existing codes do not include a dedicated authorization/forbidden code.                 |
+| `GatewayError`    | `packages/core-contracts/src/errors.ts`                          | Closed error-code enum and safe serialized envelope; additive `FORBIDDEN` code now represents authenticated authorization failures (ADR-0028). |
 | `StreamChunk`     | `packages/core-contracts/src/streaming.ts`                       | Request ID, text/tool-call delta, done flag and optional finish reason.                                                                      |
 | Pipeline request  | `packages/gateway-runtime/src/http/validate-pipeline-request.ts` | Pipeline ID, tenant and ordered steps; each step has a task and either direct input or inputFrom reference.                                  |
 | Pipeline response | `packages/pipeline-orchestrator/src/types.ts`                    | Step results, total estimated cost, wall-clock latency and completion flag.                                                                  |
@@ -99,7 +95,7 @@ Default deny. Enforce authorization at route/action boundaries. Tenant administr
 
 ### Contract/error recommendation
 
-Add a dedicated authorization error (HTTP 403) as an additive error-code variant, rather than overloading `CREDENTIAL_INVALID` (authentication failure) or `INVALID_SCHEMA` (malformed request). Record this as a contract ADR before implementation.
+Implemented by ADR-0028: `FORBIDDEN` maps to HTTP 403 for authenticated callers whose requested tenant scope is not authorized. `CREDENTIAL_INVALID` remains for authentication failure; `INVALID_SCHEMA` remains for malformed requests.
 
 ## 5. Credential ownership and precedence
 
