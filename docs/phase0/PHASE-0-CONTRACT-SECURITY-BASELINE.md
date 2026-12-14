@@ -19,25 +19,25 @@ The initial audit changed no runtime source. A follow-on implementation commit n
 
 The shared route table is in `packages/gateway-runtime/src/dispatch.ts`; both Node and Vercel hosting use this same route implementation.
 
-| Method and path | Request | Response / transport | Authentication and current notes |
-|---|---|---|---|
-| `POST /v1/execute` | `ExecuteRequest`, validated by `executeRequestSchema` | JSON `ExecuteResponse`; errors use `GatewayError` envelope | API key authentication, rate limit and cache. Middleware authenticates a tenant but does not bind it to body tenant before orchestration. |
-| `POST /v1/execute/stream` | `ExecuteRequest`; server forces `constraints.streaming=true` | SSE carrying `StreamChunk` payloads; post-header errors are framed as SSE data | API key authentication and rate limit. Client disconnect calls orchestrator cancellation; provider adapter contract has no AbortSignal parameter. |
-| `POST /v1/execute/pipeline` | Pipeline wire schema in `validate-pipeline-request.ts` | `PipelineResult`; each step result is an execution response or serialized gateway error | API key authentication and rate limit. Pipeline-level body tenant is passed directly to pipeline orchestration, without binding to authenticated tenant. |
-| `GET /v1/health` | No request body | Health JSON | Operational endpoint; confirm intended public/private exposure before external multi-tenant launch. |
+| Method and path             | Request                                                      | Response / transport                                                                    | Authentication and current notes                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /v1/execute`          | `ExecuteRequest`, validated by `executeRequestSchema`        | JSON `ExecuteResponse`; errors use `GatewayError` envelope                              | API key authentication, rate limit and cache. Middleware authenticates a tenant but does not bind it to body tenant before orchestration.                |
+| `POST /v1/execute/stream`   | `ExecuteRequest`; server forces `constraints.streaming=true` | SSE carrying `StreamChunk` payloads; post-header errors are framed as SSE data          | API key authentication and rate limit. Client disconnect calls orchestrator cancellation; provider adapter contract has no AbortSignal parameter.        |
+| `POST /v1/execute/pipeline` | Pipeline wire schema in `validate-pipeline-request.ts`       | `PipelineResult`; each step result is an execution response or serialized gateway error | API key authentication and rate limit. Pipeline-level body tenant is passed directly to pipeline orchestration, without binding to authenticated tenant. |
+| `GET /v1/health`            | No request body                                              | Health JSON                                                                             | Operational endpoint; confirm intended public/private exposure before external multi-tenant launch.                                                      |
 
 The following routes are not registered in the current router and must not be represented as implemented public endpoints: `/v1/tasks`, `/v1/usage`, and credential-management endpoints such as `POST/DELETE /v1/credentials`. Credential store/resolver functions exist internally; that is not equivalent to an authenticated public management API.
 
 ### Wire contract sources
 
-| Contract | Source of truth | Important properties |
-|---|---|---|
-| `ExecuteRequest` | `packages/core-contracts/src/request.ts` | Required `task`, `input`, `tenant.organizationId`; optional constraints, preferences, request/correlation IDs. No provider or model field. |
-| `ExecuteResponse` | `packages/core-contracts/src/response.ts` | Output text/JSON/tool calls; token counts and estimated cost; execution provider ID, model class, latency, retries, failover; finish reason. |
-| `GatewayError` | `packages/core-contracts/src/errors.ts` | Closed error-code enum and safe serialized envelope. Existing codes do not include a dedicated authorization/forbidden code. |
-| `StreamChunk` | `packages/core-contracts/src/streaming.ts` | Request ID, text/tool-call delta, done flag and optional finish reason. |
-| Pipeline request | `packages/gateway-runtime/src/http/validate-pipeline-request.ts` | Pipeline ID, tenant and ordered steps; each step has a task and either direct input or inputFrom reference. |
-| Pipeline response | `packages/pipeline-orchestrator/src/types.ts` | Step results, total estimated cost, wall-clock latency and completion flag. |
+| Contract          | Source of truth                                                  | Important properties                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ExecuteRequest`  | `packages/core-contracts/src/request.ts`                         | Required `task`, `input`, `tenant.organizationId`; optional constraints, preferences, request/correlation IDs. No provider or model field.   |
+| `ExecuteResponse` | `packages/core-contracts/src/response.ts`                        | Output text/JSON/tool calls; token counts and estimated cost; execution provider ID, model class, latency, retries, failover; finish reason. |
+| `GatewayError`    | `packages/core-contracts/src/errors.ts`                          | Closed error-code enum and safe serialized envelope. Existing codes do not include a dedicated authorization/forbidden code.                 |
+| `StreamChunk`     | `packages/core-contracts/src/streaming.ts`                       | Request ID, text/tool-call delta, done flag and optional finish reason.                                                                      |
+| Pipeline request  | `packages/gateway-runtime/src/http/validate-pipeline-request.ts` | Pipeline ID, tenant and ordered steps; each step has a task and either direct input or inputFrom reference.                                  |
+| Pipeline response | `packages/pipeline-orchestrator/src/types.ts`                    | Step results, total estimated cost, wall-clock latency and completion flag.                                                                  |
 
 The public `ExecuteRequest` is frozen by ADR-0001. Additive optional fields and new error-code variants are the expected extension mechanism, but every contract change still needs an ADR and backward-compatibility tests. Do not silently add a required field or repurpose an existing field.
 
@@ -139,37 +139,37 @@ Credential lifecycle must include create, list-metadata, validate, rotate, revok
 
 Current response fields are retained. The target internal execution record should capture:
 
-| Field | Purpose | Exposure |
-|---|---|---|
-| Request/correlation ID | Trace one execution across API, routing, adapter and provider | Public response may expose opaque IDs |
-| Authenticated tenant and principal | Security boundary and attribution | Tenant-safe identifiers only |
-| Application/service ID | Attribute usage to the consuming application | Tenant-scoped |
-| Selected provider and model | Reproducibility and support | Public response policy-controlled; internal always |
-| Credential owner/scope | Correct spend ownership | Internal by default; public coarse classification only |
-| Route reason and constraints applied | Explain why a provider/model was selected | Safe normalized explanation; no policy secrets |
-| Input/output usage | Metering | Distinguish reported, estimated and unavailable |
-| Cost amount and basis | Budgeting and reconciliation | Never conflate estimate with invoice |
-| Queue/provider/total latency | SLO and diagnosis | Policy-controlled |
-| Retry/failover/circuit state | Reliability analysis | Public normalized fields, detailed internal events |
-| Terminal outcome and finish reason | Complete lifecycle accounting | Public normalized outcome |
-| Cancellation source and completion time | Resource cleanup and usage correctness | Internal event, optional public summary |
+| Field                                   | Purpose                                                       | Exposure                                               |
+| --------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------ |
+| Request/correlation ID                  | Trace one execution across API, routing, adapter and provider | Public response may expose opaque IDs                  |
+| Authenticated tenant and principal      | Security boundary and attribution                             | Tenant-safe identifiers only                           |
+| Application/service ID                  | Attribute usage to the consuming application                  | Tenant-scoped                                          |
+| Selected provider and model             | Reproducibility and support                                   | Public response policy-controlled; internal always     |
+| Credential owner/scope                  | Correct spend ownership                                       | Internal by default; public coarse classification only |
+| Route reason and constraints applied    | Explain why a provider/model was selected                     | Safe normalized explanation; no policy secrets         |
+| Input/output usage                      | Metering                                                      | Distinguish reported, estimated and unavailable        |
+| Cost amount and basis                   | Budgeting and reconciliation                                  | Never conflate estimate with invoice                   |
+| Queue/provider/total latency            | SLO and diagnosis                                             | Policy-controlled                                      |
+| Retry/failover/circuit state            | Reliability analysis                                          | Public normalized fields, detailed internal events     |
+| Terminal outcome and finish reason      | Complete lifecycle accounting                                 | Public normalized outcome                              |
+| Cancellation source and completion time | Resource cleanup and usage correctness                        | Internal event, optional public summary                |
 
 Do not add prompt or model-output retention to this baseline by default. Payload logging requires a separate data-retention decision and explicit tenant controls.
 
 ## 7. Threat model and data classification
 
-| Asset / boundary | Threat | Required control / test |
-|---|---|---|
-| Gateway API keys | Theft, replay, accidental log exposure | Store only hashes in durable key store; show plaintext once at creation; rotation/revocation; constant-time verification where applicable; redact headers and logs. |
-| Tenant identity | Caller changes body tenant to another customer | Bind effective tenant to authenticated principal on every route; negative cross-tenant tests. P0. |
-| Provider BYOK secrets | Plaintext leakage, wrong-scope lookup, key substitution | Envelope encryption/KMS, tenant-scoped store queries, strict authorization, no secret in responses/logs/traces, rotation tests. |
-| Credential precedence | Silent platform fallback causes unexpected billing | Explicit credential policy, owner attribution, hard failure for BYOK-required mode. |
-| Prompts and outputs | Sensitive business/user data in logs, traces or cache | Data minimization, tenant-scoped cache, configurable retention, payload logging off by default. |
-| Usage and budget ledger | Tampering, replay, race conditions, lost spend | Durable append-oriented records, idempotency, transactional/concurrency tests, reconciliation. |
-| Provider selection | Policy bypass, unauthorized model/provider or region | Hard eligibility constraints before optimization; deny-by-default allowlists and residency policy. |
-| Streaming/cancellation | Client disconnect leaves provider work running | Propagate cancellation through orchestrator and adapter transport; verify abort and resource cleanup. |
-| Management endpoints | Member invokes tenant-admin or platform action | Explicit action/resource RBAC matrix and negative authorization tests. |
-| Operational telemetry | Tenant identifiers or secret-bearing objects leak | Structured allowlisted attributes, redaction tests, access control and retention. |
+| Asset / boundary        | Threat                                                  | Required control / test                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gateway API keys        | Theft, replay, accidental log exposure                  | Store only hashes in durable key store; show plaintext once at creation; rotation/revocation; constant-time verification where applicable; redact headers and logs. |
+| Tenant identity         | Caller changes body tenant to another customer          | Bind effective tenant to authenticated principal on every route; negative cross-tenant tests. P0.                                                                   |
+| Provider BYOK secrets   | Plaintext leakage, wrong-scope lookup, key substitution | Envelope encryption/KMS, tenant-scoped store queries, strict authorization, no secret in responses/logs/traces, rotation tests.                                     |
+| Credential precedence   | Silent platform fallback causes unexpected billing      | Explicit credential policy, owner attribution, hard failure for BYOK-required mode.                                                                                 |
+| Prompts and outputs     | Sensitive business/user data in logs, traces or cache   | Data minimization, tenant-scoped cache, configurable retention, payload logging off by default.                                                                     |
+| Usage and budget ledger | Tampering, replay, race conditions, lost spend          | Durable append-oriented records, idempotency, transactional/concurrency tests, reconciliation.                                                                      |
+| Provider selection      | Policy bypass, unauthorized model/provider or region    | Hard eligibility constraints before optimization; deny-by-default allowlists and residency policy.                                                                  |
+| Streaming/cancellation  | Client disconnect leaves provider work running          | Propagate cancellation through orchestrator and adapter transport; verify abort and resource cleanup.                                                               |
+| Management endpoints    | Member invokes tenant-admin or platform action          | Explicit action/resource RBAC matrix and negative authorization tests.                                                                                              |
+| Operational telemetry   | Tenant identifiers or secret-bearing objects leak       | Structured allowlisted attributes, redaction tests, access control and retention.                                                                                   |
 
 ### Data classes
 
@@ -183,21 +183,21 @@ Do not add prompt or model-output retention to this baseline by default. Payload
 
 This section does not silently ratify existing Proposed ADRs. The Architecture Review Board must decide them before dependent implementation changes.
 
-| ADR | Current status | Phase 0 action |
-|---|---|---|
-| ADR-0004 — provider cancellation primitive | Proposed draft | Decide AbortSignal propagation through `ProviderAdapter.invoke` and `invokeStream`; required for true provider cancellation. |
-| ADR-0005 — backoff configuration mismatch | Proposed | Confirm config source and behavior before reliability/config wiring. |
-| ADR-0006 — policy engine config dependency gap | Proposed | Decide how policy config reaches the policy engine without violating package boundaries. |
-| ADR-0007 — stream manager signature gap | Proposed | Confirm stream lifecycle contract alongside cancellation. |
-| ADR-0009 — middleware config gap | Proposed | Decide config/authorization extension seam; do not add management APIs before RBAC. |
-| ADR-0010 — reliability config unconsumed | Proposed | Decide how configured retry/circuit/health policy is consumed. |
-| ADR-0018 — policy context strategy decision | Accepted | Preserve current compatibility; identify any required follow-up separately. |
-| ADR-0019 — milestone definition conflict | Proposed | Review only if Phase 0 scope or implementation sequencing depends on it. |
-| ADR-0020 — runtime profile read-sites gap | Proposed | Resolve before promising profile-driven behavior. |
-| ADR-0022 — budget durability and precedence | Accepted | Implement durable ledger in Phase 1; preserve DB as source of truth. |
-| ADR-0025 — budget provider ID/exclusion gap | Proposed | Decide carrier/placement before claiming provider exclusions are enforced. |
-| ADR-0026 — budget spend recording scope | Accepted | Current decision scopes recording to successful non-streaming execute; Phase 0 flags streaming as a gap to resolve. |
-| ADR-0027 — OpenAPI generation | Proposed recommendation | Adopt generated contract publication from existing Zod schemas; no hand-maintained OpenAPI. |
+| ADR                                            | Current status          | Phase 0 action                                                                                                               |
+| ---------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| ADR-0004 — provider cancellation primitive     | Proposed draft          | Decide AbortSignal propagation through `ProviderAdapter.invoke` and `invokeStream`; required for true provider cancellation. |
+| ADR-0005 — backoff configuration mismatch      | Proposed                | Confirm config source and behavior before reliability/config wiring.                                                         |
+| ADR-0006 — policy engine config dependency gap | Proposed                | Decide how policy config reaches the policy engine without violating package boundaries.                                     |
+| ADR-0007 — stream manager signature gap        | Proposed                | Confirm stream lifecycle contract alongside cancellation.                                                                    |
+| ADR-0009 — middleware config gap               | Proposed                | Decide config/authorization extension seam; do not add management APIs before RBAC.                                          |
+| ADR-0010 — reliability config unconsumed       | Proposed                | Decide how configured retry/circuit/health policy is consumed.                                                               |
+| ADR-0018 — policy context strategy decision    | Accepted                | Preserve current compatibility; identify any required follow-up separately.                                                  |
+| ADR-0019 — milestone definition conflict       | Proposed                | Review only if Phase 0 scope or implementation sequencing depends on it.                                                     |
+| ADR-0020 — runtime profile read-sites gap      | Proposed                | Resolve before promising profile-driven behavior.                                                                            |
+| ADR-0022 — budget durability and precedence    | Accepted                | Implement durable ledger in Phase 1; preserve DB as source of truth.                                                         |
+| ADR-0025 — budget provider ID/exclusion gap    | Proposed                | Decide carrier/placement before claiming provider exclusions are enforced.                                                   |
+| ADR-0026 — budget spend recording scope        | Accepted                | Current decision scopes recording to successful non-streaming execute; Phase 0 flags streaming as a gap to resolve.          |
+| ADR-0027 — OpenAPI generation                  | Proposed recommendation | Adopt generated contract publication from existing Zod schemas; no hand-maintained OpenAPI.                                  |
 
 ### New decision records required
 
@@ -209,17 +209,17 @@ This section does not silently ratify existing Proposed ADRs. The Architecture R
 
 ## 9. Phase 0 exit criteria
 
-| Gate | Status | Evidence / next action |
-|---|---|---|
-| Public route inventory grounded in route registration | Complete | Four registered routes documented; deferred routes explicitly listed. |
-| Request/response/error/SSE/pipeline contracts mapped | Complete | Zod/type source files identified and summarized. |
-| v1 compatibility approach documented | Recommendation recorded | Requires ADR approval before contract edits. |
-| Tenant identity and authorization semantics defined | Implemented in code; verification pending | ADR-0028 accepted; shared tenant resolver applied to execute, stream and pipeline. Body mismatch returns 403; omitted child scope inherits authenticated scope. |
-| Credential precedence and owner semantics documented | Recommendation recorded | Existing order documented; BYOK-required and no-fallback semantics need ADR. |
-| Execution metadata requirements documented | Complete as target | Extend only through approved additive contracts/internal records. |
-| Open ADRs reviewed | Complete as inventory | Decisions remain with Architecture Review Board. |
-| Threat model and security test plan documented | Complete as baseline | Convert to executable tests in the implementation cycle. |
-| No unresolved P0 ambiguity before durable control-plane work | Partially met | Tenant binding is decided and implemented. Application/service principal and credential ownership policy remain separate design decisions. |
+| Gate                                                         | Status                                    | Evidence / next action                                                                                                                                          |
+| ------------------------------------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public route inventory grounded in route registration        | Complete                                  | Four registered routes documented; deferred routes explicitly listed.                                                                                           |
+| Request/response/error/SSE/pipeline contracts mapped         | Complete                                  | Zod/type source files identified and summarized.                                                                                                                |
+| v1 compatibility approach documented                         | Recommendation recorded                   | Requires ADR approval before contract edits.                                                                                                                    |
+| Tenant identity and authorization semantics defined          | Implemented in code; verification pending | ADR-0028 accepted; shared tenant resolver applied to execute, stream and pipeline. Body mismatch returns 403; omitted child scope inherits authenticated scope. |
+| Credential precedence and owner semantics documented         | Recommendation recorded                   | Existing order documented; BYOK-required and no-fallback semantics need ADR.                                                                                    |
+| Execution metadata requirements documented                   | Complete as target                        | Extend only through approved additive contracts/internal records.                                                                                               |
+| Open ADRs reviewed                                           | Complete as inventory                     | Decisions remain with Architecture Review Board.                                                                                                                |
+| Threat model and security test plan documented               | Complete as baseline                      | Convert to executable tests in the implementation cycle.                                                                                                        |
+| No unresolved P0 ambiguity before durable control-plane work | Partially met                             | Tenant binding is decided and implemented. Application/service principal and credential ownership policy remain separate design decisions.                      |
 
 ## 10. Security regression tests required before proceeding
 
