@@ -14,6 +14,10 @@ class FakeKeyProvider implements KeyEncryptionProvider {
     };
   }
 
+  retireVersion(version: string) {
+    this.versions.delete(version);
+  }
+
   async unwrapKey(input: { wrappedKey: Uint8Array; keyId: string; keyVersion: string }) {
     if (input.keyId !== "test-kek" || !this.versions.has(input.keyVersion)) {
       throw new Error("Unknown test key version.");
@@ -68,7 +72,7 @@ describe("EnvelopeEncryptor", () => {
     const provider = new FakeKeyProvider();
     const encryptor = new EnvelopeEncryptor(provider);
     const envelope = await encryptor.encrypt("secret");
-    provider.version = "v2";
+    provider.retireVersion("v1");
     await expect(encryptor.decrypt(envelope)).rejects.toThrow("Unknown test key version.");
   });
 });
