@@ -75,4 +75,20 @@ describe("EnvelopeEncryptor", () => {
     provider.retireVersion("v1");
     await expect(encryptor.decrypt(envelope)).rejects.toThrow("Unknown test key version.");
   });
+
+  it("rejects a provider-returned data key with an invalid length", async () => {
+    const provider: KeyEncryptionProvider = {
+      async wrapKey() {
+        return { wrappedKey: Uint8Array.of(1), keyId: "bad-key", keyVersion: "v1" };
+      },
+      async unwrapKey() {
+        return new Uint8Array(16);
+      },
+    };
+    const encryptor = new EnvelopeEncryptor(provider);
+    const envelope = await encryptor.encrypt("secret");
+    await expect(encryptor.decrypt(envelope)).rejects.toThrow(
+      "Key provider returned an invalid data-encryption key.",
+    );
+  });
 });
