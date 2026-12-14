@@ -96,7 +96,8 @@ describe("MiddlewarePipeline.run", () => {
     await pipeline.run(req(), VALID_KEY, downstream);
     await pipeline.run(req(), VALID_KEY, downstream);
     expect(downstream).toHaveBeenCalledTimes(1);
-  });
+    },
+  );;
 
   it(
     "caches downstream's response after a miss, so a third call also skips downstream",
@@ -111,7 +112,8 @@ describe("MiddlewarePipeline.run", () => {
     const second = await pipeline.run(req(), VALID_KEY, downstream);
     expect(second).toEqual(first);
     expect(downstream).toHaveBeenCalledTimes(1);
-  });
+    },
+  );;
 
   it("rejects a body tenant mismatch before cache lookup or downstream execution", async () => {
     const pipeline = buildPipeline();
@@ -172,7 +174,8 @@ describe("MiddlewarePipeline.run", () => {
 
     await pipeline.run(req({ tenant: { organizationId: "org-1" } }), VALID_KEY, downstream);
     expect(downstream).toHaveBeenCalledTimes(1);
-  });
+    },
+  );;
 
   it(
     "never caches a streaming request's response, so downstream is called every time",
@@ -183,5 +186,6 @@ describe("MiddlewarePipeline.run", () => {
     await pipeline.run(streamingReq, VALID_KEY, downstream);
     await pipeline.run(streamingReq, VALID_KEY, downstream);
     expect(downstream).toHaveBeenCalledTimes(2);
-  });
+    },
+  );;
 });
