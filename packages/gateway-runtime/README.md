@@ -52,6 +52,14 @@ rationale (this is a revision of what was originally ADR-0011's
 `docs/Hosting-architecture/EM-5.5-vercel-deployment-architecture-review.md`
 §7 (revised) for the architecture this package implements.
 
+## Budget enforcement safety
+
+`bootstrap()` keeps the in-memory budget ledger for shadow-mode observation and tests. It will **refuse to start** when budget policies, the Strategy Layer, and `budgetEnforcementMode: "enforcing"` are all enabled unless the composition root injects `overrides.durableBudgetLedger`.
+
+`DurableBudgetLedger` is an explicit adapter contract: implementations must persist across process restarts and make concurrent writes safe. The marker is an implementation attestation, not a runtime proof of the backing store. The Node and Vercel composition roots must only inject an adapter after its persistence and concurrency guarantees have been verified. Until then, enforcing mode stays unavailable rather than falling back to process memory.
+
+See ADR-0022 and `docs/adr/0027-enforcing-mode-requires-durable-ledger.md`.
+
 ## What belongs here vs. what stays in an app
 
 | Concern                                                                                   | Lives here | Lives in the app |
