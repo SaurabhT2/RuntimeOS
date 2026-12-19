@@ -35,6 +35,11 @@ export interface BudgetLedger {
   getSpend(tenant: BudgetTenantRef, window: "day" | "month", providerId?: string): Promise<number>;
 }
 
+/** A ledger whose persistence survives process restarts and whose writes are concurrency-safe. */
+export interface DurableBudgetLedger extends BudgetLedger {
+  readonly durability: "durable";
+}
+
 /** architecture §43.2, verbatim. */
 export interface BudgetEnforcer {
   evaluate(
