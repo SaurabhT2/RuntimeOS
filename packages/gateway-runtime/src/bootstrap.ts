@@ -196,9 +196,10 @@ export interface GatewayApp {
 }
 
 /**
- * Test/embedding seam: lets a caller substitute fake provider adapters or
- * model-registry seed data without touching this file. Both apps' test
- * suites use this; a real deployment should rely on the defaults.
+ * Composition/test seam: lets a caller substitute provider adapters,
+ * model-registry seed data, and the durable budget ledger without touching
+ * this file. Production enforcing mode must inject a verified durable
+ * ledger; the in-memory default is intentionally limited to shadow mode.
  *
  * `instrumentationName`/`defaultActor` are the one piece of per-caller
  * *identity* `bootstrap()` needs (they show up in telemetry spans and in
