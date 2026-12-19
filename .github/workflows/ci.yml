@@ -37,8 +37,6 @@ jobs:
       - name: Format check
         run: pnpm format:check
 
-      - name: Dependency graph check (no cycles, boundaries respected)
-        run: pnpm graph:check:ci
 
       - name: Lint
         run: pnpm lint
@@ -51,6 +49,9 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Dependency graph check (no cycles, boundaries respected)
+        run: pnpm graph:check:ci
 
       - name: Upload coverage reports
         if: always()
