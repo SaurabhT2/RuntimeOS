@@ -65,6 +65,7 @@ import {
   type BudgetEnforcementMode,
   type BudgetEnforcer,
   type BudgetLedger,
+  type DurableBudgetLedger,
   type BudgetPolicy,
 } from "@ai-gateway/budget-governance";
 import { DefaultPipelineOrchestrator } from "@ai-gateway/pipeline-orchestrator";
@@ -215,6 +216,8 @@ export interface BootstrapOverrides {
   modelRegistrySeed?: ModelDescriptor[];
   instrumentationName?: string;
   defaultActor?: string;
+  /** Production enforcement requires an explicitly supplied durable ledger. */
+  durableBudgetLedger?: DurableBudgetLedger;
 }
 
 async function loadGatewayConfig(path: string | undefined): Promise<GatewayConfig> {
@@ -295,10 +298,15 @@ export async function bootstrap(
   // --- Policy Engine ---------------------------------------------------------
   const policyEngine = new DefaultPolicyEngine({ modelRegistry, healthMonitor });
 
+  // Resolve Strategy Layer activation before constructing governance so
+  // enforcing mode can fail closed before any request is accepted.
+  const enableStrategyLayer =
+    runtimeConfig.enableStrategyLayer ?? parsedGatewayConfig.data.enableStrategyLayer ?? false;
+
   // --- Budget Governance (v1.2, EM-10, architecture §43) --------------------
-  // Constructed before `strategyLayer` below, since a non-empty
-  // `budgetPolicies` list is what `strategyLayer`'s own construction reads
-  // to decide whether to wire a `budgetEnforcer` into it at all.
+  // ADR-0022 requires durable database-backed accounting for enforcement.
+  // The in-memory ledger remains useful for shadow mode and tests, but must
+  // never silently back a live enforcing deployment.
   //
   // (EM-10 Review Finding 1) `budgetLedger` is hoisted to its own name,
   // rather than constructed inline as `DefaultBudgetEnforcer`'s `ledger`
@@ -307,10 +315,22 @@ export async function bootstrap(
   // `BudgetLedger.recordSpend` and `BudgetEnforcer.evaluate`'s
   // `BudgetLedger.getSpend` must read and write the *same* store, or spend
   // recorded post-execution would never be visible to a later evaluation.
-  const budgetLedger: BudgetLedger | undefined =
-    runtimeConfig.budgetPolicies && runtimeConfig.budgetPolicies.length > 0
-      ? new InMemoryBudgetLedger()
-      : undefined;
+  const hasBudgetPolicies = Boolean(runtimeConfig.budgetPolicies?.length);
+  const enforcementRequested =
+    hasBudgetPolicies &&
+    enableStrategyLayer &&
+    (runtimeConfig.budgetEnforcementMode ?? "shadow") === "enforcing";
+
+  if (enforcementRequested && !overrides.durableBudgetLedger) {
+    throw new Error(
+      "Budget enforcement requires an explicitly injected DurableBudgetLedger. " +
+        "InMemoryBudgetLedger is not safe for enforcing mode because process restarts erase usage.",
+    );
+  }
+
+  const budgetLedger: BudgetLedger | undefined = hasBudgetPolicies
+    ? (overrides.durableBudgetLedger ?? new InMemoryBudgetLedger())
+    : undefined;
   const budgetEnforcer: BudgetEnforcer | undefined =
     runtimeConfig.budgetPolicies && runtimeConfig.budgetPolicies.length > 0 && budgetLedger
       ? new DefaultBudgetEnforcer({
@@ -330,8 +350,6 @@ export async function bootstrap(
   // design (see orchestrator's `ExecutionOrchestratorOptions.strategyLayer`
   // doc comment) — `enableStrategyLayer` is resolved once, here, and
   // nothing downstream needs its own copy of this flag.
-  const enableStrategyLayer =
-    runtimeConfig.enableStrategyLayer ?? parsedGatewayConfig.data.enableStrategyLayer ?? false;
   const strategyLayer: AIStrategyLayer | undefined = enableStrategyLayer
     ? new DefaultAIStrategyLayer({
         capabilityRegistry: new DefaultCapabilityRegistry({ seed: SEED_CAPABILITIES }),
