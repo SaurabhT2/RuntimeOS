@@ -1,5 +1,6 @@
 import type { ConfigSource } from "./sources.js";
 import { ConfigError } from "./errors.js";
+import { gatewayConfigSchema } from "./schema.js";
 
 export interface ConfigSqlExecutor {
   query<Row = Record<string, unknown>>(
@@ -51,12 +52,17 @@ export class PostgresVersionedConfigStore implements ConfigSource {
     if (!input.actor.trim() || !input.changeSummary.trim()) {
       throw new Error("Config version actor and change summary are required.");
     }
+    const parsed = gatewayConfigSchema.safeParse(input.payload);
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((issue) => issue.message).join("; ");
+      throw new ConfigError(`Candidate configuration failed validation: ${issues}`);
+    }
     const result = await this.db.query<{ version: string }>(
       `INSERT INTO runtimeos_config_versions
         (config_key, payload, actor, change_summary)
        VALUES ($1, $2::jsonb, $3, $4)
        RETURNING version::text`,
-      [this.configKey, JSON.stringify(input.payload), input.actor, input.changeSummary],
+      [this.configKey, JSON.stringify(parsed.data), input.actor, input.changeSummary],
     );
     const version = result.rows[0]?.version;
     if (!version) throw new Error("Config version insert returned no version.");
