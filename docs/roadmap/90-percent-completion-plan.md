@@ -15,20 +15,20 @@ RuntimeOS must not absorb durable organizational knowledge, domain reasoning or 
 
 The previously discussed **60% overall maturity is an estimate**, not a measured code-completion or test-coverage result. Workstream estimates below are planning baselines and must be reconciled against repository evidence before being treated as verified.
 
-| Workstream | Planning baseline | Target | Gap to target |
-|---|---:|---:|---:|
-| Durable infrastructure and shared state | 25% | 95% | 70 pp |
-| Identity, service principals and RBAC | 35% | 95% | 60 pp |
-| Application contract and SDK | 35% | 95% | 60 pp |
-| Secrets and credential lifecycle | 35% | 90% | 55 pp |
-| Provider and model adapter ecosystem | 45% | 95% | 50 pp |
-| Governance and policy enforcement | 45% | 95% | 50 pp |
-| Explicit selection and intelligent routing | 50% | 95% | 45 pp |
-| Multi-tenant and application isolation | 50% | 95% | 45 pp |
-| Budget, usage and cost governance | 60% | 95% | 35 pp |
-| Observability and auditability | 65% | 95% | 30 pp |
-| Reliability and execution recovery | 65% | 95% | 30 pp |
-| Multi-step and agent execution foundations | 65% | 90% | 25 pp |
+| Workstream                                 | Planning baseline | Target | Gap to target |
+| ------------------------------------------ | ----------------: | -----: | ------------: |
+| Durable infrastructure and shared state    | 25%               | 95%    | 70 pp         |
+| Identity, service principals and RBAC      | 35%               | 95%    | 60 pp         |
+| Application contract and SDK               | 35%               | 95%    | 60 pp         |
+| Secrets and credential lifecycle           | 35%               | 90%    | 55 pp         |
+| Provider and model adapter ecosystem       | 45%               | 95%    | 50 pp         |
+| Governance and policy enforcement          | 45%               | 95%    | 50 pp         |
+| Explicit selection and intelligent routing | 50%               | 95%    | 45 pp         |
+| Multi-tenant and application isolation     | 50%               | 95%    | 45 pp         |
+| Budget, usage and cost governance          | 60%               | 95%    | 35 pp         |
+| Observability and auditability             | 65%               | 95%    | 30 pp         |
+| Reliability and execution recovery         | 65%               | 95%    | 30 pp         |
+| Multi-step and agent execution foundations | 65%               | 90%    | 25 pp         |
 
 **Scoring policy**
 - Overall maturity is a weighted programme score, not the arithmetic average of feature percentages. Weights must be fixed during the initial evidence audit and then remain stable.
@@ -42,77 +42,77 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 
 ### Wave 0 — Evidence baseline and architecture reconciliation
 
-| ID | Item | Acceptance criteria | Initial status |
-|---|---|---|---|
-| R-00 | Establish authoritative feature register | Audit all items below against main and open PRs; record exact branch, commit, paths, tests, implementation %, validation %, dependencies and evidence. | AUDIT_REQUIRED |
-| R-00A | Reconcile existing PRs | Review PR #6 and PR #7, their current heads and CI; identify reusable changes and overlap. Do not merge automatically. | AUDIT_REQUIRED |
-| R-00B | Reconcile architecture contract | Record ADR for application-selected model vs RuntimeOS automatic model selection; define backward-compatible versioning and policy precedence. | NOT_STARTED |
+| ID    | Item                                     | Acceptance criteria                                                                                                                                    | Initial status |
+| ----- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| R-00  | Establish authoritative feature register | Audit all items below against main and open PRs; record exact branch, commit, paths, tests, implementation %, validation %, dependencies and evidence. | AUDIT_REQUIRED |
+| R-00A | Reconcile existing PRs                   | Review PR #6 and PR #7, their current heads and CI; identify reusable changes and overlap. Do not merge automatically.                                 | AUDIT_REQUIRED |
+| R-00B | Reconcile architecture contract          | Record ADR for application-selected model vs RuntimeOS automatic model selection; define backward-compatible versioning and policy precedence.         | NOT_STARTED    |
 
 ### Wave 1 — Durable infrastructure and security foundations
 
-| ID | Item | Acceptance criteria | Initial status |
-|---|---|---|---|
-| R-01 | Durable model registry | Production-capable persistent store, migrations, model/provider versioning, safe updates and restart persistence. | AUDIT_REQUIRED |
-| R-02 | Durable credential store | Encrypted persistent storage, tenant ownership, rotation, revocation and migration tests. | AUDIT_REQUIRED |
-| R-03 | Shared distributed state | Shared rate-limit, circuit-breaker, provider-health and cache state; multi-instance consistency tests. | AUDIT_REQUIRED |
-| R-04 | Application/service identity | Service principals with immutable IDs, lifecycle and scoped credentials. | AUDIT_REQUIRED |
-| R-05 | RBAC and authorization | Enforced role/scope/resource checks on every protected route and operation; deny-by-default tests. | AUDIT_REQUIRED |
-| R-06 | Tenant/application isolation | Organization/workspace/project/application/user scope binding; cross-tenant negative tests for execute, stream, pipeline, credentials and usage. | AUDIT_REQUIRED |
-| R-07 | Secret manager integrations | Pluggable Vault/cloud KMS/secret-manager implementation selected for deployment; no plaintext secrets in app config/logs. | AUDIT_REQUIRED |
-| R-08 | Runtime configuration control | Validated, versioned, auditable configuration with safe rollout/rollback and no insecure fallback in production profile. | AUDIT_REQUIRED |
+| ID   | Item                          | Acceptance criteria                                                                                                                              | Initial status |
+| ---- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| R-01 | Durable model registry        | Production-capable persistent store, migrations, model/provider versioning, safe updates and restart persistence.                                | AUDIT_REQUIRED |
+| R-02 | Durable credential store      | Encrypted persistent storage, tenant ownership, rotation, revocation and migration tests.                                                        | AUDIT_REQUIRED |
+| R-03 | Shared distributed state      | Shared rate-limit, circuit-breaker, provider-health and cache state; multi-instance consistency tests.                                           | AUDIT_REQUIRED |
+| R-04 | Application/service identity  | Service principals with immutable IDs, lifecycle and scoped credentials.                                                                         | AUDIT_REQUIRED |
+| R-05 | RBAC and authorization        | Enforced role/scope/resource checks on every protected route and operation; deny-by-default tests.                                               | AUDIT_REQUIRED |
+| R-06 | Tenant/application isolation  | Organization/workspace/project/application/user scope binding; cross-tenant negative tests for execute, stream, pipeline, credentials and usage. | AUDIT_REQUIRED |
+| R-07 | Secret manager integrations   | Pluggable Vault/cloud KMS/secret-manager implementation selected for deployment; no plaintext secrets in app config/logs.                        | AUDIT_REQUIRED |
+| R-08 | Runtime configuration control | Validated, versioned, auditable configuration with safe rollout/rollback and no insecure fallback in production profile.                         | AUDIT_REQUIRED |
 
 ### Wave 2 — Common application contract and universal inference
 
-| ID | Item | Acceptance criteria | Initial status |
-|---|---|---|---|
-| R-09 | Canonical execution contract | Versioned request/response/error schema supports task/capability, context, constraints, explicit model request, automatic selection, tenant and caller identity. | AUDIT_REQUIRED |
-| R-10 | RuntimeOS client SDK | Typed client with auth, timeout, streaming, cancellation, error mapping, request IDs and telemetry; documented app integration. | AUDIT_REQUIRED |
-| R-11 | Ollama provider adapter | Implements ProviderAdapter, health check, generation/chat and streaming as supported; adapter conformance passes. | NOT_STARTED |
-| R-12 | Qwen model registration | Qwen variants registered with capabilities, limits, parameters, local runtime constraints and availability; no Qwen-specific app plumbing. | NOT_STARTED |
-| R-13 | Explicit model selection | Caller can request an approved model/model alias; policy validates entitlement, availability and constraints before execution. | NOT_STARTED |
-| R-14 | Automatic model selection | RuntimeOS selects provider/model from task, capability, policy, health, cost and constraints when caller omits model. | AUDIT_REQUIRED |
-| R-15 | Capability/model registry completeness | Registry captures modalities, context limits, structured output, tools, streaming, embeddings and supported parameters as applicable. | AUDIT_REQUIRED |
-| R-16 | Provider discovery and conformance | Health/capability checks and shared conformance suite cover all adapters, including failure and streaming cases. | AUDIT_REQUIRED |
-| R-17 | Additional provider adapter path | Documented, tested adapter authoring contract and at least one independently implemented adapter beyond current shipped adapters. | AUDIT_REQUIRED |
+| ID   | Item                                   | Acceptance criteria                                                                                                                                              | Initial status |
+| ---- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| R-09 | Canonical execution contract           | Versioned request/response/error schema supports task/capability, context, constraints, explicit model request, automatic selection, tenant and caller identity. | AUDIT_REQUIRED |
+| R-10 | RuntimeOS client SDK                   | Typed client with auth, timeout, streaming, cancellation, error mapping, request IDs and telemetry; documented app integration.                                  | AUDIT_REQUIRED |
+| R-11 | Ollama provider adapter                | Implements ProviderAdapter, health check, generation/chat and streaming as supported; adapter conformance passes.                                                | NOT_STARTED    |
+| R-12 | Qwen model registration                | Qwen variants registered with capabilities, limits, parameters, local runtime constraints and availability; no Qwen-specific app plumbing.                       | NOT_STARTED    |
+| R-13 | Explicit model selection               | Caller can request an approved model/model alias; policy validates entitlement, availability and constraints before execution.                                   | NOT_STARTED    |
+| R-14 | Automatic model selection              | RuntimeOS selects provider/model from task, capability, policy, health, cost and constraints when caller omits model.                                            | AUDIT_REQUIRED |
+| R-15 | Capability/model registry completeness | Registry captures modalities, context limits, structured output, tools, streaming, embeddings and supported parameters as applicable.                            | AUDIT_REQUIRED |
+| R-16 | Provider discovery and conformance     | Health/capability checks and shared conformance suite cover all adapters, including failure and streaming cases.                                                 | AUDIT_REQUIRED |
+| R-17 | Additional provider adapter path       | Documented, tested adapter authoring contract and at least one independently implemented adapter beyond current shipped adapters.                                | AUDIT_REQUIRED |
 
 ### Wave 3 — Governance and cost controls
 
-| ID | Item | Acceptance criteria | Initial status |
-|---|---|---|---|
-| R-18 | Policy enforcement engine | Enforced policy decision at execution boundary; explicit deny reasons and default-deny behaviour. | AUDIT_REQUIRED |
-| R-19 | Model access policy | Tenant/application/role-specific allowlists, model aliases and explicit-model request checks. | NOT_STARTED |
-| R-20 | Capability access policy | Capability-level grants and restrictions; requested capability is not treated as authorization. | AUDIT_REQUIRED |
-| R-21 | Credential ownership/fallback policy | Explicit ownership hierarchy, permitted fallback rules and audit trail; no cross-tenant credential fallback. | AUDIT_REQUIRED |
-| R-22 | Budget enforcement configuration | Enforcing mode configurable through supported deployment composition roots; fail closed when durable ledger is required but absent. | AUDIT_REQUIRED |
-| R-23 | Budget action routing | Alert, block, downgrade and provider-switch actions have observable effects on actual execution and tests. | AUDIT_REQUIRED |
-| R-24 | Persistent usage accounting | Durable usage/cost ledger keyed by tenant, application, model, provider and request; reconciliation and idempotency. | AUDIT_REQUIRED |
-| R-25 | Usage/reporting APIs | Authenticated and authorized usage/reporting endpoints with pagination, filtering and tenant isolation. | AUDIT_REQUIRED |
+| ID   | Item                                 | Acceptance criteria                                                                                                                 | Initial status |
+| ---- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| R-18 | Policy enforcement engine            | Enforced policy decision at execution boundary; explicit deny reasons and default-deny behaviour.                                   | AUDIT_REQUIRED |
+| R-19 | Model access policy                  | Tenant/application/role-specific allowlists, model aliases and explicit-model request checks.                                       | NOT_STARTED    |
+| R-20 | Capability access policy             | Capability-level grants and restrictions; requested capability is not treated as authorization.                                     | AUDIT_REQUIRED |
+| R-21 | Credential ownership/fallback policy | Explicit ownership hierarchy, permitted fallback rules and audit trail; no cross-tenant credential fallback.                        | AUDIT_REQUIRED |
+| R-22 | Budget enforcement configuration     | Enforcing mode configurable through supported deployment composition roots; fail closed when durable ledger is required but absent. | AUDIT_REQUIRED |
+| R-23 | Budget action routing                | Alert, block, downgrade and provider-switch actions have observable effects on actual execution and tests.                          | AUDIT_REQUIRED |
+| R-24 | Persistent usage accounting          | Durable usage/cost ledger keyed by tenant, application, model, provider and request; reconciliation and idempotency.                | AUDIT_REQUIRED |
+| R-25 | Usage/reporting APIs                 | Authenticated and authorized usage/reporting endpoints with pagination, filtering and tenant isolation.                             | AUDIT_REQUIRED |
 
 ### Wave 4 — Reliability, observability and operational readiness
 
-| ID | Item | Acceptance criteria | Initial status |
-|---|---|---|---|
-| R-26 | Provider cancellation | AbortSignal or equivalent reaches provider work; cancellation tests prove underlying work stops where provider supports it. | AUDIT_REQUIRED |
-| R-27 | Execution lifecycle | Durable or explicitly bounded lifecycle states, request correlation, terminal state and idempotency semantics. | AUDIT_REQUIRED |
-| R-28 | Retry and recovery | Retry classification, backoff, deadlines and recovery tested under transient/permanent provider faults. | AUDIT_REQUIRED |
-| R-29 | Distributed resilience | Shared circuit breaker and provider health state validated across multiple instances. | AUDIT_REQUIRED |
-| R-30 | Streaming failure semantics | Cancellation, disconnect, pre-first-chunk failover and post-first-chunk terminal errors documented and tested. | AUDIT_REQUIRED |
-| R-31 | Execution audit trail | Trace links caller, policy decision, selected model/provider, credential reference, usage, outcome and correlation IDs without leaking secrets. | AUDIT_REQUIRED |
-| R-32 | OpenTelemetry exporters | Configured production exporters for traces, metrics and logs with service/resource attributes and sampling policy. | AUDIT_REQUIRED |
-| R-33 | Operational API and OpenAPI | Versioned OpenAPI spec, health/readiness semantics and operational endpoints; auth scopes documented and tested. | AUDIT_REQUIRED |
-| R-34 | Deployment acceptance | Reproducible container/deployment profile, TLS boundary, secret injection, health checks, rollback and smoke tests. | AUDIT_REQUIRED |
+| ID   | Item                        | Acceptance criteria                                                                                                                             | Initial status |
+| ---- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| R-26 | Provider cancellation       | AbortSignal or equivalent reaches provider work; cancellation tests prove underlying work stops where provider supports it.                     | AUDIT_REQUIRED |
+| R-27 | Execution lifecycle         | Durable or explicitly bounded lifecycle states, request correlation, terminal state and idempotency semantics.                                  | AUDIT_REQUIRED |
+| R-28 | Retry and recovery          | Retry classification, backoff, deadlines and recovery tested under transient/permanent provider faults.                                         | AUDIT_REQUIRED |
+| R-29 | Distributed resilience      | Shared circuit breaker and provider health state validated across multiple instances.                                                           | AUDIT_REQUIRED |
+| R-30 | Streaming failure semantics | Cancellation, disconnect, pre-first-chunk failover and post-first-chunk terminal errors documented and tested.                                  | AUDIT_REQUIRED |
+| R-31 | Execution audit trail       | Trace links caller, policy decision, selected model/provider, credential reference, usage, outcome and correlation IDs without leaking secrets. | AUDIT_REQUIRED |
+| R-32 | OpenTelemetry exporters     | Configured production exporters for traces, metrics and logs with service/resource attributes and sampling policy.                              | AUDIT_REQUIRED |
+| R-33 | Operational API and OpenAPI | Versioned OpenAPI spec, health/readiness semantics and operational endpoints; auth scopes documented and tested.                                | AUDIT_REQUIRED |
+| R-34 | Deployment acceptance       | Reproducible container/deployment profile, TLS boundary, secret injection, health checks, rollback and smoke tests.                             | AUDIT_REQUIRED |
 
 ### Wave 5 — Advanced execution foundations and application acceptance
 
-| ID | Item | Acceptance criteria | Initial status |
-|---|---|---|---|
-| R-35 | Multi-step orchestration | Sequential and conditional steps share the governed execution path; per-step policy and budgets enforced. | AUDIT_REQUIRED |
-| R-36 | Agent execution primitives | Standard agent/task envelope, lifecycle, bounded execution and trace propagation; no business-domain logic in RuntimeOS. | AUDIT_REQUIRED |
-| R-37 | Governed tool invocation | Tool registry, capability grants, input/output validation, timeouts and auditable authorization at invocation. | AUDIT_REQUIRED |
-| R-38 | Execution checkpoints/recovery | Checkpoint and resume semantics for eligible long-running workflows with idempotency and tenant isolation. | AUDIT_REQUIRED |
-| R-39 | Plugin-system integration | Existing plugin framework wired into runtime composition with lifecycle, permissions, isolation and conformance tests. | AUDIT_REQUIRED |
-| R-40 | Meeting Intelligence integration | MI Meeting QA uses RuntimeOS SDK/contract; Ollama/Qwen inference is mediated by RuntimeOS; no direct provider-specific inference integration remains in MI QA. Regression and end-to-end tests pass. | NOT_STARTED |
-| R-41 | Application integration reference | At least two distinct application clients use the same contract and governance path; one is MI and the second is a small reference client. | NOT_STARTED |
+| ID   | Item                              | Acceptance criteria                                                                                                                                                                                  | Initial status |
+| ---- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| R-35 | Multi-step orchestration          | Sequential and conditional steps share the governed execution path; per-step policy and budgets enforced.                                                                                            | AUDIT_REQUIRED |
+| R-36 | Agent execution primitives        | Standard agent/task envelope, lifecycle, bounded execution and trace propagation; no business-domain logic in RuntimeOS.                                                                             | AUDIT_REQUIRED |
+| R-37 | Governed tool invocation          | Tool registry, capability grants, input/output validation, timeouts and auditable authorization at invocation.                                                                                       | AUDIT_REQUIRED |
+| R-38 | Execution checkpoints/recovery    | Checkpoint and resume semantics for eligible long-running workflows with idempotency and tenant isolation.                                                                                           | AUDIT_REQUIRED |
+| R-39 | Plugin-system integration         | Existing plugin framework wired into runtime composition with lifecycle, permissions, isolation and conformance tests.                                                                               | AUDIT_REQUIRED |
+| R-40 | Meeting Intelligence integration  | MI Meeting QA uses RuntimeOS SDK/contract; Ollama/Qwen inference is mediated by RuntimeOS; no direct provider-specific inference integration remains in MI QA. Regression and end-to-end tests pass. | NOT_STARTED    |
+| R-41 | Application integration reference | At least two distinct application clients use the same contract and governance path; one is MI and the second is a small reference client.                                                           | NOT_STARTED    |
 
 ## 4. Delivery sequence and exit gates
 
@@ -155,10 +155,10 @@ If two chat sessions work concurrently, they must claim distinct item IDs, coord
 
 ## 7. Progress log
 
-| Date | Item(s) | Change | Branch / PR / commit | Evidence | Updated by |
-|---|---|---|---|---|---|
-| 2026-12-30 | Programme baseline | Created canonical 90% programme plan; all item-level completion statuses require evidence audit. | main | Canonical plan committed to main; no implementation claims. | ChatGPT |
-| 2026-12-30 | R-00A | PR #6 merged into main after its latest-head CI passed; tenant-binding and credential-envelope changes are now on main. PR #5 and #7 remain unreconciled; PR #7 CI failure is a Prettier formatting failure in `.github/workflows/ci.yml`. | main / PR #6 / `334062ad189376bf13aa2073ab10c742360a8efa` | CI run 52755892660 passed all steps; no production deployment. | ChatGPT |
+| Date       | Item(s)            | Change                                                                                                                                                                                                                                     | Branch / PR / commit                                      | Evidence                                                       | Updated by |
+| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------- | ---------- |
+| 2026-12-30 | Programme baseline | Created canonical 90% programme plan; all item-level completion statuses require evidence audit.                                                                                                                                           | main                                                      | Canonical plan committed to main; no implementation claims.    | ChatGPT    |
+| 2026-12-30 | R-00A              | PR #6 merged into main after its latest-head CI passed; tenant-binding and credential-envelope changes are now on main. PR #5 and #7 remain unreconciled; PR #7 CI failure is a Prettier formatting failure in `.github/workflows/ci.yml`. | main / PR #6 / `334062ad189376bf13aa2073ab10c742360a8efa` | CI run 52755892660 passed all steps; no production deployment. | ChatGPT    |
 
 ## 8. Non-goals and architecture boundaries
 
