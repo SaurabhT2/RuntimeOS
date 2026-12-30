@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bootstrap } from "../src/bootstrap.js";
+import { bootstrap as bootstrapRuntime } from "../src/bootstrap.js";
+import { InMemoryBudgetLedger } from "@ai-gateway/budget-governance";
 import { fakeAdapter, TEST_MODEL_SEED, testRuntimeConfig } from "../src/testing/fixtures.js";
 
 // EM-10: a couple of this file's new tests call `app.orchestrator.execute`/
@@ -11,6 +12,20 @@ import { fakeAdapter, TEST_MODEL_SEED, testRuntimeConfig } from "../src/testing/
 // configured for a given test.
 process.env.TEST_GROQ_PLATFORM_API_KEY ??= "test-platform-key-groq";
 process.env.TEST_NIM_PLATFORM_API_KEY ??= "test-platform-key-nim";
+
+// Use an explicitly marked in-memory test double for enforcing-mode tests.
+// This is test-only and does not imply production durability.
+function bootstrap(
+  config: Parameters<typeof bootstrapRuntime>[0],
+  overrides: Parameters<typeof bootstrapRuntime>[1] = {},
+) {
+  return bootstrapRuntime(config, {
+    durableBudgetLedger: Object.assign(new InMemoryBudgetLedger(), {
+      durability: "durable" as const,
+    }),
+    ...overrides,
+  });
+}
 
 describe("bootstrap", () => {
   it("wires every platform package into a GatewayApp bundle", async () => {
@@ -160,6 +175,24 @@ describe("bootstrap", () => {
   });
 
   describe("EM-10: Budget Governance wiring", () => {
+    it("refuses enforcing mode without an explicitly injected durable ledger", async () => {
+      await expect(
+        bootstrapRuntime(
+          testRuntimeConfig({
+            enableStrategyLayer: true,
+            budgetEnforcementMode: "enforcing",
+            budgetPolicies: [
+              {
+                tenant: { organizationId: "org-1" },
+                dailyBudgetUsd: 10,
+                thresholds: [{ atPercentOfBudget: 100, action: "block" }],
+              },
+            ],
+          }),
+        ),
+      ).rejects.toThrow(/requires an explicitly injected DurableBudgetLedger/);
+    });
+
     it("app.budgetEnforcer is undefined when no budgetPolicies are configured, even with the Strategy Layer enabled", async () => {
       const app = await bootstrap(testRuntimeConfig({ enableStrategyLayer: true }));
       expect(app.budgetEnforcer).toBeUndefined();
