@@ -67,3 +67,5 @@ export {
 } from "./audit.js";
 
 export { PostgresCredentialStore } from "./store/postgres-credential-store.js";
+
+export { VaultTransitKeyEncryptionProvider, type VaultTransitOptions } from "./vault-transit.js";
