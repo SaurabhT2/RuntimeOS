@@ -77,6 +77,13 @@ below the implementation-gap ADRs.
 | [0031](0031-explicit-credential-ownership-and-fallback-policy.md) | Explicit Credential Ownership and Provider-Spend Fallback Policy                       | Proposes BYOK-required, platform-allowed and automatic modes; tenant policy controls platform spend eligibility, with explicit owner provenance and fail-closed behavior.                                                                                                                                                                                    |
 | [0032](0032-provider-model-selection-constraints.md)              | Explicit Provider and Model Selection Constraints                                      | Proposes authorized hard provider/model constraints while preserving task-based routing by default and prohibiting fallback outside a hard pin.                                                                                                                                                                                                              |
 
+## Proposed — agent execution architecture extensions
+
+| ADR | Title | Description |
+| --- | --- | --- |
+| [0033](0033-agent-registry-and-dynamic-agent-orchestration.md) | Separate Agent Registry from Dynamic Agent Orchestration | Defines versioned specialist-agent manifests and keeps registry concerns separate from provider execution and policy authorization. |
+| [0034](0034-agent-execution-plan-and-dag-contracts.md) | Define Agent Execution Plans and DAG Scheduling Contracts | Defines bounded tenant-scoped task plans, dependency validation and deterministic scheduling; execution and authorization remain outside the package. |
+
 ## Template
 
 | ADR                      | Title        | Description                                                                                                                |
