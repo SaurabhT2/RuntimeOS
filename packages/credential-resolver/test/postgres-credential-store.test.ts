@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { PostgresCredentialStore } from "../src/store/postgres-credential-store.js";
-import type { PostgreSqlExecutor } from "@ai-gateway/model-registry";
+import type { CredentialCredentialPostgreSqlExecutor } from "../src/store/postgres-credential-store.js";
 
 describe("PostgresCredentialStore", () => {
   it("writes ciphertext with scope and tenant predicates", async () => {
@@ -9,7 +9,7 @@ describe("PostgresCredentialStore", () => {
       provider: "groq", tenant: { organizationId: "org-a" }, encrypted_key: "ciphertext",
       created_at: "2026-12-30T00:00:00.000Z",
     }] });
-    const store = new PostgresCredentialStore({ query } as unknown as PostgreSqlExecutor);
+    const store = new PostgresCredentialStore({ query } as unknown as CredentialPostgreSqlExecutor);
     const row = await store.put({
       scope: "organization", provider: "groq",
       tenant: { organizationId: "org-a" }, encryptedKey: "ciphertext",
@@ -20,7 +20,7 @@ describe("PostgresCredentialStore", () => {
 
   it("rejects missing scope identity before issuing SQL", async () => {
     const query = vi.fn();
-    const store = new PostgresCredentialStore({ query } as unknown as PostgreSqlExecutor);
+    const store = new PostgresCredentialStore({ query } as unknown as CredentialPostgreSqlExecutor);
     await expect(store.put({
       scope: "workspace", provider: "groq", tenant: { organizationId: "org-a" },
       encryptedKey: "ciphertext",
@@ -30,7 +30,7 @@ describe("PostgresCredentialStore", () => {
 
   it("uses compare-and-swap for rotation", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [], rowCount: 1 });
-    const store = new PostgresCredentialStore({ query } as unknown as PostgreSqlExecutor);
+    const store = new PostgresCredentialStore({ query } as unknown as CredentialPostgreSqlExecutor);
     await expect(store.compareAndSwapEncryptedKey("row", "old", "new")).resolves.toBe(true);
     expect(String(query.mock.calls[0]?.[0])).toContain("encrypted_key = $2");
   });
