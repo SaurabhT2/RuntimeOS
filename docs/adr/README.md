@@ -1,28 +1,12 @@
 # Architecture Decision Records — Index
 
-Thirty-two ADRs are on record, spanning EM-0 through EM-10 (plus the
+Thirty-six ADRs are on record, spanning EM-0 through EM-10 (plus the
 EM-10 Engineering Rework), plus five forward-looking architecture/API
 recommendations (0027, 0029, 0030, 0031 and 0032) filed outside an engineering milestone.
 `0000-template.md` is the template used to write all of them, not a
 decision itself.
 
-Status legend: **Accepted** decisions are settled and reflected in the
-codebase as implemented. **Proposed / draft** ADRs document a real,
-verified inconsistency between the frozen Architecture Specification and
-the implementation as it exists today; each was raised because a later
-milestone's package correctly implemented its own spec section but, in
-doing so, exposed a gap or contradiction one layer up. They are recorded
-rather than silently resolved, per the project's "document, don't invent a
-solution" rule for cross-milestone architectural findings. None of the
-open items has been decided by the Architecture Review Board yet.
-**ADR-0027 and ADR-0029 through ADR-0032 are different kinds of "Proposed"** —
-forward-looking recommendations rather than spec-vs-implementation
-inconsistencies. ADR-0027 proposes generated OpenAPI from `core-contracts`
-Zod schemas; ADR-0029 proposes first-class application/service principals;
-ADR-0030 proposes default-deny authorization; ADR-0031 proposes explicit
-credential ownership and platform-spend fallback policy; ADR-0032 proposes
-authorized provider/model selection constraints. They are listed separately
-below the implementation-gap ADRs.
+Status legend: **Accepted** decisions are binding architecture choices; implementation progress is tracked separately and an accepted ADR is not evidence that its implementation is complete. **Proposed / draft** records remain open until explicitly resolved. ADR-0029 through ADR-0032 were resolved by ADR-0036 on 2026-12-30. ADR-0027 remains a proposed API publication recommendation.
 
 ## Accepted
 
@@ -89,3 +73,10 @@ below the implementation-gap ADRs.
 | ADR                      | Title        | Description                                                                                                                |
 | ------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | [0000](0000-template.md) | ADR template | The Context / Decision / Consequences / Alternatives template used to write every ADR above. Not a decision record itself. |
+
+
+## Accepted — 2026-12-30 architecture resolution
+
+| ADR | Title | Binding decision |
+|---|---|---|
+| [0036](0036-runtimeos-durable-foundations-identity-and-governance.md) | RuntimeOS Durable Foundations, Identity and Governance Decisions | Selects PostgreSQL as durable system of record, Redis for shared ephemeral state, Vault Transit as reference production key management, stable user/application principals, default-deny tenant-scoped authorization, explicit credential ownership with BYOK-required production default, hard provider/model pin semantics, and versioned/audited runtime configuration. Resolves ADR-0029 through ADR-0032. |
