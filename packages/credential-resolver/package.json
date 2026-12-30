@@ -27,8 +27,7 @@
   "dependencies": {
     "@ai-gateway/core-contracts": "workspace:*",
     "@ai-gateway/config": "workspace:*",
-    "@ai-gateway/telemetry": "workspace:*",
-    "@ai-gateway/model-registry": "workspace:*"
+    "@ai-gateway/telemetry": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.1",
