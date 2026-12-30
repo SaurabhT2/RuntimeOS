@@ -158,6 +158,7 @@ If two chat sessions work concurrently, they must claim distinct item IDs, coord
 | Date | Item(s) | Change | Branch / PR / commit | Evidence | Updated by |
 |---|---|---|---|---|---|
 | 2026-12-30 | Programme baseline | Created canonical 90% programme plan; all item-level completion statuses require evidence audit. | main | Canonical plan committed to main; no implementation claims. | ChatGPT |
+| 2026-12-30 | R-00A | PR #6 merged into main after its latest-head CI passed; tenant-binding and credential-envelope changes are now on main. PR #5 and #7 remain unreconciled; PR #7 CI failure is a Prettier formatting failure in `.github/workflows/ci.yml`. | main / PR #6 / `334062ad189376bf13aa2073ab10c742360a8efa` | CI run 52755892660 passed all steps; no production deployment. | ChatGPT |
 
 ## 8. Non-goals and architecture boundaries
 
