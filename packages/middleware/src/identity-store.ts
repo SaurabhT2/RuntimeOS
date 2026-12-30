@@ -119,6 +119,10 @@ export class PostgresIdentityStore {
     );
     const principal = result.rows[0];
     if (!principal) return null;
+    await this.db.query(
+      "UPDATE runtimeos_gateway_keys SET last_used_at = now() WHERE key_id = $1::uuid",
+      [keyId],
+    );
     const grants = await this.db.query<{
       grant_id: string; role: PrincipalRole | null; permission: string | null;
       organization_id: string; workspace_id: string | null; project_id: string | null;
