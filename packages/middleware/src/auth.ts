@@ -3,14 +3,10 @@ import type { Telemetry } from "@ai-gateway/telemetry";
 import type { ApiKeyRecord, AuthContext, TenantContext } from "./types.js";
 
 /**
- * architecture §20.5: "Standard RBAC at the API layer... implemented as
- * `AuthMiddleware` + a policy-check step, independent of the execution
- * core, so authorization logic can evolve without touching orchestration
- * logic." This is that `AuthMiddleware` — the policy-check *step* itself
- * (which roles may do what) is explicitly named as a separate concern by
- * that same sentence and is not part of the Engineering Blueprint's EM-4
- * feature list (see this package's README, Scope Verification); this class
- * is only the identity-resolution half.
+ * Authenticates configured gateway credentials and enforces the current
+ * default-deny action/resource policy before execution. The durable
+ * principal store is exposed separately and is not yet wired into this
+ * legacy synchronous authentication path.
  *
  * ## Why API keys are a constructor option, not `@ai-gateway/config`
  *
@@ -76,11 +72,17 @@ export class AuthMiddleware {
     }
     if (
       resourceTenant.organizationId !== context.tenant.organizationId ||
-      (resourceTenant.workspaceId !== undefined && resourceTenant.workspaceId !== context.tenant.workspaceId) ||
-      (resourceTenant.projectId !== undefined && resourceTenant.projectId !== context.tenant.projectId) ||
+      (resourceTenant.workspaceId !== undefined &&
+        resourceTenant.workspaceId !== context.tenant.workspaceId) ||
+      (resourceTenant.projectId !== undefined &&
+        resourceTenant.projectId !== context.tenant.projectId) ||
       (resourceTenant.userId !== undefined && resourceTenant.userId !== context.tenant.userId)
     ) {
-      throw new GatewayError("FORBIDDEN", "The requested resource is outside the authenticated scope.", false);
+      throw new GatewayError(
+        "FORBIDDEN",
+        "The requested resource is outside the authenticated scope.",
+        false,
+      );
     }
     switch (context.role) {
       case "org_admin":
@@ -91,14 +93,15 @@ export class AuthMiddleware {
           context.tenant.workspaceId &&
           resourceTenant.workspaceId === context.tenant.workspaceId &&
           (!context.tenant.projectId || resourceTenant.projectId === context.tenant.projectId)
-        ) return;
+        ) {
+          return;
+        }
         break;
       default:
         break;
     }
     throw new GatewayError("FORBIDDEN", "The requested action is not authorized.", false);
   }
-
 }
 
 /**
