@@ -23,16 +23,28 @@ export {
   type CredentialResolver,
 } from "./types.js";
 
-export { AesGcmEncryptor, generateEncryptionKey, type Encryptor } from "./encryption.js";
+export {
+  AesGcmEncryptor,
+  generateEncryptionKey,
+  type CredentialEncryptor,
+  type Encryptor,
+} from "./encryption.js";
+export {
+  EnvelopeEncryptor,
+  type EncryptedEnvelopeV1,
+  type KeyEncryptionProvider,
+} from "./envelope-encryption.js";
 
 export {
   type CredentialRow,
   type CredentialStore,
+  type RotatableCredentialStore,
   InMemoryCredentialStore,
 } from "./store/credential-store.js";
 
 export { EnvSecretSource, ENV_SECRET_SOURCE_ID } from "./sources/env-secret-source.js";
 export { DbSecretSource, DB_SECRET_SOURCE_ID } from "./sources/db-secret-source.js";
+export { rotateCredentialEnvelope } from "./rotation.js";
 
 export { PlatformScopeResolver, DbScopeResolver } from "./scope-resolvers.js";
 

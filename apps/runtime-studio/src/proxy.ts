@@ -36,7 +36,12 @@ export async function proxyToGateway(
   const body = chunks.length > 0 ? Buffer.concat(chunks) : undefined;
 
   const controller = new AbortController();
-  req.on("close", () => controller.abort());
+  // IncomingMessage "close" also fires after the request body is fully read.
+  // Observe the outgoing response instead: a premature response close means
+  // the downstream client is gone and the upstream fetch should be cancelled.
+  res.on("close", () => {
+    if (!res.writableEnded) controller.abort();
+  });
 
   let upstream: Response;
   try {

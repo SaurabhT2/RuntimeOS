@@ -157,62 +157,46 @@ describe("proxyToGateway", () => {
     expect(res.status).toBe(204);
   });
 
-  it("aborts the in-flight upstream call and writes nothing when the client disconnects first", async () => {
+  it("aborts the in-flight upstream call when the downstream client disconnects", async () => {
     let upstreamReceivedRequest = false;
+    let upstreamClosed = false;
+    let markReceived!: () => void;
+    const received = new Promise<void>((resolve) => {
+      markReceived = resolve;
+    });
     upstream = createServer((_req, res) => {
       upstreamReceivedRequest = true;
-      // Never actually responds within the test's lifetime — the point
-      // is to catch proxyToGateway with its own fetch to this server
-      // still in flight when the simulated client disconnects.
+      markReceived();
       const timer = setTimeout(() => {
         res.writeHead(200, { "content-type": "application/json" });
         res.end("{}");
       }, 5000);
-      res.on("close", () => clearTimeout(timer));
+      res.on("close", () => {
+        upstreamClosed = true;
+        clearTimeout(timer);
+      });
     });
     const upstreamUrl = await listen(upstream);
+    studio = createServer((req, res) => {
+      void proxyToGateway(req, res, baseConfig(upstreamUrl), "/v1/execute");
+    });
+    const studioUrl = await listen(studio);
 
-    // A minimal fake IncomingMessage: async-iterable (empty body) and an
-    // EventEmitter so `req.on("close", ...)` behaves exactly as
-    // proxyToGateway expects, but under this test's direct control
-    // rather than depending on real socket-teardown timing between two
-    // separate HTTP servers.
-    const fakeReq = new EventEmitter() as EventEmitter & {
-      method?: string;
-      [Symbol.asyncIterator]: () => AsyncIterableIterator<Buffer>;
-    };
-    fakeReq.method = "POST";
-    fakeReq[Symbol.asyncIterator] = async function* () {
-      // empty body
-    };
+    const controller = new AbortController();
+    const clientRequest = fetch(`${studioUrl}/studio-api/execute`, {
+      method: "POST",
+      signal: controller.signal,
+    }).catch(() => undefined);
 
-    let statusWritten: number | undefined;
-    const fakeRes = {
-      writeHead: (status: number) => {
-        statusWritten = status;
-      },
-      write: () => undefined,
-      end: () => undefined,
-    };
-
-    const proxyPromise = proxyToGateway(
-      fakeReq as unknown as Parameters<typeof proxyToGateway>[0],
-      fakeRes as unknown as Parameters<typeof proxyToGateway>[1],
-      baseConfig(upstreamUrl),
-      "/v1/execute",
-    );
-    // Give proxyToGateway time to start its own fetch to `upstream`
-    // (and for `upstream` to confirm it actually received the request)
-    // before simulating the client disconnecting.
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await received;
     expect(upstreamReceivedRequest).toBe(true);
-    fakeReq.emit("close");
-    await proxyPromise;
+    controller.abort();
+    await clientRequest;
 
-    // The documented behavior (src/proxy.ts): once the client has
-    // disconnected, there is nothing left to write to `res` — no 502,
-    // no anything.
-    expect(statusWritten).toBeUndefined();
+    // The upstream connection must close promptly instead of waiting for
+    // its five-second response timer.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(upstreamClosed).toBe(true);
   });
 
   it("defaults to GET when req.method is undefined", async () => {
@@ -235,13 +219,14 @@ describe("proxyToGateway", () => {
       // empty body
     };
     let statusWritten2: number | undefined;
-    const fakeRes = {
+    const fakeRes = Object.assign(new EventEmitter(), {
+      writableEnded: false,
       writeHead: (status: number) => {
         statusWritten2 = status;
       },
       write: () => undefined,
       end: () => undefined,
-    };
+    });
 
     await proxyToGateway(
       fakeReq as unknown as Parameters<typeof proxyToGateway>[0],

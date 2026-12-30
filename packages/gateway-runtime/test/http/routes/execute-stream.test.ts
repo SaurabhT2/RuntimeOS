@@ -59,6 +59,23 @@ describe("POST /v1/execute/stream", () => {
     expect(chunks.every((c) => c.requestId === chunks[0]?.requestId)).toBe(true);
   });
 
+  it("returns 403 as JSON before opening SSE when the body tenant is unauthorized", async () => {
+    server = await startTestDispatchServer();
+    const res = await fetch(`${server.baseUrl}/v1/execute/stream`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-key-org-1" },
+      body: JSON.stringify({
+        task: "summarization",
+        input: { text: "must not stream cross-tenant" },
+        tenant: { organizationId: "org-2" },
+      }),
+    });
+    expect(res.status).toBe(403);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    const body = await res.json();
+    expect(body.error.code).toBe("FORBIDDEN");
+  });
+
   it("returns 401 (as a normal JSON response, not SSE) for a missing API key", async () => {
     server = await startTestDispatchServer();
     const res = await fetch(`${server.baseUrl}/v1/execute/stream`, {

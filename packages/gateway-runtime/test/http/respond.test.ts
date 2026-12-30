@@ -24,6 +24,7 @@ describe("statusForGatewayError", () => {
     ["INVALID_TASK", 400],
     ["INVALID_SCHEMA", 400],
     ["CREDENTIAL_INVALID", 401],
+    ["FORBIDDEN", 403],
     ["CREDENTIAL_NOT_FOUND", 424],
     ["RATE_LIMITED", 429],
     ["TIMEOUT", 504],

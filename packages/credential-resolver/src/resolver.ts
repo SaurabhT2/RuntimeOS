@@ -8,7 +8,7 @@ import type {
 } from "./types.js";
 import type { AuditLogger } from "./audit.js";
 import type { CredentialStore } from "./store/credential-store.js";
-import type { Encryptor } from "./encryption.js";
+import type { CredentialEncryptor } from "./encryption.js";
 
 export interface DefaultCredentialResolverOptions {
   chain: ResolutionChain;
@@ -154,11 +154,11 @@ export interface RegisterCredentialResult {
  */
 export async function registerCredential(
   store: CredentialStore,
-  encryptor: Encryptor,
+  encryptor: CredentialEncryptor,
   auditLogger: AuditLogger,
   input: RegisterCredentialInput,
 ): Promise<RegisterCredentialResult> {
-  const encryptedKey = encryptor.encrypt(input.plaintextKey);
+  const encryptedKey = await encryptor.encrypt(input.plaintextKey);
   try {
     const row = await store.put({
       scope: input.scope,

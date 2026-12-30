@@ -37,6 +37,12 @@ jobs:
       - name: Format check
         run: pnpm format:check
 
+      # Workspace package exports point to dist/ entrypoints. Build first so
+      # dependency-cruiser can resolve workspace imports without weakening
+      # the no-cycles / declared-boundaries rules.
+      - name: Build
+        run: pnpm build
+
       - name: Dependency graph check (no cycles, boundaries respected)
         run: pnpm graph:check:ci
 
@@ -48,9 +54,6 @@ jobs:
 
       - name: Test (with coverage)
         run: pnpm test:coverage
-
-      - name: Build
-        run: pnpm build
 
       - name: Upload coverage reports
         if: always()

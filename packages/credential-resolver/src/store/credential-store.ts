@@ -61,6 +61,19 @@ export interface CredentialStore {
 }
 
 /**
+ * Optional compare-and-swap capability for stores that support safe
+ * ciphertext replacement during key rotation. The expected ciphertext
+ * prevents a stale rotation worker from overwriting a newer credential.
+ */
+export interface RotatableCredentialStore extends CredentialStore {
+  compareAndSwapEncryptedKey(
+    rowId: string,
+    expectedEncryptedKey: string,
+    nextEncryptedKey: string,
+  ): Promise<boolean>;
+}
+
+/**
  * Extracts the tenant-scoping field relevant to `scope` (architecture
  * §20.4's "every credential... is tagged with full tenant scope... and
  * every read path filters on it" — this is that filter, made concrete per
@@ -120,7 +133,7 @@ function lookupKey(scope: CredentialScope, provider: string, scopeValue: string)
   return `${scope}::${provider}::${scopeValue}`;
 }
 
-export class InMemoryCredentialStore implements CredentialStore {
+export class InMemoryCredentialStore implements RotatableCredentialStore {
   private readonly rowsById = new Map<string, CredentialRow>();
   private readonly rowIdByLookupKey = new Map<string, string>();
 
@@ -161,6 +174,19 @@ export class InMemoryCredentialStore implements CredentialStore {
     }
     const rowId = this.rowIdByLookupKey.get(lookupKey(scope, provider, scopeValue));
     return Promise.resolve(rowId ? (this.rowsById.get(rowId) ?? null) : null);
+  }
+
+  compareAndSwapEncryptedKey(
+    rowId: string,
+    expectedEncryptedKey: string,
+    nextEncryptedKey: string,
+  ): Promise<boolean> {
+    const row = this.rowsById.get(rowId);
+    if (!row || row.encryptedKey !== expectedEncryptedKey) {
+      return Promise.resolve(false);
+    }
+    this.rowsById.set(rowId, { ...row, encryptedKey: nextEncryptedKey });
+    return Promise.resolve(true);
   }
 
   delete(rowId: string): Promise<boolean> {
