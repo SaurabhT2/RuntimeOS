@@ -1,6 +1,6 @@
 import { GatewayError } from "@ai-gateway/core-contracts";
 import type { Telemetry } from "@ai-gateway/telemetry";
-import type { ApiKeyRecord, AuthContext } from "./types.js";
+import type { ApiKeyRecord, AuthContext, TenantContext } from "./types.js";
 
 /**
  * architecture §20.5: "Standard RBAC at the API layer... implemented as
@@ -69,6 +69,36 @@ export class AuthMiddleware {
     });
     return { tenant: record.tenant, role: record.role, keyId: maskKey(apiKey) };
   }
+  /** Default-deny authorization for currently exposed inference operations. */
+  authorize(context: AuthContext, action: string, resourceTenant: TenantContext): void {
+    if (action !== "inference.execute") {
+      throw new GatewayError("FORBIDDEN", "The requested action is not authorized.", false);
+    }
+    if (
+      resourceTenant.organizationId !== context.tenant.organizationId ||
+      (resourceTenant.workspaceId !== undefined && resourceTenant.workspaceId !== context.tenant.workspaceId) ||
+      (resourceTenant.projectId !== undefined && resourceTenant.projectId !== context.tenant.projectId) ||
+      (resourceTenant.userId !== undefined && resourceTenant.userId !== context.tenant.userId)
+    ) {
+      throw new GatewayError("FORBIDDEN", "The requested resource is outside the authenticated scope.", false);
+    }
+    switch (context.role) {
+      case "org_admin":
+        return;
+      case "workspace_admin":
+      case "member":
+        if (
+          context.tenant.workspaceId &&
+          resourceTenant.workspaceId === context.tenant.workspaceId &&
+          (!context.tenant.projectId || resourceTenant.projectId === context.tenant.projectId)
+        ) return;
+        break;
+      default:
+        break;
+    }
+    throw new GatewayError("FORBIDDEN", "The requested action is not authorized.", false);
+  }
+
 }
 
 /**
