@@ -17,20 +17,21 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 
 | Workstream                                 | Planning baseline | Target | Gap to target |
 | ------------------------------------------ | ----------------: | -----: | ------------: |
-| Durable infrastructure and shared state    | 25%               | 95%    | 70 pp         |
-| Identity, service principals and RBAC      | 35%               | 95%    | 60 pp         |
-| Application contract and SDK               | 35%               | 95%    | 60 pp         |
-| Secrets and credential lifecycle           | 35%               | 90%    | 55 pp         |
-| Provider and model adapter ecosystem       | 45%               | 95%    | 50 pp         |
-| Governance and policy enforcement          | 45%               | 95%    | 50 pp         |
-| Explicit selection and intelligent routing | 50%               | 95%    | 45 pp         |
-| Multi-tenant and application isolation     | 50%               | 95%    | 45 pp         |
-| Budget, usage and cost governance          | 60%               | 95%    | 35 pp         |
-| Observability and auditability             | 65%               | 95%    | 30 pp         |
-| Reliability and execution recovery         | 65%               | 95%    | 30 pp         |
-| Multi-step and agent execution foundations | 65%               | 90%    | 25 pp         |
+| Durable infrastructure and shared state    |               25% |    95% |         70 pp |
+| Identity, service principals and RBAC      |               35% |    95% |         60 pp |
+| Application contract and SDK               |               35% |    95% |         60 pp |
+| Secrets and credential lifecycle           |               35% |    90% |         55 pp |
+| Provider and model adapter ecosystem       |               45% |    95% |         50 pp |
+| Governance and policy enforcement          |               45% |    95% |         50 pp |
+| Explicit selection and intelligent routing |               50% |    95% |         45 pp |
+| Multi-tenant and application isolation     |               50% |    95% |         45 pp |
+| Budget, usage and cost governance          |               60% |    95% |         35 pp |
+| Observability and auditability             |               65% |    95% |         30 pp |
+| Reliability and execution recovery         |               65% |    95% |         30 pp |
+| Multi-step and agent execution foundations |               65% |    90% |         25 pp |
 
 **Scoring policy**
+
 - Overall maturity is a weighted programme score, not the arithmetic average of feature percentages. Weights must be fixed during the initial evidence audit and then remain stable.
 - Implementation and validation are separate measures. A feature cannot be marked complete based only on code presence, documentation, an interface seam or a passing unit test.
 - Each item must have repository path(s), branch/PR/commit, test or runtime evidence, owner, dependencies and acceptance criteria.
@@ -124,6 +125,7 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 6. **Gate F — Application acceptance:** R-35 through R-41 complete or any deferred items explicitly excluded from the 90% score with rationale and risk acceptance.
 
 The 90% programme exit requires:
+
 - At least 90% weighted maturity using the frozen weights.
 - All P0 security and application contract items verified.
 - No critical/high security gap left unmitigated.
@@ -135,6 +137,7 @@ The 90% programme exit requires:
 ## 5. Cross-session operating protocol
 
 At the beginning of every RuntimeOS work session:
+
 1. Read this file from `main` before proposing work.
 2. Read the latest tracker/status update and linked PRs/commits referenced here.
 3. Select the next item whose dependencies are verified complete.
@@ -157,10 +160,10 @@ If two chat sessions work concurrently, they must claim distinct item IDs, coord
 
 ## 7. Progress log
 
-| Date       | Item(s)            | Change                                                                                                                                                                                                                                     | Branch / PR / commit                                      | Evidence                                                       | Updated by |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------- | ---------- |
-| 2026-12-30 | Programme baseline | Created canonical 90% programme plan; all item-level completion statuses require evidence audit.                                                                                                                                           | main                                                      | Canonical plan committed to main; no implementation claims.    | ChatGPT    |
-| 2026-12-30 | R-00A | PR #6 merged; PR #5 and #7 changes selectively ported to main to preserve current-main security and runtime changes. PR #5 and #7 remain open pending green CI and closure. | main / PR #5, #6, #7 / `334062ad189376bf13aa2073ab10c742360a8efa` plus subsequent main commits | PR #6 CI run 52755892660 passed; current full CI remains blocked by Prettier formatting in the canonical roadmap. No production deployment verified. | ChatGPT |
+| Date       | Item(s)            | Change                                                                                                                                                                      | Branch / PR / commit                                                                           | Evidence                                                                                                                                             | Updated by |
+| ---------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 2026-12-30 | Programme baseline | Created canonical 90% programme plan; all item-level completion statuses require evidence audit.                                                                            | main                                                                                           | Canonical plan committed to main; no implementation claims.                                                                                          | ChatGPT    |
+| 2026-12-30 | R-00A              | PR #6 merged; PR #5 and #7 changes selectively ported to main to preserve current-main security and runtime changes. PR #5 and #7 remain open pending green CI and closure. | main / PR #5, #6, #7 / `334062ad189376bf13aa2073ab10c742360a8efa` plus subsequent main commits | PR #6 CI run 52755892660 passed; current full CI remains blocked by Prettier formatting in the canonical roadmap. No production deployment verified. | ChatGPT    |
 
 ## 8. Non-goals and architecture boundaries
 
