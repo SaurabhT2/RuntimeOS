@@ -23,6 +23,6 @@ describe("PostgresVersionedConfigStore", () => {
     const query = vi.fn().mockResolvedValue({ rows: [{ payload: { enabled: true } }] });
     const store = new PostgresVersionedConfigStore({ query } as unknown as ConfigSqlExecutor);
     await expect(store.read()).resolves.toEqual({ enabled: true });
-    expect(String(query.mock.calls[0]?.[0])).toContain("active = true");
+    expect(String(query.mock.calls[0]?.[0])).toContain("runtimeos_config_heads");
   });
 });
