@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 
 export type PrincipalType = "user" | "application";
 export type PrincipalRole = "org_admin" | "workspace_admin" | "member";
