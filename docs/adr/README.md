@@ -1,9 +1,8 @@
 # Architecture Decision Records — Index
 
-Twenty-nine ADRs are on record, spanning EM-0 through EM-10 (plus the
-EM-10 Engineering Rework), plus one roadmap recommendation (0027) filed
-during the v1.2 documentation-completion pass rather than by an
-engineering milestone.
+Thirty-four ADRs are on record, spanning EM-0 through EM-10 (plus the
+EM-10 Engineering Rework), plus five forward-looking architecture/API
+recommendations (0027, 0029, 0030, 0031 and 0032) filed outside an engineering milestone.
 `0000-template.md` is the template used to write all of them, not a
 decision itself.
 
@@ -16,15 +15,14 @@ doing so, exposed a gap or contradiction one layer up. They are recorded
 rather than silently resolved, per the project's "document, don't invent a
 solution" rule for cross-milestone architectural findings. None of the
 open items has been decided by the Architecture Review Board yet.
-**ADR-0027 is a different kind of "Proposed"** — a forward-looking
-roadmap recommendation (generate OpenAPI from `core-contracts`' Zod
-schemas, rather than hand-write one), not a spec-vs-implementation
-inconsistency. It's listed in its own small table, below the
-implementation-gap ADRs, for exactly this reason — the "ten" figure
-elsewhere in this repository's release documentation (e.g.
-`KNOWN_LIMITATIONS.md` §6) refers to implementation-gap ADRs only and
-correctly excludes it; "thirteen" (or "29 total ADRs") refers to every
-Proposed/Draft ADR including it.
+**ADR-0027 and ADR-0029 through ADR-0032 are different kinds of "Proposed"** —
+forward-looking recommendations rather than spec-vs-implementation
+inconsistencies. ADR-0027 proposes generated OpenAPI from `core-contracts`
+Zod schemas; ADR-0029 proposes first-class application/service principals;
+ADR-0030 proposes default-deny authorization; ADR-0031 proposes explicit
+credential ownership and platform-spend fallback policy; ADR-0032 proposes
+authorized provider/model selection constraints. They are listed separately
+below the implementation-gap ADRs.
 
 ## Accepted
 
@@ -45,6 +43,7 @@ Proposed/Draft ADR including it.
 | [0023](0023-pipeline-max-steps-cap.md)                     | Pipelines enforce a mandatory, platform-configured `maxSteps` cap                                                    | Ratifies architecture §46's ADR-014 verbatim. Honored by EM-10: `DefaultPipelineOrchestrator` checks `maxSteps` before any step executes, default 20, platform-configured at `gateway-runtime`'s `bootstrap()`.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [0024](0024-budget-telemetry-namespace-separation.md)      | Budget-related failures are telemetrically distinct from provider-health failures                                    | Ratifies architecture §46's ADR-015 verbatim. Honored by EM-10: `gateway_budget_alert_total`/`gateway_budget_block_total` are distinct metric names, verified never to co-occur with `gateway_failovers_total`; `BUDGET_EXCEEDED` maps to HTTP 402, distinct from `ALL_PROVIDERS_UNAVAILABLE`'s 503.                                                                                                                                                                                                                                                                                                               |
 | [0026](0026-budget-spend-recording-scope.md)               | EM-10 Rework — `BudgetLedger.recordSpend` wiring scoped to `execute()`, not `executeStream()`                        | Filed by the EM-10 Engineering Rework Order's Finding 1 fix. `orchestrator`'s new, generic `onExecutionCompleted` hook (gated on success, never on a cache hit or failure) is wired to `BudgetLedger.recordSpend` at `gateway-runtime`'s composition root — the one place already permitted to import every concrete implementation at once, so no new package-boundary edge is introduced. Deliberately scoped to `execute()` only; `executeStream()`'s cancellation semantics have no architecture-defined "successful completion" moment to hook, and is left as a named, disclosed gap rather than guessed at. |
+| [0028](0028-authenticated-tenant-binding.md)               | Bind Execution Tenant to Authenticated Gateway Identity                                                              | Adds an additive `FORBIDDEN` contract error and enforces authenticated tenant scope consistently across execute, stream and pipeline. Implementation committed; CI verification pending.                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## Superseded
 
@@ -67,26 +66,22 @@ Proposed/Draft ADR including it.
 | [0020](0020-runtime-profile-read-sites-gap.md)                             | Architecture §37.4's Runtime Profile read sites 3 and 4, and its `streaming`/`timeoutMs` claim, remain unimplemented | Flags that two of §37.4's four Runtime Profile read sites (Policy Engine lifecycle-state filtering; Circuit Breaker/`maxFallbacks` aggressiveness) have no data path across `StrategyDecision`'s frozen boundary, and that `RuntimeProfile`'s own schema (§37.2) has no field mapping cleanly onto §37.4's `streaming`/`timeoutMs` claim. Raised by the EM-9 Independent Architecture & Engineering Review. |
 | [0025](0025-budget-enforcer-provider-id-and-exclusion-gap.md)              | `BudgetEnforcer.evaluate`'s `providerId` parameter, and `forcedProviderExclusion`'s missing carrier to Policy Engine | Flags that architecture §43.2's `evaluate(tenant, plannedCostUsd, providerId)` assumes a provider is already chosen at a pipeline position (§43.3) where none is yet, and that `BudgetDecision.forcedProviderExclusion` has no field on the frozen `StrategyDecision` (§30.3) to travel through to reach Policy Engine — computed correctly, not yet enforceable. Raised during EM-10.                      |
 
-## Proposed — roadmap recommendation (not an implementation gap)
+## Proposed — forward-looking architecture recommendations (not implementation gaps)
 
-| ADR                                      | Title                                                                                  | Description                                                                                                                                                                                                                                                                                                                                                  |
-| ---------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [0027](0027-api-contract-publication.md) | API Contract Publication — generate OpenAPI from `core-contracts`, don't hand-write it | Recommends a `core-contracts` → Zod schemas → generated OpenAPI pipeline for the currently-nonexistent API schema, explicitly ruling out a hand-maintained OpenAPI document. Filed during the v1.2 documentation-completion pass, not by an engineering milestone — a forward-looking recommendation, not a discovered spec-vs-implementation inconsistency. |
+| ADR                                                               | Title                                                                                  | Description                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [0027](0027-api-contract-publication.md)                          | API Contract Publication — generate OpenAPI from `core-contracts`, don't hand-write it | Recommends a `core-contracts` → Zod schemas → generated OpenAPI pipeline for the currently-nonexistent API schema, explicitly ruling out a hand-maintained OpenAPI document. Filed during the v1.2 documentation-completion pass, not by an engineering milestone — a forward-looking recommendation, not a discovered spec-vs-implementation inconsistency. |
+| [0029](0029-application-service-principal-model.md)               | First-Class Application and Service Principals                                         | Proposes stable non-human application identities, API keys as revocable credentials attached to principals, and validated delegation for on-behalf-of human execution. Keeps identity application-neutral and separates it from provider credential ownership.                                                                                               |
+| [0030](0030-authorization-action-resource-matrix.md)              | Default-Deny Authorization by Action, Resource and Principal                           | Proposes a tenant-scoped human role matrix, explicit application workload grants, resource ancestry checks, and auditable default-deny decisions.                                                                                                                                                                                                            |
+| [0031](0031-explicit-credential-ownership-and-fallback-policy.md) | Explicit Credential Ownership and Provider-Spend Fallback Policy                       | Proposes BYOK-required, platform-allowed and automatic modes; tenant policy controls platform spend eligibility, with explicit owner provenance and fail-closed behavior.                                                                                                                                                                                    |
+| [0032](0032-provider-model-selection-constraints.md)              | Explicit Provider and Model Selection Constraints                                      | Proposes authorized hard provider/model constraints while preserving task-based routing by default and prohibiting fallback outside a hard pin.                                                                                                                                                                                                              |
 
-## Proposed — agentic orchestration architecture extension
+## Proposed — agent execution architecture extensions
 
-- [0028](0028-agent-registry-and-dynamic-agent-orchestration.md): Separate the Agent Registry from Dynamic Agent Orchestration.
-  Establishes versioned specialist-agent contracts and a separate executive
-  orchestrator without repurposing RuntimeOS provider execution or the
-  sequential pipeline engine.
-- [0029](0029-agent-execution-plan-and-dag-contracts.md): Define tenant-scoped
-  execution plans, dependency validation, deterministic scheduling and
-  explicit runtime authorization boundaries.
-
-## Proposed — agentic orchestration architecture extension
-
-- [0028](0028-agent-registry-and-dynamic-agent-orchestration.md): Separate the Agent Registry from Dynamic Agent Orchestration.
-- [0029](0029-agent-execution-plan-and-dag-contracts.md): Define tenant-scoped execution plans, dependency validation, deterministic scheduling and explicit runtime authorization boundaries.
+| ADR | Title | Description |
+| --- | --- | --- |
+| [0033](0033-agent-registry-and-dynamic-agent-orchestration.md) | Separate Agent Registry from Dynamic Agent Orchestration | Defines versioned specialist-agent manifests and keeps registry concerns separate from provider execution and policy authorization. |
+| [0034](0034-agent-execution-plan-and-dag-contracts.md) | Define Agent Execution Plans and DAG Scheduling Contracts | Defines bounded tenant-scoped task plans, dependency validation and deterministic scheduling; execution and authorization remain outside the package. |
 
 ## Template
 
