@@ -65,3 +65,5 @@ export {
   type AuditLogger,
   DefaultAuditLogger,
 } from "./audit.js";
+
+export { PostgresCredentialStore } from "./store/postgres-credential-store.js";
