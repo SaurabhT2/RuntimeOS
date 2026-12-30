@@ -26,14 +26,14 @@ export class PostgresCredentialStore implements RotatableCredentialStore {
     }
     const result = await this.db.query<DbCredentialRow>(
       `INSERT INTO runtimeos_credentials
-        (scope, provider, scope_value, tenant, encrypted_key)
-       VALUES ($1, $2, $3, $4::jsonb, $5)
-       ON CONFLICT (scope, provider, scope_value)
+        (scope, provider, scope_value, tenant_key, tenant, encrypted_key)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+       ON CONFLICT (scope, provider, scope_value, tenant_key)
        DO UPDATE SET tenant = EXCLUDED.tenant,
                      encrypted_key = EXCLUDED.encrypted_key,
                      updated_at = now()
        RETURNING row_id, scope, provider, tenant, encrypted_key, created_at`,
-      [input.scope, input.provider, scopeValue, JSON.stringify(input.tenant), input.encryptedKey],
+      [input.scope, input.provider, scopeValue, tenantKey(input.tenant), JSON.stringify(input.tenant), input.encryptedKey],
     );
     return mapRow(requiredRow(result.rows[0]));
   }
@@ -58,9 +58,9 @@ export class PostgresCredentialStore implements RotatableCredentialStore {
       `SELECT row_id, scope, provider, tenant, encrypted_key, created_at
        FROM runtimeos_credentials
        WHERE scope = $1 AND provider = $2 AND scope_value = $3
-         AND tenant->>'organizationId' = $4
+         AND tenant_key = $4
        LIMIT 1`,
-      [scope, provider, scopeValue, tenant.organizationId],
+      [scope, provider, scopeValue, tenantKey(tenant)],
     );
     return result.rows[0] ? mapRow(result.rows[0]) : null;
   }
@@ -116,4 +116,13 @@ function scopeValueFor(scope: CredentialScope, tenant: TenantContext): string | 
       : scope === "workspace" ? tenant.workspaceId
         : tenant.organizationId;
   return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+
+function tenantKey(tenant: TenantContext): string {
+  return JSON.stringify({
+    organizationId: tenant.organizationId,
+    workspaceId: tenant.workspaceId ?? null,
+    projectId: tenant.projectId ?? null,
+    userId: tenant.userId ?? null,
+  });
 }
