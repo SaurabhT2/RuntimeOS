@@ -2,7 +2,6 @@ import type { CredentialScope } from "@ai-gateway/config";
 import type { TenantContext } from "../types.js";
 import type {
   CredentialRow,
-  CredentialStore,
   RotatableCredentialStore,
 } from "./credential-store.js";
 
