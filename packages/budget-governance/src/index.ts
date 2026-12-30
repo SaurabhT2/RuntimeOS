@@ -22,6 +22,7 @@ export type {
   BudgetPolicy,
   BudgetThresholdAction,
   BudgetLedger,
+  DurableBudgetLedger,
   BudgetEnforcer,
   BudgetDecision,
   BudgetPolicyProvider,
