@@ -8,7 +8,7 @@ import type {
 
 
 /** Structural node-postgres-compatible executor; supplied by the host. */
-export interface CredentialCredentialPostgreSqlExecutor {
+export interface CredentialPostgreSqlExecutor {
   query<Row = Record<string, unknown>>(
     text: string,
     values?: readonly unknown[],
