@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { PostgresCredentialStore } from "../src/store/postgres-credential-store.js";
-import type { CredentialCredentialPostgreSqlExecutor } from "../src/store/postgres-credential-store.js";
+import type { CredentialPostgreSqlExecutor } from "../src/store/postgres-credential-store.js";
 
 describe("PostgresCredentialStore", () => {
   it("writes ciphertext with scope and tenant predicates", async () => {
