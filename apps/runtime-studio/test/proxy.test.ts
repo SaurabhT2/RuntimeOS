@@ -219,13 +219,14 @@ describe("proxyToGateway", () => {
       // empty body
     };
     let statusWritten2: number | undefined;
-    const fakeRes = {
+    const fakeRes = Object.assign(new EventEmitter(), {
+      writableEnded: false,
       writeHead: (status: number) => {
         statusWritten2 = status;
       },
       write: () => undefined,
       end: () => undefined,
-    };
+    });
 
     await proxyToGateway(
       fakeReq as unknown as Parameters<typeof proxyToGateway>[0],
