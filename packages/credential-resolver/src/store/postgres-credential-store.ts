@@ -5,11 +5,19 @@ import type {
   CredentialStore,
   RotatableCredentialStore,
 } from "./credential-store.js";
-import type { PostgreSqlExecutor } from "@ai-gateway/model-registry";
+
+
+/** Structural node-postgres-compatible executor; supplied by the host. */
+export interface CredentialCredentialPostgreSqlExecutor {
+  query<Row = Record<string, unknown>>(
+    text: string,
+    values?: readonly unknown[],
+  ): Promise<{ rows: Row[]; rowCount?: number | null }>;
+}
 
 /** PostgreSQL implementation; encryptedKey must already be ciphertext. */
 export class PostgresCredentialStore implements RotatableCredentialStore {
-  constructor(private readonly db: PostgreSqlExecutor) {}
+  constructor(private readonly db: CredentialPostgreSqlExecutor) {}
 
   async put(input: Omit<CredentialRow, "rowId" | "createdAt">): Promise<CredentialRow> {
     const scopeValue = scopeValueFor(input.scope, input.tenant);
