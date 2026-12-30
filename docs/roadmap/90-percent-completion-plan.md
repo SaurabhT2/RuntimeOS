@@ -47,7 +47,7 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | ----- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
 | R-00  | Establish authoritative feature register | Audit all items below against main and open PRs; record exact branch, commit, paths, tests, implementation %, validation %, dependencies and evidence. | AUDIT_REQUIRED |
 | R-00A | Reconcile existing PRs                   | Review PR #6 and PR #7, their current heads and CI; identify reusable changes and overlap. Do not merge automatically.                                 | AUDIT_REQUIRED |
-| R-00B | Reconcile architecture contract          | Record ADR for application-selected model vs RuntimeOS automatic model selection; define backward-compatible versioning and policy precedence.         | NOT_STARTED    |
+| R-00B | Reconcile architecture contract          | Record ADR for application-selected model vs RuntimeOS automatic model selection; define backward-compatible versioning and policy precedence.         | IMPLEMENTED_UNVERIFIED |
 
 ### Wave 1 — Durable infrastructure and security foundations
 
@@ -292,3 +292,24 @@ Scores are deliberately coarse and acceptance-criterion based; they are not test
 - **Fourth:** deliver R-09 through R-17, including SDK, Ollama/Qwen, explicit model selection and provider conformance.
 - **Fifth:** wire governance and usage (R-18 through R-25), then reliability/operations (R-26 through R-34).
 - **Sixth:** finish governed agent execution and client acceptance (R-35 through R-41), with MI and a second application proven against the same contract.
+
+
+### 9.5 Architecture decision resolution — 2026-12-30
+
+**R-00B decision work:** Architecture decisions are recorded in accepted [ADR-0036](../adr/0036-runtimeos-durable-foundations-identity-and-governance.md), committed as `8c5d032ff2dfd8b007536c123d3d2656732cf890`. ADR-0029, ADR-0030, ADR-0031 and ADR-0032 were updated to Accepted with ADR-0036 as their binding resolution. The ADR index was updated.
+
+Binding choices:
+- PostgreSQL is the durable system of record for model registry, credentials, principal/key/grant data and versioned configuration.
+- Redis is the shared ephemeral state backend for rate limits, cache, circuit breaker and provider health.
+- HashiCorp Vault Transit is the reference production key-management integration; core interfaces remain vendor-neutral.
+- Stable user/application principals are separate from gateway API-key credentials; API keys are stored as keyed verifiers, not plaintext.
+- Default-deny action/resource authorization is required; human roles and application workload grants are distinct. Delegated human execution is deferred until a trusted token-exchange design exists.
+- New production tenants default to BYOK-required; platform spend requires explicit organization policy and approval. Invalid credentials fail closed.
+- Automatic task/capability routing remains the default. Future hard pins require providerId + modelId and cannot fall back outside the pin.
+- Runtime configuration is versioned/audited, with validate → persist → activate → observe → rollback semantics. Production rejects in-memory stores, generated encryption keys and insecure defaults.
+
+**Implementation boundary:** These decisions resolve the architecture questions; they do not close R-01–R-08. The source code still needs PostgreSQL/Redis/Vault adapters, migrations, production composition-root wiring, default-deny route enforcement and restart/multi-instance/runtime tests. No production data or deployment was changed.
+
+| Date | Item(s) | Change | Branch / commit | Evidence | Updated by |
+|---|---|---|---|---|---|
+| 2026-12-30 | R-00B | Accepted durable infrastructure, principal/RBAC, credential ownership, secret management, runtime config and explicit selection decisions. | main / ADR-0036 `8c5d032ff2dfd8b007536c123d3d2656732cf890`; ADR updates through `8df40e210e57dde9803ddb44400a56506eb98d58` | ADR-0036 committed; ADR-0029–0032 marked accepted/resolved; ADR index updated. Implementation remains pending and separately scored. | ChatGPT |
