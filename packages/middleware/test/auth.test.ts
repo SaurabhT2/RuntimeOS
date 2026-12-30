@@ -58,3 +58,27 @@ describe("AuthMiddleware.authenticate", () => {
     expect(short.authenticate("sk-1").keyId).toBe("****");
   });
 });
+
+describe("AuthMiddleware.authorize", () => {
+  it("allows inference only within a member's granted workspace", () => {
+    const auth = middleware();
+    const context = auth.authenticate("sk-valid-key-12345");
+    expect(() => auth.authorize(context, "inference.execute", tenant)).not.toThrow();
+  });
+
+  it("denies unknown actions by default", () => {
+    const auth = middleware();
+    const context = auth.authenticate("sk-valid-key-12345");
+    expect(() => auth.authorize(context, "principal.manage", tenant)).toThrow(/not authorized/);
+  });
+
+  it("denies member inference when no workspace or project grant exists", () => {
+    const auth = new AuthMiddleware({
+      keys: [{ apiKey: "org-only-key-12345", tenant: { organizationId: "org-1" }, role: "member" }],
+      telemetry: fakeTelemetry(),
+    });
+    const context = auth.authenticate("org-only-key-12345");
+    expect(() => auth.authorize(context, "inference.execute", { organizationId: "org-1" }))
+      .toThrow(/not authorized/);
+  });
+});
