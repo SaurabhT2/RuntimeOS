@@ -170,7 +170,7 @@ export function testRuntimeConfig(
     apiKeys: [
       {
         apiKey: "test-key-org-1",
-        tenant: { organizationId: "org-1" },
+        tenant: { organizationId: "org-1", workspaceId: "ws-1" },
         role: "member",
       },
     ],
