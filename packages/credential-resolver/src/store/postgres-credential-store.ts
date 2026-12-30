@@ -1,0 +1,111 @@
+import type { CredentialScope } from "@ai-gateway/config";
+import type { TenantContext } from "../types.js";
+import type {
+  CredentialRow,
+  CredentialStore,
+  RotatableCredentialStore,
+} from "./credential-store.js";
+import type { PostgreSqlExecutor } from "@ai-gateway/model-registry";
+
+/** PostgreSQL implementation; encryptedKey must already be ciphertext. */
+export class PostgresCredentialStore implements RotatableCredentialStore {
+  constructor(private readonly db: PostgreSqlExecutor) {}
+
+  async put(input: Omit<CredentialRow, "rowId" | "createdAt">): Promise<CredentialRow> {
+    const scopeValue = scopeValueFor(input.scope, input.tenant);
+    if (!scopeValue) {
+      throw new RangeError(`Cannot store a "${input.scope}" credential without a non-empty tenant scope.`);
+    }
+    const result = await this.db.query<DbCredentialRow>(
+      `INSERT INTO runtimeos_credentials
+        (scope, provider, scope_value, tenant, encrypted_key)
+       VALUES ($1, $2, $3, $4::jsonb, $5)
+       ON CONFLICT (scope, provider, scope_value)
+       DO UPDATE SET tenant = EXCLUDED.tenant,
+                     encrypted_key = EXCLUDED.encrypted_key,
+                     updated_at = now()
+       RETURNING row_id, scope, provider, tenant, encrypted_key, created_at`,
+      [input.scope, input.provider, scopeValue, JSON.stringify(input.tenant), input.encryptedKey],
+    );
+    return mapRow(requiredRow(result.rows[0]));
+  }
+
+  async getById(rowId: string): Promise<CredentialRow | null> {
+    const result = await this.db.query<DbCredentialRow>(
+      `SELECT row_id, scope, provider, tenant, encrypted_key, created_at
+       FROM runtimeos_credentials WHERE row_id = $1`,
+      [rowId],
+    );
+    return result.rows[0] ? mapRow(result.rows[0]) : null;
+  }
+
+  async findByScope(
+    scope: CredentialScope,
+    provider: string,
+    tenant: TenantContext,
+  ): Promise<CredentialRow | null> {
+    const scopeValue = scopeValueFor(scope, tenant);
+    if (!scopeValue) return null;
+    const result = await this.db.query<DbCredentialRow>(
+      `SELECT row_id, scope, provider, tenant, encrypted_key, created_at
+       FROM runtimeos_credentials
+       WHERE scope = $1 AND provider = $2 AND scope_value = $3
+         AND tenant->>'organizationId' = $4
+       LIMIT 1`,
+      [scope, provider, scopeValue, tenant.organizationId],
+    );
+    return result.rows[0] ? mapRow(result.rows[0]) : null;
+  }
+
+  async compareAndSwapEncryptedKey(
+    rowId: string,
+    expectedEncryptedKey: string,
+    nextEncryptedKey: string,
+  ): Promise<boolean> {
+    const result = await this.db.query(
+      `UPDATE runtimeos_credentials SET encrypted_key = $3, updated_at = now()
+       WHERE row_id = $1 AND encrypted_key = $2`,
+      [rowId, expectedEncryptedKey, nextEncryptedKey],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+
+  async delete(rowId: string): Promise<boolean> {
+    const result = await this.db.query(
+      "DELETE FROM runtimeos_credentials WHERE row_id = $1",
+      [rowId],
+    );
+    return (result.rowCount ?? 0) === 1;
+  }
+}
+
+interface DbCredentialRow {
+  row_id: string;
+  scope: CredentialScope;
+  provider: string;
+  tenant: TenantContext;
+  encrypted_key: string;
+  created_at: Date | string;
+}
+function requiredRow(row: DbCredentialRow | undefined): DbCredentialRow {
+  if (!row) throw new Error("PostgreSQL credential insert returned no row.");
+  return row;
+}
+function mapRow(row: DbCredentialRow): CredentialRow {
+  return {
+    rowId: row.row_id,
+    scope: row.scope,
+    provider: row.provider,
+    tenant: row.tenant,
+    encryptedKey: row.encrypted_key,
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+  };
+}
+function scopeValueFor(scope: CredentialScope, tenant: TenantContext): string | null {
+  if (scope === "platform") return "platform";
+  const value = scope === "user" ? tenant.userId
+    : scope === "project" ? tenant.projectId
+      : scope === "workspace" ? tenant.workspaceId
+        : tenant.organizationId;
+  return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
