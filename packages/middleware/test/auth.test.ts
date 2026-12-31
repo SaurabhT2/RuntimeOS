@@ -88,6 +88,27 @@ describe("AuthMiddleware.authorize", () => {
     ).not.toThrow();
   });
 
+  it("allows an organization administrator across subordinate scopes but not across organizations", () => {
+    const auth = new AuthMiddleware({
+      keys: [
+        { apiKey: "org-admin-key-12345", tenant: { organizationId: "org-1" }, role: "org_admin" },
+      ],
+      telemetry: fakeTelemetry(),
+    });
+    const context = auth.authenticate("org-admin-key-12345");
+    expect(() =>
+      auth.authorize(context, "inference.execute", {
+        organizationId: "org-1",
+        workspaceId: "ws-any",
+        projectId: "project-any",
+        userId: "user-any",
+      }),
+    ).not.toThrow();
+    expect(() =>
+      auth.authorize(context, "inference.execute", { organizationId: "org-2" }),
+    ).toThrow(/outside the authenticated scope/);
+  });
+
   it("denies a resource in another organization", () => {
     const context = middleware().authenticate("sk-valid-key-12345");
     expect(() =>
