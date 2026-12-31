@@ -51,4 +51,35 @@ export function registerGracefulShutdown(
       clearTimeout(forceExitTimer);
       if (error) {
         telemetry.log("error", "gateway_server.shutdown.error", {
-     ...[truncated]
+          signal,
+          message: error.message,
+        });
+        proc.exit(1);
+        return;
+      }
+      void (async () => {
+        try {
+          await options.closeResources?.();
+          telemetry.log("info", "gateway_server.shutdown.complete", { signal });
+          proc.exit(0);
+        } catch (cleanupError) {
+          telemetry.log("error", "gateway_server.shutdown.cleanup_error", {
+            signal,
+            message: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
+          });
+          proc.exit(1);
+        }
+      })();
+    });
+  };
+
+  const onSigterm = () => shutdown("SIGTERM");
+  const onSigint = () => shutdown("SIGINT");
+  proc.on("SIGTERM", onSigterm);
+  proc.on("SIGINT", onSigint);
+
+  return () => {
+    proc.removeListener("SIGTERM", onSigterm);
+    proc.removeListener("SIGINT", onSigint);
+  };
+}
