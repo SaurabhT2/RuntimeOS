@@ -1,0 +1,95 @@
+# RuntimeOS autonomous roadmap execution handoff
+
+**Updated:** 2026-12-31  
+**Repository:** SaurabhT2/RuntimeOS  
+**Purpose:** Let another ChatGPT/agent window continue roadmap engineering independently, using repository evidence and existing decisions rather than asking the user to restate the strategy or perform routine engineering steps.
+
+## 1. Mandatory session bootstrap
+
+1. Resume the persistent Vercel named sandbox mcp-desktop-b6be35711450b6d0-s1 in project prj_KozDXHZHGz8LhniUClFvG3Fchryf, team team_tnJzQCl7MqB11WKt1vWgnLEt. Do not create a replacement unless the existing sandbox is genuinely unrecoverable.
+2. Work in /vercel/RuntimeOS, repository https://github.com/SaurabhT2/RuntimeOS.
+3. Before editing, inspect git status --short --branch, git rev-parse HEAD, git log -5 --oneline, node --version and pnpm --version.
+4. Fetch origin and reconcile divergence deliberately. Inspect all uncommitted work before resetting or cleaning. Never discard user/prior-agent changes merely to obtain a clean tree.
+5. Follow the repository main-only operating rule; keep commits atomic and reviewable.
+6. Read this handoff, the applicable requirement process note, docs/roadmap/90-percent-completion-plan.md, current architecture, relevant source/tests and recent CI evidence.
+
+The named sandbox is persistent, but sessions can stop or expire. Resume it when needed. GitHub is the durable source of truth: publish important work and never rely only on a sandbox snapshot.
+
+## 2. Existing process records
+
+- R-01: docs/engineering/R-01-implementation-process.md — PostgreSQL model registry, implementation sequence, CI corrections, merge evidence and hosted-workspace publication recovery.
+- R-02: docs/engineering/R-02-implementation-process.md — durable credential store, production encryption policy, schema migration and validation procedure.
+- R-03: docs/engineering/R-03-implementation-process.md — Redis shared distributed state, environment-propagation root cause, corrective commits and executed integration evidence.
+
+These records are mandatory reading. Reuse their patterns, but verify current source and CI rather than blindly copying historical assumptions.
+
+## 3. Consolidated R-01/R-02/R-03 position
+
+| Requirement | Implementation and evidence | Current interpretation | Remaining qualification |
+|---|---|---|---|
+| R-01 — durable model registry | PR #11, merge commit d36dfadd4e53ba994215d376eb2f124f30e7da77; Actions run #294 / ID 52915843047 passed, including executed PostgreSQL 16 integration test | Implemented; validation not fully closed | The R-01 process note records schema-qualification and production-deployment evidence caveats. Do not mark VERIFIED until closed. |
+| R-02 — durable credential store | Commit cbcaa25; Actions run #300 passed encrypted persistence, tenant isolation, CAS rotation, expiry, revocation, migration/legacy preservation and separate-process persistence | VERIFIED for repository acceptance | Live Vault Transit smoke test is an external operational check; do not claim it occurred without endpoint-backed evidence. |
+| R-03 — shared distributed state | Main commit af1afebaf6ffab9e216582700f166fc0cf57c0d8; Actions run #316 / ID 52975976481 passed; Redis suites 2/2 middleware and 4/4 reliability | Implemented and CI-passed | Redis suites executed. Three unrelated conformance tests were skipped; do not claim zero skips repository-wide. |
+
+## 4. Autonomous execution contract — do not push routine work to the user
+
+The agent owns the engineering loop. Do not ask the user which file to inspect, which command to run, how to debug a normal CI failure, or to perform routine shell/GitHub operations that connected tools can perform. Do not wait for step-by-step direction when the requested scope is autonomous roadmap execution.
+
+For each open requirement:
+
+1. **Discover:** Read canonical acceptance criteria and inspect implementation, composition roots, config, migrations, tests, CI workflow and Git history.
+2. **Plan:** Identify the actual acceptance gap, likely root cause, affected files, dependencies, risks and a targeted test strategy. Prefer evidence-based fixes over speculative trial-and-error.
+3. **Implement:** Complete the code, schema, config, tests and docs end-to-end. Preserve architecture and backwards compatibility unless acceptance requires change.
+4. **Validate:** Run focused tests first, then format, dependency graph, build, lint, typecheck and full coverage/CI as appropriate. Exercise real service-backed tests with required services and environment variables.
+5. **Diagnose:** Read relevant logs, isolate the failing layer and fix root cause. Do not weaken assertions, thresholds, tenant isolation or acceptance criteria just to make CI green.
+6. **Prove closure:** Re-run affected tests and full CI after the final code change. Inspect job steps and test counts to prove critical tests executed rather than skipped.
+7. **Publish:** Commit coherent changes, push/merge to main under repository policy, and verify exact published SHA and successful Actions run. A local commit is not completion.
+8. **Update records:** Update the requirement process note, roadmap status and dated evidence trail with exact SHA, PR, workflow run number/ID, tests/counts and remaining caveats.
+9. **Continue:** Move to the next open requirement without waiting for the user to say “continue” when autonomous execution is in scope. Reassess dependencies and do not close dependent work prematurely.
+
+## 5. Evidence and status discipline
+
+- **Planned:** no implementation evidence.
+- **In progress:** implementation incomplete or changing.
+- **Implemented:** source/config/migration exists, but required validation is incomplete.
+- **Validated:** relevant acceptance tests executed and passed; explicitly identify any untested criteria.
+- **VERIFIED / closed:** every repository-level acceptance criterion has executed evidence and the roadmap closure rule is met.
+- **Blocked (external):** use only for a concrete unavailable dependency, such as a required production Vault endpoint/credential. Continue all independent work and state exactly what is missing and why existing connected tools cannot obtain it. Ordinary engineering uncertainty is not a user blocker.
+
+A green workflow summary is insufficient. Confirm tested commit, job steps, test names/counts, service health, environment propagation, migrations and artifacts. Distinguish unit, integration, skipped, local and CI tests. Do not claim production deployment or live external-system validation based only on disposable CI infrastructure.
+
+## 6. Validation baseline
+
+Use actual repository scripts; run focused package tests first:
+
+    pnpm format:check
+    pnpm graph:check:ci
+    pnpm build
+    pnpm lint
+    pnpm typecheck
+    pnpm test:coverage
+
+For PostgreSQL/Redis/Vault-backed tests, confirm the service is provisioned and healthy and that the connection environment reaches the package process. A skipped integration test is not a pass.
+
+## 7. Guardrails
+
+- Follow RuntimeOS architecture and dependency boundaries; inspect source before introducing abstractions.
+- Preserve tenant isolation, secret handling, encryption, migration safety, concurrency semantics and failure behavior.
+- Never expose credentials, tokens, private keys or secret environment values in logs, commits or reports.
+- Do not run destructive production migrations, delete data, revoke credentials or perform irreversible actions without required authorization. Prefer disposable CI/test infrastructure.
+- Never invent evidence. If a test did not execute, say so and fix the reason where possible.
+- Do not repeatedly rerun unchanged failures. Extract the failure, trace root cause, make a targeted correction, then rerun.
+- Avoid broad unrelated refactors while closing a requirement.
+
+## 8. End-of-session report
+
+Report:
+1. Requirement(s) closed and exact status.
+2. Main commit SHA / PR URL.
+3. CI run number, run ID and URL; identify tested SHA.
+4. Key test suites and executed/pass/skip counts.
+5. Remaining gaps/external blockers or none.
+6. Process note and roadmap files updated.
+7. Next requirement autonomously selected and its dependency/reason, unless programme scope is complete.
+
+The user should not have to reconstruct the work or repeat the strategy in another window. Keep this handoff and the per-requirement process notes current after every meaningful completion.
