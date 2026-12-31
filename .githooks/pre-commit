@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+# Format staged files before the commit and re-stage the formatted output.
+node scripts/format-staged.mjs
