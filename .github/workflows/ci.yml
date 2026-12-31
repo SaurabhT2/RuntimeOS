@@ -5,60 +5,125 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
-  # Keep Turborepo's remote cache disabled until Section 3.5's CI decisions
-  # (Blueprint) settle on a cache backend. Local/CI-run caching still works.
   TURBO_TELEMETRY_DISABLED: "1"
 
 jobs:
-  lint-typecheck-test-build:
-    name: Lint, typecheck, test, build
+  validate:
+    name: Validate formatting and repository hygiene
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+        name: Checkout
+      - uses: pnpm/action-setup@v4
+        name: Setup pnpm
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        name: Setup Node
         with:
           node-version: "20"
-
-      - name: Enable Corepack (pnpm)
-        run: corepack enable
-
+          cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
       - name: Format check
         run: pnpm format:check
-
-      # Workspace package exports point to dist/ entrypoints. Build first so
-      # dependency-cruiser can resolve workspace imports without weakening
-      # the no-cycles / declared-boundaries rules.
-      - name: Build
-        run: pnpm build
-
-      - name: Dependency graph check (no cycles, boundaries respected)
-        run: pnpm graph:check:ci
-
-      - name: Lint
-        run: pnpm lint
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Test (with coverage)
-        run: pnpm test:coverage
-
+      - name: Write validation summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Repository validation"
+            echo "- Commit: \\`$GITHUB_SHA\\`"
+            echo "- Ref: \\`$GITHUB_REF\\`"
+            echo "- Job result: **${{ job.status }}**"
+            echo "- Runner OS: $RUNNER_OS"
+          } >> "$GITHUB_STEP_SUMMARY"
+  build-and-graph:
+    name: Build and dependency boundaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        name: Install dependencies
+      - run: pnpm build
+        name: Build
+      - run: pnpm graph:check:ci
+        name: Dependency graph check
+      - name: Write validation summary
+        if: always()
+        shell: bash
+        run: |
+          echo "Build and dependency graph: ${{ job.status }} (commit $GITHUB_SHA)" >> "$GITHUB_STEP_SUMMARY"
+  static-analysis:
+    name: Lint and typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        name: Install dependencies
+      - run: pnpm lint
+        name: Lint
+      - run: pnpm typecheck
+        name: Typecheck
+      - name: Write validation summary
+        if: always()
+        shell: bash
+        run: |
+          echo "Static analysis: ${{ job.status }} (commit $GITHUB_SHA)" >> "$GITHUB_STEP_SUMMARY"
+  tests:
+    name: Tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        name: Install dependencies
+      - run: pnpm test:coverage
+        name: Test (with coverage)
       - name: Upload coverage reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage-reports
           path: packages/*/coverage
+          if-no-files-found: warn
           retention-days: 14
+      - name: Write validation summary
+        if: always()
+        shell: bash
+        run: |
+          echo "Tests and coverage: ${{ job.status }} (commit $GITHUB_SHA)" >> "$GITHUB_STEP_SUMMARY"
