@@ -45,6 +45,37 @@ describe("loadServerConfigFromEnv", () => {
     expect(config.cache).toEqual({ ttlMs: 5000, includeTenantInKey: false });
   });
 
+  it("uses PostgreSQL by default in production and requires DATABASE_URL", () => {
+    expect(() => loadServerConfigFromEnv({ ...VALID_ENV, NODE_ENV: "production" })).toThrow(
+      /DATABASE_URL is required/,
+    );
+    const config = loadServerConfigFromEnv({
+      ...VALID_ENV,
+      NODE_ENV: "production",
+      DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+    });
+    expect(config.modelRegistry).toEqual({
+      storage: "postgres",
+      databaseUrl: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      poolMax: 10,
+    });
+  });
+
+  it("rejects in-memory model storage in production", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        NODE_ENV: "production",
+        MODEL_REGISTRY_STORAGE: "memory",
+      }),
+    ).toThrow(/Production requires MODEL_REGISTRY_STORAGE=postgres/);
+  });
+
+  it("allows explicit in-memory storage outside production", () => {
+    const config = loadServerConfigFromEnv({ ...VALID_ENV, MODEL_REGISTRY_STORAGE: "memory" });
+    expect(config.modelRegistry.storage).toBe("memory");
+  });
+
   it("throws when GATEWAY_API_KEYS_JSON is missing and dev defaults are not allowed", () => {
     expect(() => loadServerConfigFromEnv({})).toThrow(GatewayServerConfigError);
   });
