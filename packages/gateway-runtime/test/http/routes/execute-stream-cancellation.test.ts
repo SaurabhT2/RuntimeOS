@@ -40,6 +40,10 @@ function fakeRes(): ServerResponse {
 describe("handleExecuteStream error-event cancellation", () => {
   it("cancels the orchestrator when req emits an 'aborted' error mid-stream", async () => {
     const cancel = vi.fn();
+    let signalStreamStarted: () => void = () => {};
+    const streamStarted = new Promise<void>((resolve) => {
+      signalStreamStarted = resolve;
+    });
     let releaseSecondChunk: () => void = () => {};
     const secondChunkGate = new Promise<void>((resolve) => {
       releaseSecondChunk = resolve;
@@ -51,6 +55,7 @@ describe("handleExecuteStream error-event cancellation", () => {
       orchestrator: {
         cancel,
         executeStream: async function* () {
+          signalStreamStarted();
           yield { delta: { text: "partial" }, done: false };
           await secondChunkGate;
           yield {
@@ -72,9 +77,11 @@ describe("handleExecuteStream error-event cancellation", () => {
 
     const handlerPromise = handleExecuteStream(req, res, app);
 
-    // Wait for the first chunk to be written, then simulate Vercel's
-    // disconnect signal.
-    await vi.waitFor(() => expect(res.write).toHaveBeenCalledTimes(1));
+    // Wait until the route has opened the SSE response and entered the
+    // orchestrator stream. The generator remains suspended at its second
+    // chunk, so the request is still in-flight when the disconnect arrives.
+    await vi.waitFor(() => expect(res.writeHead).toHaveBeenCalled());
+    await streamStarted;
     (req as unknown as EventEmitter).emit("error", new Error("aborted"));
     expect(cancel).toHaveBeenCalledTimes(1);
 
