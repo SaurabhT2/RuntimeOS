@@ -112,6 +112,36 @@ describe("InMemoryCredentialStore", () => {
     expect(found?.encryptedKey).toBe("cipher-platform");
   });
 
+  it("revokes a credential as a durable tombstone and removes it from active lookup", async () => {
+    const store = new InMemoryCredentialStore();
+    const row = await store.put({
+      scope: "workspace",
+      provider: "groq",
+      tenant: tenantA,
+      encryptedKey: "cipher-a",
+    });
+
+    expect(await store.revoke(row.rowId, "operator-1")).toBe(true);
+    expect(await store.revoke(row.rowId, "operator-2")).toBe(false);
+    expect(await store.findByScope("workspace", "groq", tenantA)).toBeNull();
+    await expect(store.getById(row.rowId)).resolves.toMatchObject({
+      revokedAt: expect.any(String),
+      revokedBy: "operator-1",
+    });
+  });
+
+  it("does not return expired credentials from active lookup", async () => {
+    const store = new InMemoryCredentialStore();
+    await store.put({
+      scope: "workspace",
+      provider: "groq",
+      tenant: tenantA,
+      encryptedKey: "cipher-expired",
+      expiresAt: "2020-01-01T00:00:00.000Z",
+    });
+    expect(await store.findByScope("workspace", "groq", tenantA)).toBeNull();
+  });
+
   it("delete removes a row and later lookups (by id and by scope) both miss", async () => {
     const store = new InMemoryCredentialStore();
     const row = await store.put({

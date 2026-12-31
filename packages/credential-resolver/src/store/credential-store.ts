@@ -24,6 +24,11 @@ export interface CredentialRow {
   tenant: TenantContext;
   encryptedKey: string;
   createdAt: string;
+  /** Optional UTC expiry. Null/undefined means no scheduled expiry. */
+  expiresAt?: string | null;
+  /** Revocation is a durable tombstone; revoked rows remain available by id for audit. */
+  revokedAt?: string | null;
+  revokedBy?: string | null;
 }
 
 /**
@@ -57,6 +62,9 @@ export interface CredentialStore {
     provider: string,
     tenant: TenantContext,
   ): Promise<CredentialRow | null>;
+  /** Permanently disable a credential while retaining its tombstone and actor. */
+  revoke(rowId: string, actor: string): Promise<boolean>;
+  /** Hard-delete is reserved for explicit retention/purge workflows. */
   delete(rowId: string): Promise<boolean>;
 }
 
@@ -153,6 +161,9 @@ export class InMemoryCredentialStore implements RotatableCredentialStore {
       ...row,
       rowId: randomUUID(),
       createdAt: new Date().toISOString(),
+      expiresAt: row.expiresAt ?? null,
+      revokedAt: null,
+      revokedBy: null,
     };
     this.rowsById.set(full.rowId, full);
     this.rowIdByLookupKey.set(lookupKey(row.scope, row.provider, scopeValue), full.rowId);
@@ -173,7 +184,8 @@ export class InMemoryCredentialStore implements RotatableCredentialStore {
       return Promise.resolve(null);
     }
     const rowId = this.rowIdByLookupKey.get(lookupKey(scope, provider, scopeValue));
-    return Promise.resolve(rowId ? (this.rowsById.get(rowId) ?? null) : null);
+    const row = rowId ? (this.rowsById.get(rowId) ?? null) : null;
+    return Promise.resolve(row && isCredentialActive(row) ? row : null);
   }
 
   compareAndSwapEncryptedKey(
@@ -182,10 +194,27 @@ export class InMemoryCredentialStore implements RotatableCredentialStore {
     nextEncryptedKey: string,
   ): Promise<boolean> {
     const row = this.rowsById.get(rowId);
-    if (!row || row.encryptedKey !== expectedEncryptedKey) {
+    if (!row || !isCredentialActive(row) || row.encryptedKey !== expectedEncryptedKey) {
       return Promise.resolve(false);
     }
     this.rowsById.set(rowId, { ...row, encryptedKey: nextEncryptedKey });
+    return Promise.resolve(true);
+  }
+
+  revoke(rowId: string, actor: string): Promise<boolean> {
+    if (!actor.trim()) return Promise.reject(new RangeError("Revocation actor must be non-empty."));
+    const row = this.rowsById.get(rowId);
+    if (!row || row.revokedAt) return Promise.resolve(false);
+    this.rowsById.set(rowId, {
+      ...row,
+      revokedAt: new Date().toISOString(),
+      revokedBy: actor,
+    });
+    const scopeValue = scopeKeyValue(row.scope, row.tenant);
+    if (scopeValue !== null) {
+      const key = lookupKey(row.scope, row.provider, scopeValue);
+      if (this.rowIdByLookupKey.get(key) === rowId) this.rowIdByLookupKey.delete(key);
+    }
     return Promise.resolve(true);
   }
 
@@ -201,4 +230,11 @@ export class InMemoryCredentialStore implements RotatableCredentialStore {
     }
     return Promise.resolve(true);
   }
+}
+
+function isCredentialActive(row: CredentialRow, now = Date.now()): boolean {
+  if (row.revokedAt) return false;
+  if (row.expiresAt === null || row.expiresAt === undefined) return true;
+  const expiry = Date.parse(row.expiresAt);
+  return Number.isFinite(expiry) && expiry > now;
 }

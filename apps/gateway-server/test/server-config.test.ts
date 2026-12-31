@@ -53,6 +53,9 @@ describe("loadServerConfigFromEnv", () => {
       ...VALID_ENV,
       NODE_ENV: "production",
       DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      VAULT_ADDR: "https://vault.example.test",
+      VAULT_TOKEN: "test-vault-token",
+      VAULT_TRANSIT_KEY_NAME: "runtimeos-credentials",
     });
     expect(config.modelRegistry).toEqual({
       storage: "postgres",
@@ -69,6 +72,36 @@ describe("loadServerConfigFromEnv", () => {
         MODEL_REGISTRY_STORAGE: "memory",
       }),
     ).toThrow(/Production requires MODEL_REGISTRY_STORAGE=postgres/);
+  });
+
+  it("requires durable encryption when PostgreSQL credential storage is enabled", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        CREDENTIAL_STORE_STORAGE: "postgres",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      }),
+    ).toThrow(/Durable credential storage requires Vault Transit/);
+
+    const config = loadServerConfigFromEnv({
+      ...VALID_ENV,
+      CREDENTIAL_STORE_STORAGE: "postgres",
+      DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      CREDENTIAL_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 7).toString("base64"),
+    });
+    expect(config.credentialStore.storage).toBe("postgres");
+    expect(config.credentialEncryption.provider).toBe("static-aes");
+  });
+
+  it("requires Vault Transit rather than a static key in production", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        NODE_ENV: "production",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+        CREDENTIAL_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 7).toString("base64"),
+      }),
+    ).toThrow(/Production credential storage requires Vault Transit/);
   });
 
   it("allows explicit in-memory storage outside production", () => {
@@ -155,5 +188,88 @@ describe("loadServerConfigFromEnv", () => {
     expect(() =>
       loadServerConfigFromEnv({ ...VALID_ENV, RATE_LIMIT_REQUESTS_PER_WINDOW: "0" }),
     ).toThrow(GatewayServerConfigError);
+  });
+  it("rejects missing required gateway API key configuration", () => {
+    expect(() => loadServerConfigFromEnv({})).toThrow(/GATEWAY_API_KEYS_JSON/);
+  });
+
+  it("rejects invalid model-registry storage values", () => {
+    expect(() =>
+      loadServerConfigFromEnv({ ...VALID_ENV, MODEL_REGISTRY_STORAGE: "redis" }),
+    ).toThrow(/MODEL_REGISTRY_STORAGE must be/);
+  });
+
+  it("rejects invalid, in-memory, or unconfigured PostgreSQL credential storage", () => {
+    expect(() =>
+      loadServerConfigFromEnv({ ...VALID_ENV, CREDENTIAL_STORE_STORAGE: "redis" }),
+    ).toThrow(/CREDENTIAL_STORE_STORAGE must be/);
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        NODE_ENV: "production",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+        VAULT_ADDR: "https://vault.example.test",
+        VAULT_TOKEN: "test-vault-token",
+        VAULT_TRANSIT_KEY_NAME: "runtimeos-credentials",
+        CREDENTIAL_STORE_STORAGE: "memory",
+      }),
+    ).toThrow(/Production requires CREDENTIAL_STORE_STORAGE=postgres/);
+    expect(() =>
+      loadServerConfigFromEnv({ ...VALID_ENV, CREDENTIAL_STORE_STORAGE: "postgres" }),
+    ).toThrow(/DATABASE_URL is required when CREDENTIAL_STORE_STORAGE=postgres/);
+  });
+
+  it("rejects partial or malformed Vault Transit configuration", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        CREDENTIAL_STORE_STORAGE: "postgres",
+        VAULT_ADDR: "https://vault.example.test",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      }),
+    ).toThrow(/must be configured together/);
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        CREDENTIAL_STORE_STORAGE: "postgres",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+        VAULT_ADDR: "not-a-url",
+        VAULT_TOKEN: "token",
+        VAULT_TRANSIT_KEY_NAME: "credentials",
+      }),
+    ).toThrow(/VAULT_ADDR must be a valid absolute URL/);
+  });
+
+  it("requires HTTPS for Vault Transit except explicitly allowed non-production HTTP", () => {
+    const base = {
+      ...VALID_ENV,
+      CREDENTIAL_STORE_STORAGE: "postgres",
+      DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      VAULT_ADDR: "http://vault.example.test",
+      VAULT_TOKEN: "token",
+      VAULT_TRANSIT_KEY_NAME: "credentials",
+    };
+    expect(() => loadServerConfigFromEnv(base)).toThrow(/Vault Transit requires HTTPS/);
+    expect(
+      loadServerConfigFromEnv({ ...base, VAULT_ALLOW_INSECURE_HTTP: "true" }).credentialEncryption,
+    ).toMatchObject({ provider: "vault-transit", allowInsecureHttp: true });
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...base,
+        NODE_ENV: "production",
+        VAULT_ALLOW_INSECURE_HTTP: "true",
+      }),
+    ).toThrow(/Vault Transit requires HTTPS/);
+  });
+
+  it("rejects a malformed static credential encryption key", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        CREDENTIAL_STORE_STORAGE: "postgres",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+        CREDENTIAL_ENCRYPTION_KEY_BASE64: Buffer.alloc(12, 7).toString("base64"),
+      }),
+    ).toThrow(/must decode to exactly 32 bytes/);
   });
 });

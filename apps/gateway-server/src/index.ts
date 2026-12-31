@@ -1,7 +1,13 @@
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { PostgresModelStore } from "@ai-gateway/model-registry";
-import { bootstrap } from "@ai-gateway/gateway-runtime";
+import {
+  AesGcmEncryptor,
+  EnvelopeEncryptor,
+  PostgresCredentialStore,
+  VaultTransitKeyEncryptionProvider,
+  bootstrap,
+} from "@ai-gateway/gateway-runtime";
 import { createHttpServer } from "./http/server.js";
 import { registerGracefulShutdown } from "./lifecycle.js";
 import { GatewayServerConfigError, loadServerConfigFromEnv } from "./server-config.js";
@@ -28,33 +34,70 @@ async function main(): Promise<void> {
     );
   }
 
-  const pool =
-    serverConfig.modelRegistry.storage === "postgres"
-      ? new Pool({
-          connectionString: serverConfig.modelRegistry.databaseUrl,
-          max: serverConfig.modelRegistry.poolMax,
-        })
-      : undefined;
+  const needsPostgres =
+    serverConfig.modelRegistry.storage === "postgres" ||
+    serverConfig.credentialStore.storage === "postgres";
+  const pool = needsPostgres
+    ? new Pool({
+        connectionString: serverConfig.modelRegistry.databaseUrl,
+        max: serverConfig.modelRegistry.poolMax,
+      })
+    : undefined;
   try {
-    if (pool) {
-      await pool.query("SELECT 1");
-      // Fail before listen if the explicit migration has not been applied.
+    if (pool) await pool.query("SELECT 1");
+    if (pool && serverConfig.modelRegistry.storage === "postgres") {
+      // Fail before listen if the explicit model-registry migration has not been applied.
       await pool.query(
         "SELECT provider_id, model_id, descriptor, revision, updated_at FROM runtimeos_model_registry LIMIT 0",
       );
     }
-    const modelStore = pool
-      ? new PostgresModelStore({
-          query: async <Row = Record<string, unknown>>(
-            text: string,
-            values?: readonly unknown[],
-          ) => {
-            const result = await pool.query(text, values ? [...values] : undefined);
-            return { rows: result.rows as Row[], rowCount: result.rowCount };
-          },
-        })
-      : undefined;
-    const app = await bootstrap(serverConfig, { modelStore });
+    if (pool && serverConfig.credentialStore.storage === "postgres") {
+      // Fail before listen if the explicit credential-store migration has not been applied.
+      await pool.query("SELECT row_id FROM runtimeos.runtimeos_credentials LIMIT 0");
+    }
+    const modelStore =
+      pool && serverConfig.modelRegistry.storage === "postgres"
+        ? new PostgresModelStore({
+            query: async <Row = Record<string, unknown>>(
+              text: string,
+              values?: readonly unknown[],
+            ) => {
+              const result = await pool.query(text, values ? [...values] : undefined);
+              return { rows: result.rows as Row[], rowCount: result.rowCount };
+            },
+          })
+        : undefined;
+    const credentialStore =
+      pool && serverConfig.credentialStore.storage === "postgres"
+        ? new PostgresCredentialStore({
+            query: async <Row = Record<string, unknown>>(
+              text: string,
+              values?: readonly unknown[],
+            ) => {
+              const result = await pool.query(text, values ? [...values] : undefined);
+              return { rows: result.rows as Row[], rowCount: result.rowCount };
+            },
+          })
+        : undefined;
+    const credentialEncryptor =
+      serverConfig.credentialEncryption.provider === "vault-transit"
+        ? new EnvelopeEncryptor(
+            new VaultTransitKeyEncryptionProvider({
+              address: serverConfig.credentialEncryption.address,
+              token: serverConfig.credentialEncryption.token,
+              keyName: serverConfig.credentialEncryption.keyName,
+              namespace: serverConfig.credentialEncryption.namespace,
+              allowInsecureHttp: serverConfig.credentialEncryption.allowInsecureHttp,
+            }),
+          )
+        : serverConfig.credentialEncryption.provider === "static-aes"
+          ? new AesGcmEncryptor(Buffer.from(serverConfig.credentialEncryption.keyBase64, "base64"))
+          : undefined;
+    const app = await bootstrap(serverConfig, {
+      modelStore,
+      credentialStore,
+      credentialEncryptor,
+    });
     const server = createHttpServer(app);
 
     await new Promise<void>((resolve, reject) => {

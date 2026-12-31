@@ -44,7 +44,7 @@ export {
 
 export { EnvSecretSource, ENV_SECRET_SOURCE_ID } from "./sources/env-secret-source.js";
 export { DbSecretSource, DB_SECRET_SOURCE_ID } from "./sources/db-secret-source.js";
-export { rotateCredentialEnvelope } from "./rotation.js";
+export { rotateCredentialEnvelope, revokeCredential } from "./rotation.js";
 
 export { PlatformScopeResolver, DbScopeResolver } from "./scope-resolvers.js";
 

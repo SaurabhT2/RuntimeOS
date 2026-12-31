@@ -40,6 +40,14 @@ export class DbSecretSource implements SecretSource {
       );
     }
 
+    const expiry = row.expiresAt ? Date.parse(row.expiresAt) : Number.POSITIVE_INFINITY;
+    const expiryInvalid =
+      row.expiresAt !== null && row.expiresAt !== undefined && !Number.isFinite(expiry);
+    const expired = row.expiresAt !== null && row.expiresAt !== undefined && expiry <= Date.now();
+    if (row.revokedAt || expiryInvalid || expired) {
+      throw new GatewayError("CREDENTIAL_NOT_FOUND", "Credential is unavailable.", false);
+    }
+
     try {
       return await this.encryptor.decrypt(row.encryptedKey);
     } catch (cause) {

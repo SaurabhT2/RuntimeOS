@@ -21,3 +21,10 @@ export { validateExecuteRequest } from "./http/validate-request.js";
 export { handleExecute } from "./http/routes/execute.js";
 export { handleExecuteStream } from "./http/routes/execute-stream.js";
 export { handleHealth, type HealthResponseBody } from "./http/routes/health.js";
+
+export {
+  AesGcmEncryptor,
+  EnvelopeEncryptor,
+  PostgresCredentialStore,
+  VaultTransitKeyEncryptionProvider,
+} from "@ai-gateway/credential-resolver";

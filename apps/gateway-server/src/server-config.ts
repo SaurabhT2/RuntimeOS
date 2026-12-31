@@ -33,6 +33,20 @@ export interface GatewayServerConfig extends GatewayRuntimeConfig {
     databaseUrl?: string;
     poolMax: number;
   };
+  credentialStore: {
+    storage: "memory" | "postgres";
+  };
+  credentialEncryption:
+    | { provider: "ephemeral" }
+    | { provider: "static-aes"; keyBase64: string }
+    | {
+        provider: "vault-transit";
+        address: string;
+        token: string;
+        keyName: string;
+        namespace?: string;
+        allowInsecureHttp: boolean;
+      };
   http: {
     host: string;
     port: number;
@@ -183,12 +197,86 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
     );
   }
 
+  const credentialStoreStorage =
+    env.CREDENTIAL_STORE_STORAGE ?? (env.NODE_ENV === "production" ? "postgres" : "memory");
+  if (credentialStoreStorage !== "memory" && credentialStoreStorage !== "postgres") {
+    throw new GatewayServerConfigError('CREDENTIAL_STORE_STORAGE must be "memory" or "postgres".');
+  }
+  if (env.NODE_ENV === "production" && credentialStoreStorage !== "postgres") {
+    throw new GatewayServerConfigError(
+      "Production requires CREDENTIAL_STORE_STORAGE=postgres; in-memory credential storage is not permitted.",
+    );
+  }
+  if (credentialStoreStorage === "postgres" && !env.DATABASE_URL) {
+    throw new GatewayServerConfigError(
+      "DATABASE_URL is required when CREDENTIAL_STORE_STORAGE=postgres.",
+    );
+  }
+
+  let credentialEncryption: GatewayServerConfig["credentialEncryption"] = {
+    provider: "ephemeral",
+  };
+  if (credentialStoreStorage === "postgres") {
+    const vaultValues = [env.VAULT_ADDR, env.VAULT_TOKEN, env.VAULT_TRANSIT_KEY_NAME];
+    const hasAnyVaultValue = vaultValues.some((value) => Boolean(value));
+    const hasAllVaultValues = vaultValues.every((value) => Boolean(value));
+    if (hasAnyVaultValue && !hasAllVaultValues) {
+      throw new GatewayServerConfigError(
+        "VAULT_ADDR, VAULT_TOKEN and VAULT_TRANSIT_KEY_NAME must be configured together.",
+      );
+    }
+    if (hasAllVaultValues) {
+      let vaultUrl: URL;
+      try {
+        vaultUrl = new URL(env.VAULT_ADDR!);
+      } catch {
+        throw new GatewayServerConfigError("VAULT_ADDR must be a valid absolute URL.");
+      }
+      const allowInsecureHttp = env.VAULT_ALLOW_INSECURE_HTTP === "true";
+      if (vaultUrl.protocol !== "https:" && (!allowInsecureHttp || env.NODE_ENV === "production")) {
+        throw new GatewayServerConfigError(
+          "Vault Transit requires HTTPS; HTTP is permitted only when VAULT_ALLOW_INSECURE_HTTP=true outside production.",
+        );
+      }
+      credentialEncryption = {
+        provider: "vault-transit",
+        address: env.VAULT_ADDR!,
+        token: env.VAULT_TOKEN!,
+        keyName: env.VAULT_TRANSIT_KEY_NAME!,
+        namespace: env.VAULT_NAMESPACE,
+        allowInsecureHttp,
+      };
+    } else if (env.CREDENTIAL_ENCRYPTION_KEY_BASE64) {
+      const key = Buffer.from(env.CREDENTIAL_ENCRYPTION_KEY_BASE64, "base64");
+      if (key.length !== 32) {
+        throw new GatewayServerConfigError(
+          "CREDENTIAL_ENCRYPTION_KEY_BASE64 must decode to exactly 32 bytes.",
+        );
+      }
+      if (env.NODE_ENV === "production") {
+        throw new GatewayServerConfigError(
+          "Production credential storage requires Vault Transit; static AES keys are not permitted.",
+        );
+      }
+      credentialEncryption = {
+        provider: "static-aes",
+        keyBase64: env.CREDENTIAL_ENCRYPTION_KEY_BASE64,
+      };
+    } else {
+      throw new GatewayServerConfigError(
+        "Durable credential storage requires Vault Transit configuration or CREDENTIAL_ENCRYPTION_KEY_BASE64 outside production.",
+      );
+    }
+  }
+
   return {
     modelRegistry: {
       storage: modelRegistryStorage,
       databaseUrl: env.DATABASE_URL,
       poolMax: parsePositiveInt(env.DATABASE_POOL_MAX, 10, "DATABASE_POOL_MAX"),
     },
+    credentialStore: { storage: credentialStoreStorage },
+    credentialEncryption,
     http: { host, port },
     gatewayConfigPath: env.GATEWAY_CONFIG_PATH,
     providerPlatformKeyEnvVars: {

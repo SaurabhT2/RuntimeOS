@@ -83,6 +83,38 @@ describe("DbSecretSource", () => {
     });
   });
 
+  it("fails closed for a revoked credential", async () => {
+    const store = new InMemoryCredentialStore();
+    const encryptor = new AesGcmEncryptor(generateEncryptionKey());
+    const row = await store.put({
+      scope: "workspace",
+      provider: "groq",
+      tenant: tenantA,
+      encryptedKey: encryptor.encrypt("sk-byok-key"),
+    });
+    await store.revoke(row.rowId, "operator-1");
+    const source = new DbSecretSource(store, encryptor);
+    await expect(source.fetch(makeCredentialReference("db", row.rowId))).rejects.toMatchObject({
+      code: "CREDENTIAL_NOT_FOUND",
+    });
+  });
+
+  it("fails closed for an expired credential", async () => {
+    const store = new InMemoryCredentialStore();
+    const encryptor = new AesGcmEncryptor(generateEncryptionKey());
+    const row = await store.put({
+      scope: "workspace",
+      provider: "groq",
+      tenant: tenantA,
+      encryptedKey: encryptor.encrypt("sk-byok-key"),
+      expiresAt: "2020-01-01T00:00:00.000Z",
+    });
+    const source = new DbSecretSource(store, encryptor);
+    await expect(source.fetch(makeCredentialReference("db", row.rowId))).rejects.toMatchObject({
+      code: "CREDENTIAL_NOT_FOUND",
+    });
+  });
+
   it("rejects with CREDENTIAL_INVALID when decryption fails (wrong key)", async () => {
     const store = new InMemoryCredentialStore();
     const encryptor1 = new AesGcmEncryptor(generateEncryptionKey());

@@ -1,7 +1,7 @@
 import { GatewayError } from "@ai-gateway/core-contracts";
 import type { AuditLogger } from "./audit.js";
 import type { EnvelopeEncryptor } from "./envelope-encryption.js";
-import type { RotatableCredentialStore } from "./store/credential-store.js";
+import type { CredentialStore, RotatableCredentialStore } from "./store/credential-store.js";
 
 /**
  * Rewraps a stored credential's DEK under the key provider's current KEK.
@@ -19,8 +19,8 @@ export async function rotateCredentialEnvelope(
   actor: string,
 ): Promise<boolean> {
   const row = await store.getById(rowId);
-  if (!row) {
-    throw new GatewayError("CREDENTIAL_NOT_FOUND", "Credential not found.", false);
+  if (!row || row.revokedAt || (row.expiresAt != null && Date.parse(row.expiresAt) <= Date.now())) {
+    throw new GatewayError("CREDENTIAL_NOT_FOUND", "Credential not found or unavailable.", false);
   }
 
   let nextEncryptedKey: string;
@@ -65,4 +65,26 @@ export async function rotateCredentialEnvelope(
     detail: updated ? undefined : "credential changed concurrently; rotation was not applied",
   });
   return updated;
+}
+
+/** Revokes a credential without deleting its durable audit tombstone. */
+export async function revokeCredential(
+  store: CredentialStore,
+  auditLogger: AuditLogger,
+  rowId: string,
+  actor: string,
+): Promise<boolean> {
+  const row = await store.getById(rowId);
+  if (!row) return false;
+  const revoked = await store.revoke(rowId, actor);
+  auditLogger.record({
+    type: "revoke",
+    actor,
+    scope: row.scope,
+    tenant: row.tenant,
+    provider: row.provider,
+    outcome: revoked ? "success" : "failure",
+    detail: revoked ? undefined : "Credential was already revoked.",
+  });
+  return revoked;
 }

@@ -135,6 +135,40 @@ describe("PostgresCredentialStore", () => {
     );
   });
 
+  it("writes expiry metadata and scopes active lookup to non-revoked, non-expired rows", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [row] });
+    const store = createStore(query);
+    await store.put({
+      scope: "organization",
+      provider: "groq",
+      tenant: { organizationId: "org-a" },
+      encryptedKey: "ciphertext",
+      expiresAt: "2030-01-01T00:00:00.000Z",
+    });
+    expect(String(query.mock.calls[0]?.[0])).toContain("runtimeos.runtimeos_credentials");
+    expect(query.mock.calls[0]?.[1]?.[6]).toBe("2030-01-01T00:00:00.000Z");
+
+    await store.findByScope("organization", "groq", { organizationId: "org-a" });
+    expect(String(query.mock.calls[1]?.[0])).toContain("revoked_at IS NULL");
+    expect(String(query.mock.calls[1]?.[0])).toContain("expires_at > now()");
+  });
+
+  it("revokes a credential with an actor and preserves the row", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [], rowCount: 1 });
+    const store = createStore(query);
+    await expect(store.revoke("row", "operator-1")).resolves.toBe(true);
+    expect(String(query.mock.calls[0]?.[0])).toContain("revoked_at = now()");
+    expect(query.mock.calls[0]?.[1]).toEqual(["row", "operator-1"]);
+  });
+
+  it("does not rotate revoked or expired credentials", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
+    const store = createStore(query);
+    await expect(store.compareAndSwapEncryptedKey("row", "old", "new")).resolves.toBe(false);
+    expect(String(query.mock.calls[0]?.[0])).toContain("revoked_at IS NULL");
+    expect(String(query.mock.calls[0]?.[0])).toContain("expires_at > now()");
+  });
+
   it("deletes an existing credential", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [], rowCount: 1 });
     await expect(createStore(query).delete("row")).resolves.toBe(true);
