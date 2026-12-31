@@ -184,7 +184,16 @@ The user should not have to reconstruct the work or repeat the strategy in
 another window. Keep this handoff and the per-requirement process notes current
 after every meaningful completion.
 
-## R-04 — Application/service identity (current implementation)
+## R-04 — Application/service identity (VERIFIED)
+
+- **Final tested main commit:** `b70afede9eb8f32757be31237849d6f74fb97e7e`.
+- **CI evidence:** [Run #328 / ID 53018478444](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53018478444) passed against that exact commit.
+- Durable identity is wired through `AuthMiddleware`, the shared middleware pipeline, streaming and pipeline routes, gateway-server and the Vercel adapter.
+- Application principals use immutable UUID IDs, explicit tenant-scoped permission grants, HMAC-verifier-backed audience-bound keys, expiry, revocation, last-used tracking and principal enable/disable.
+- Production rejects `GATEWAY_API_KEYS_JSON`; configure `DATABASE_URL` and a stable `GATEWAY_IDENTITY_PEPPER` (at least 32 UTF-8 bytes). Apply `pnpm --filter @ai-gateway/gateway-server migrate:identities` before startup.
+- PostgreSQL integration suite executed **3/3 tests**. Redis regression suites passed: middleware **2/2**, reliability **4/4**. Three unrelated conformance tests were skipped; do not claim repository-wide zero skips.
+- Operator provisioning and lifecycle commands are provided by `pnpm --filter @ai-gateway/gateway-server identity:admin`; see the R-04 process note for safe key overlap/rotation.
+- R-04 closes repository-level principal identity and credential lifecycle acceptance. It does **not** close the full R-05 RBAC action/resource matrix or R-06 cross-tenant policy suite. Continue those separately.
 
 - The prior audit found an existing PostgreSQL principal store that was not connected to the live `AuthMiddleware`/`bootstrap()` path. Do not repeat that audit or treat SQL mocks as runtime proof.
 - R-04 now wires durable identity through the shared middleware pipeline, streaming and pipeline execution routes, gateway-server and Vercel adapter.
