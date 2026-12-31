@@ -105,7 +105,9 @@ describe("AuthMiddleware.authorize", () => {
       }),
     ).not.toThrow();
     expect(() =>
-      auth.authorize(context, "inference.execute", { organizationId: "org-2" }),
+      auth.authorize(context, "inference.execute", {
+        organizationId: "org-2",
+      }),
     ).toThrow(/outside the authenticated scope/);
   });
 
