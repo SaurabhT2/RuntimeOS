@@ -4,15 +4,24 @@ import type { CredentialPostgreSqlExecutor } from "../src/store/postgres-credent
 
 describe("PostgresCredentialStore", () => {
   it("writes ciphertext with scope and tenant predicates", async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [{
-      row_id: "00000000-0000-4000-8000-000000000001", scope: "organization",
-      provider: "groq", tenant: { organizationId: "org-a" }, encrypted_key: "ciphertext",
-      created_at: "2026-12-30T00:00:00.000Z",
-    }] });
+    const query = vi.fn().mockResolvedValue({
+      rows: [
+        {
+          row_id: "00000000-0000-4000-8000-000000000001",
+          scope: "organization",
+          provider: "groq",
+          tenant: { organizationId: "org-a" },
+          encrypted_key: "ciphertext",
+          created_at: "2026-12-30T00:00:00.000Z",
+        },
+      ],
+    });
     const store = new PostgresCredentialStore({ query } as unknown as CredentialPostgreSqlExecutor);
     const row = await store.put({
-      scope: "organization", provider: "groq",
-      tenant: { organizationId: "org-a" }, encryptedKey: "ciphertext",
+      scope: "organization",
+      provider: "groq",
+      tenant: { organizationId: "org-a" },
+      encryptedKey: "ciphertext",
     });
     expect(row.encryptedKey).toBe("ciphertext");
     expect(query.mock.calls[0]?.[1]).toContain("org-a");
@@ -21,10 +30,14 @@ describe("PostgresCredentialStore", () => {
   it("rejects missing scope identity before issuing SQL", async () => {
     const query = vi.fn();
     const store = new PostgresCredentialStore({ query } as unknown as CredentialPostgreSqlExecutor);
-    await expect(store.put({
-      scope: "workspace", provider: "groq", tenant: { organizationId: "org-a" },
-      encryptedKey: "ciphertext",
-    })).rejects.toThrow(/non-empty tenant scope/);
+    await expect(
+      store.put({
+        scope: "workspace",
+        provider: "groq",
+        tenant: { organizationId: "org-a" },
+        encryptedKey: "ciphertext",
+      }),
+    ).rejects.toThrow(/non-empty tenant scope/);
     expect(query).not.toHaveBeenCalled();
   });
 

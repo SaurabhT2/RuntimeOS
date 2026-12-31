@@ -78,7 +78,8 @@ describe("AuthMiddleware.authorize", () => {
       telemetry: fakeTelemetry(),
     });
     const context = auth.authenticate("org-only-key-12345");
-    expect(() => auth.authorize(context, "inference.execute", { organizationId: "org-1" }))
-      .toThrow(/not authorized/);
+    expect(() => auth.authorize(context, "inference.execute", { organizationId: "org-1" })).toThrow(
+      /not authorized/,
+    );
   });
 });

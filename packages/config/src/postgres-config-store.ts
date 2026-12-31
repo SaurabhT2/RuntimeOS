@@ -83,7 +83,9 @@ export class PostgresVersionedConfigStore implements ConfigSource {
       [this.configKey, version],
     );
     if (result.rows.length === 0) {
-      throw new ConfigError(`Configuration version ${version} does not exist for ${this.configKey}.`);
+      throw new ConfigError(
+        `Configuration version ${version} does not exist for ${this.configKey}.`,
+      );
     }
   }
 
@@ -100,8 +102,12 @@ export class PostgresVersionedConfigStore implements ConfigSource {
       throw new RangeError("Config version limit must be between 1 and 500.");
     }
     const result = await this.db.query<{
-      version: string; payload: unknown; active: boolean; actor: string;
-      change_summary: string; created_at: Date | string;
+      version: string;
+      payload: unknown;
+      active: boolean;
+      actor: string;
+      change_summary: string;
+      created_at: Date | string;
     }>(
       `SELECT v.version::text, v.payload, (h.active_version = v.version) AS active,
               v.actor, v.change_summary, v.created_at
@@ -135,10 +141,16 @@ export class PostgresVersionedConfigStore implements ConfigSource {
           // Keep the last-known version; ConfigSource consumers retain their
           // last-known-good validated configuration on read failures.
         })
-        .finally(() => { checking = false; });
+        .finally(() => {
+          checking = false;
+        });
     }, this.pollIntervalMs);
     timer.unref?.();
-    void this.currentVersion().then((version) => { lastVersion = version; }).catch(() => {});
+    void this.currentVersion()
+      .then((version) => {
+        lastVersion = version;
+      })
+      .catch(() => {});
     return () => clearInterval(timer);
   }
 }

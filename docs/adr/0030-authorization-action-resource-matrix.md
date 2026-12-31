@@ -116,7 +116,6 @@ Audit each authorization decision with principal ID/type, optional delegated act
 - ADR-0009: current constructor-injected API key list is a temporary configuration seam.
 - Phase 0 baseline: `docs/phase0/PHASE-0-CONTRACT-SECURITY-BASELINE.md`.
 
-
 ## Resolution
 
 The open follow-on questions in this proposal are resolved by accepted [ADR-0036](0036-runtimeos-durable-foundations-identity-and-governance.md). ADR-0036 is the binding implementation decision and supersedes any conflicting provisional option in this historical proposal. This ADR is retained for context and rationale; implementation status is tracked separately in the RuntimeOS R-00–R-41 feature register.

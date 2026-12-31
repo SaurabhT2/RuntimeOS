@@ -70,7 +70,10 @@ export class VaultTransitKeyEncryptionProvider implements KeyEncryptionProvider 
     return key;
   }
 
-  private async request(operation: "encrypt" | "decrypt", body: Record<string, string>): Promise<Record<string, unknown>> {
+  private async request(
+    operation: "encrypt" | "decrypt",
+    body: Record<string, string>,
+  ): Promise<Record<string, unknown>> {
     const url = new URL(
       `/v1/transit/${operation}/${encodeURIComponent(this.options.keyName)}`,
       this.baseUrl,

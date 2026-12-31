@@ -16,6 +16,7 @@ This ADR selects concrete defaults and compatibility rules. It does not claim th
 ### 1. Persistence and data ownership (R-01, R-02, R-04, R-08)
 
 **PostgreSQL is the canonical durable system of record.** Use standard PostgreSQL with explicit SQL migrations and transaction semantics. Keep storage interfaces vendor-neutral and avoid Supabase-specific APIs in core packages. PostgreSQL is responsible for:
+
 - provider/model registry records and immutable model revisions;
 - principals, principal grants, gateway credential verifiers and lifecycle metadata;
 - encrypted BYOK credential records and ownership provenance;
@@ -34,6 +35,7 @@ Redis operations must use bounded TTLs and namespaced keys. Tenant identity is p
 ### 3. Principal and gateway credential model (R-04)
 
 Adopt the ADR-0029 model:
+
 - Principal types are `user` and `application`; each has an opaque, immutable `principal_id`, enabled/disabled state and tenant-scoped grants.
 - A gateway API key is a credential attached to exactly one principal; it is not the principal and does not carry independent tenant/role authority.
 - Persist only a one-way keyed verifier (HMAC-SHA-256 with a separately managed pepper) and a non-secret key identifier/prefix. Never persist or log recoverable plaintext gateway keys.
@@ -46,12 +48,14 @@ Adopt the ADR-0029 model:
 Adopt the ADR-0030 resource/action model. Every protected operation declares an action and resource type. Missing, unknown, expired, disabled or ambiguous grants deny. Tenant ancestry must be checked for every resource; resource IDs are selectors, not authority.
 
 Human role baseline:
+
 - `org_admin`: inference execution and organization-scoped usage, policy, credentials, keys, principals and audit administration; may inherit downward only for explicitly inheritable actions.
 - `workspace_admin`: inference execution and workspace-scoped usage, policy, credentials and workspace gateway keys within assigned workspaces; no organization administration.
 - `member`: inference execution only within assigned project/workspace scope; read own execution/usage only. Project configuration administration is denied unless separately granted.
 - No tenant role is a platform-operator role. Platform operations are out of scope for tenant RBAC.
 
 Application principals do not inherit human roles. They receive explicit workload permissions:
+
 - `inference.execute` within the granted scope and task/provider/model policy;
 - `execution.read_own` and `usage.read_own` only when explicitly granted;
 - `credential.resolve` is an internal execution capability, not secret-read permission;
@@ -62,6 +66,7 @@ The authorization decision is evaluated before provider credential resolution or
 ### 5. Credential ownership and platform spend (R-02, R-07)
 
 Adopt ADR-0031 with a stricter production default:
+
 - Effective policy modes: `byok_required`, `platform_allowed`, `automatic`.
 - **New production tenant default: `byok_required`.** Platform-managed provider credentials are not eligible unless an organization-level policy explicitly enables platform spend and an authorized organization administrator approves it.
 - `automatic` is not permission to use platform spend; it follows the stored tenant/application policy. Missing policy resolves to `byok_required`.
@@ -72,6 +77,7 @@ Adopt ADR-0031 with a stricter production default:
 ### 6. Provider/model selection (resolution of ADR-0032)
 
 Task/capability-based automatic routing remains the default. Optional explicit hard constraints are accepted as an additive future contract:
+
 - `providerId` may pin a provider; RuntimeOS can select among eligible models at that provider.
 - `modelId` must be paired with `providerId` in the initial contract because model IDs are provider-scoped, not globally unique.
 - A hard pin filters candidates before scoring and cannot be silently ignored.

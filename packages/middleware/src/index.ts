@@ -21,4 +21,13 @@ export {
   type TenantContext,
 } from "./types.js";
 
-export { PostgresIdentityStore, type IdentitySqlExecutor, type PrincipalType, type PrincipalRole, type PrincipalGrant, type PrincipalRecord, type CreatePrincipalInput, type GrantPrincipalInput } from "./identity-store.js";
+export {
+  PostgresIdentityStore,
+  type IdentitySqlExecutor,
+  type PrincipalType,
+  type PrincipalRole,
+  type PrincipalGrant,
+  type PrincipalRecord,
+  type CreatePrincipalInput,
+  type GrantPrincipalInput,
+} from "./identity-store.js";
