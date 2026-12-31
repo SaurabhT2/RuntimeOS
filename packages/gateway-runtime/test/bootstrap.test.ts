@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { InMemoryModelStore } from "@ai-gateway/model-registry";
 import { bootstrap as bootstrapRuntime } from "../src/bootstrap.js";
 import { InMemoryBudgetLedger } from "@ai-gateway/budget-governance";
 import { fakeAdapter, TEST_MODEL_SEED, testRuntimeConfig } from "../src/testing/fixtures.js";
@@ -48,6 +49,24 @@ describe("bootstrap", () => {
     expect(app.cache).toBeDefined();
     expect(app.pipeline).toBeDefined();
     expect(app.adapters.map((a) => a.id).sort()).toEqual(["groq", "nvidia-nim"]);
+  });
+
+  it("uses an injected model store instead of the in-memory seeded default", async () => {
+    const modelStore = new InMemoryModelStore();
+    const app = await bootstrap(testRuntimeConfig(), {
+      modelStore,
+      modelRegistrySeed: TEST_MODEL_SEED,
+    });
+
+    expect(await app.modelRegistry.queryModels({ enabledOnly: false })).toEqual([]);
+
+    await app.modelRegistry.upsertModel(TEST_MODEL_SEED[0]);
+    expect(
+      await modelStore.get({
+        providerId: TEST_MODEL_SEED[0].providerId,
+        modelId: TEST_MODEL_SEED[0].modelId,
+      }),
+    ).toEqual(TEST_MODEL_SEED[0]);
   });
 
   it("uses the real GroqAdapter/NimAdapter when no adapter override is supplied", async () => {
