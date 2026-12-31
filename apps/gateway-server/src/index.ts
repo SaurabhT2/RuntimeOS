@@ -1,4 +1,6 @@
 import { fileURLToPath } from "node:url";
+import { Pool } from "pg";
+import { PostgresModelStore } from "@ai-gateway/model-registry";
 import { bootstrap } from "@ai-gateway/gateway-runtime";
 import { createHttpServer } from "./http/server.js";
 import { registerGracefulShutdown } from "./lifecycle.js";
@@ -26,39 +28,16 @@ async function main(): Promise<void> {
     );
   }
 
-  const app = await bootstrap(serverConfig);
-  const server = createHttpServer(app);
-
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(serverConfig.http.port, serverConfig.http.host, () => {
-      server.removeListener("error", reject);
-      resolve();
-    });
-  });
-
-  app.telemetry.log("info", "gateway_server.started", {
-    host: serverConfig.http.host,
-    port: serverConfig.http.port,
-  });
-
-  registerGracefulShutdown(server, app.telemetry);
-}
-
-const isDirectExecution =
-  process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1];
-
-/* c8 ignore start -- exercised only by an actual `node dist/index.js` process spawn, not by unit tests importing this module (see vitest.config.ts's exclusion of this file, and this package's README, Testing strategy). */
-if (isDirectExecution) {
-  main().catch((error: unknown) => {
-    if (error instanceof GatewayServerConfigError) {
-      console.error(`[gateway-server] Invalid configuration: ${error.message}`);
-    } else {
-      console.error("[gateway-server] Fatal startup error:", error);
-    }
-    process.exit(1);
-  });
-}
-/* c8 ignore stop */
-
-export { main };
+  const pool =
+    serverConfig.modelRegistry.storage === "postgres"
+      ? new Pool({
+          connectionString: serverConfig.modelRegistry.databaseUrl,
+          max: serverConfig.modelRegistry.poolMax,
+        })
+      : undefined;
+  try {
+    if (pool) {
+      await pool.query("SELECT 1");
+      // Fail before listen if the explicit migration has not been applied.
+      await pool.query(
+        "SELECT provider_id, model_id, descriptor, revision, updated_at FROM runtimeos_model_regi...[truncated]
