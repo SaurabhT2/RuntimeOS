@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PostgresVersionedConfigStore, type ConfigSqlExecutor } from "../src/postgres-config-store.js";
+import {
+  PostgresVersionedConfigStore,
+  type ConfigSqlExecutor,
+} from "../src/postgres-config-store.js";
 import { DEFAULT_GATEWAY_CONFIG } from "../src/schema.js";
 
 function createStore(
@@ -23,12 +26,16 @@ describe("PostgresVersionedConfigStore", () => {
   it("creates immutable config versions with actor and summary", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [{ version: "4" }] });
     const store = createStore(query);
-    await expect(store.createVersion({
-      payload: DEFAULT_GATEWAY_CONFIG,
-      actor: "operator-1",
-      changeSummary: "approved rollout",
-    })).resolves.toBe("4");
-    expect(String(query.mock.calls[0]?.[0])).toContain("INSERT INTO runtimeos_config_versions");
+    await expect(
+      store.createVersion({
+        payload: DEFAULT_GATEWAY_CONFIG,
+        actor: "operator-1",
+        changeSummary: "approved rollout",
+      }),
+    ).resolves.toBe("4");
+    expect(String(query.mock.calls[0]?.[0])).toContain(
+      "INSERT INTO runtimeos_config_versions",
+    );
     expect(query.mock.calls[0]?.[1]).toEqual([
       "gateway",
       JSON.stringify(DEFAULT_GATEWAY_CONFIG),
@@ -51,36 +58,44 @@ describe("PostgresVersionedConfigStore", () => {
   it("rejects missing actor or change summary before querying", async () => {
     const query = vi.fn();
     const store = createStore(query);
-    await expect(store.createVersion({
-      payload: DEFAULT_GATEWAY_CONFIG,
-      actor: " ",
-      changeSummary: "approved",
-    })).rejects.toThrow(/actor and change summary are required/);
-    await expect(store.createVersion({
-      payload: DEFAULT_GATEWAY_CONFIG,
-      actor: "operator",
-      changeSummary: " ",
-    })).rejects.toThrow(/actor and change summary are required/);
+    await expect(
+      store.createVersion({
+        payload: DEFAULT_GATEWAY_CONFIG,
+        actor: " ",
+        changeSummary: "approved",
+      }),
+    ).rejects.toThrow(/actor and change summary are required/);
+    await expect(
+      store.createVersion({
+        payload: DEFAULT_GATEWAY_CONFIG,
+        actor: "operator",
+        changeSummary: " ",
+      }),
+    ).rejects.toThrow(/actor and change summary are required/);
     expect(query).not.toHaveBeenCalled();
   });
 
   it("rejects invalid candidate configurations", async () => {
     const query = vi.fn();
-    await expect(createStore(query).createVersion({
-      payload: {},
-      actor: "operator",
-      changeSummary: "invalid candidate",
-    })).rejects.toThrow(/failed validation/);
+    await expect(
+      createStore(query).createVersion({
+        payload: {},
+        actor: "operator",
+        changeSummary: "invalid candidate",
+      }),
+    ).rejects.toThrow(/failed validation/);
     expect(query).not.toHaveBeenCalled();
   });
 
   it("rejects an insert that returns no version", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
-    await expect(createStore(query).createVersion({
-      payload: DEFAULT_GATEWAY_CONFIG,
-      actor: "operator",
-      changeSummary: "approved rollout",
-    })).rejects.toThrow(/returned no version/);
+    await expect(
+      createStore(query).createVersion({
+        payload: DEFAULT_GATEWAY_CONFIG,
+        actor: "operator",
+        changeSummary: "approved rollout",
+      }),
+    ).rejects.toThrow(/returned no version/);
   });
 
   it("activates a version atomically", async () => {
@@ -92,14 +107,18 @@ describe("PostgresVersionedConfigStore", () => {
 
   it("rejects activation of an unknown version", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
-    await expect(createStore(query).activate("99")).rejects.toThrow(/does not exist/);
+    await expect(createStore(query).activate("99")).rejects.toThrow(
+      /does not exist/,
+    );
   });
 
   it("reads only the active durable version", async () => {
     const payload = { enabled: true };
     const query = vi.fn().mockResolvedValue({ rows: [{ payload }] });
     await expect(createStore(query).read()).resolves.toEqual(payload);
-    expect(String(query.mock.calls[0]?.[0])).toContain("runtimeos_config_heads");
+    expect(String(query.mock.calls[0]?.[0])).toContain(
+      "runtimeos_config_heads",
+    );
   });
 
   it("rejects reads when no active durable configuration exists", async () => {
@@ -110,7 +129,8 @@ describe("PostgresVersionedConfigStore", () => {
   });
 
   it("returns the current version or null when no version is active", async () => {
-    const query = vi.fn()
+    const query = vi
+      .fn()
       .mockResolvedValueOnce({ rows: [{ version: "8" }] })
       .mockResolvedValueOnce({ rows: [] });
     const store = createStore(query);
@@ -172,7 +192,8 @@ describe("PostgresVersionedConfigStore", () => {
 
   it("notifies when the active version changes and stops polling on cleanup", async () => {
     vi.useFakeTimers();
-    const query = vi.fn()
+    const query = vi
+      .fn()
       .mockResolvedValueOnce({ rows: [{ version: "1" }] })
       .mockResolvedValueOnce({ rows: [{ version: "2" }] })
       .mockResolvedValue({ rows: [{ version: "2" }] });
@@ -205,7 +226,8 @@ describe("PostgresVersionedConfigStore", () => {
 
   it("keeps polling after transient version lookup failures", async () => {
     vi.useFakeTimers();
-    const query = vi.fn()
+    const query = vi
+      .fn()
       .mockRejectedValueOnce(new Error("initial lookup unavailable"))
       .mockRejectedValueOnce(new Error("poll unavailable"))
       .mockResolvedValue({ rows: [{ version: "3" }] });
