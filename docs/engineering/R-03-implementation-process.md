@@ -14,39 +14,4 @@ Do not equate a Redis dependency or a Redis test file with acceptance. Confirm t
 
 ## Root cause and correction
 
-The initial CI failure was not fixed by weakening assertions or changing thresholds. GitHub Actions provisioned Redis, but the Turborepo test:coverage task did not forward REDIS_URL into package test processes. The Redis integration tests were therefore skipped and the reliability coverage gate fell below its configured threshold (86.66% against a 90% function-coverage threshold).
-
-The durable correction added REDIS_URL to the environment allowlist for the test:coverage task in turbo.json, retaining DATABASE_URL. This fixed the environment-propagation boundary instead of relaxing coverage or skipping behavior.
-
-## Corrective commits
-
-1. 96cd0177ec51dbf9929f37ecd98f2dcf10d7e356 â€” Redis client typing and lint correction across middleware and reliability cache/rate-limit/circuit-breaker/health-monitor code and Redis shared-state tests.
-2. c894b8153f5ca2cb77e7dbfccc10e9bb733e9ea0 â€” forward REDIS_URL through the Turborepo test:coverage task.
-3. af1afebaf6ffab9e216582700f166fc0cf57c0d8 â€” apply required Prettier formatting to turbo.json.
-
-## Validation evidence
-
-GitHub Actions run #316, ID 52975976481, completed successfully against main commit af1afebaf6ffab9e216582700f166fc0cf57c0d8. The Lint, typecheck, test, build job passed format check, build, model registry migration, legacy credential-store schema seeding, durable credential migration, dependency graph check, lint, typecheck, test with coverage and coverage artifact upload.
-
-Redis tests confirmed in job logs:
-- packages/middleware/test/redis-shared-state.test.ts: 2 passed.
-- packages/reliability/test/redis-shared-state.test.ts: 4 passed.
-- Middleware package coverage suite: 61 passed across 7 test files.
-- Reliability package coverage suite: 46 passed across 7 test files.
-
-Three tests were skipped in a separate conformance suite. Do not claim zero skipped tests repository-wide. The accurate claim is that both Redis shared-state integration suites executed and passed.
-
-## Reusable troubleshooting sequence
-
-When a service-backed test is skipped or a coverage gate fails:
-1. Confirm the CI service is provisioned and its health check succeeds.
-2. Trace the connection variable from workflow job through package script and task runner to the actual test process. Inspect Turborepo env/globalEnv allowlists; job-level presence does not prove child-process propagation.
-3. Read explicit test skip reasons and verify the intended integration test count is non-zero.
-4. Fix the wiring/propagation boundary. Do not lower coverage thresholds, remove tests or make integration tests unconditional skips.
-5. Run focused package tests, then full repository validation.
-6. Inspect job steps and test output, not just the top-level green badge.
-7. Record exact commit, run number, run ID and executed test counts.
-
-R-03 is CI-passed on the evidence above. Any later changes to Redis wiring, environment propagation or reliability semantics require fresh validation.
-
-For subsequent work, follow docs/engineering/AUTONOMOUS-ROADMAP-WORK-HANDOFF.md.
+The initial CI failure was not fixed by weakening assertions or changing thresholds. GitHub Actions provisioned Redis, but the Turborepo test:coverage task did not forward REDIS_URL into package test processes. The Redis integration tests were therefore skipped and the reliabil¶»§q«^u”å‰ˆÜÌÍ”å•„ÀƒŠP™½Éİ…ÉI%M}UI0Ñ¡É½Õ Ñ¡”QÕÉ‰½É•Á¼Ñ•ÍĞé½Ù•É…”Ñ…Í¬¸(Ì¸…˜Å…™•‰…˜Ù™™…ˆå”ÈÄØÔàÈÜÀÁ˜ÄØÙ™ŒÁ˜ÔİŒÁàƒŠP…ÁÁ±äÉ•ÅÕ¥É•AÉ•ÑÑ¥•È™½Éµ…ÑÑ¥¹œÑ¼ÑÕÉ‰¼¹©Í½¸¸((ŒŒY…±¥‘…Ñ¥½¸•Ù¥‘•¹”()¥Ñ!ÕˆÑ¥½¹ÌÉÕ¸€ŒÌÄØ°%€ÔÈäÜÔäÜØĞàÄ°½µÁ±•Ñ•ÍÕ•ÍÍ™Õ±±ä……¥¹ÍĞµ…¥¸½µµ¥Ğ…˜Å…™•‰…˜Ù™™…ˆå”ÈÄØÔàÈÜÀÁ˜ÄØÙ™ŒÁ˜ÔİŒÁà¸Q¡”1¥¹Ğ°ÑåÁ•¡•¬°Ñ•ÍĞ°‰Õ¥±©½ˆÁ…ÍÍ•™½Éµ…Ğ¡•¬°‰Õ¥±°µ½‘•°É•¥ÍÑÉäµ¥É…Ñ¥½¸°±•…äÉ•‘•¹Ñ¥…°µÍÑ½É”Í¡•µ„Í••‘¥¹œ°‘ÕÉ…‰±”É•‘•¹Ñ¥…°µ¥É…Ñ¥½¸°‘•Á•¹‘•¹äÉ…Á ¡•¬°±¥¹Ğ°ÑåÁ•¡•¬°Ñ•ÍĞİ¥Ñ ½Ù•É…”…¹½Ù•É…”…ÉÑ¥™…ĞÕÁ±½…¸()I•‘¥ÌÑ•ÍÑÌ½¹™¥Éµ•¥¸©½ˆ±½Ìè((´Á…­…•Ì½µ¥‘‘±•İ…É”½Ñ•ÍĞ½É•‘¥ÌµÍ¡…É•µÍÑ…Ñ”¹Ñ•ÍĞ¹ÑÌè€ÈÁ…ÍÍ•¸(´Á…­…•Ì½É•±¥…‰¥±¥Ñä½Ñ•ÍĞ½É•‘¥ÌµÍ¡…É•µÍÑ…Ñ”¹Ñ•ÍĞ¹ÑÌè€ĞÁ…ÍÍ•¸(´5¥‘‘±•İ…É”Á…­…”½Ù•É…”ÍÕ¥Ñ”è€ØÄÁ…ÍÍ•…É½ÍÌ€ÜÑ•ÍĞ™¥±•Ì¸(´I•±¥…‰¥±¥ÑäÁ…­…”½Ù•É…”ÍÕ¥Ñ”è€ĞØÁ…ÍÍ•…É½ÍÌ€ÜÑ•ÍĞ™¥±•Ì¸()Q¡É•”Ñ•ÍÑÌİ•É”Í­¥ÁÁ•¥¸„Í•Á…É…Ñ”½¹™½Éµ…¹”ÍÕ¥Ñ”¸¼¹½Ğ±…¥´é•É¼Í­¥ÁÁ•Ñ•ÍÑÌÉ•Á½Í¥Ñ½Éäµİ¥‘”¸Q¡”…ÕÉ…Ñ”±…¥´¥ÌÑ¡…Ğ‰½Ñ I•‘¥ÌÍ¡…É•µÍÑ…Ñ”¥¹Ñ•É…Ñ¥½¸ÍÕ¥Ñ•Ì•á•ÕÑ•…¹Á…ÍÍ•¸((ŒŒI•ÕÍ…‰±”ÑÉ½Õ‰±•Í¡½½Ñ¥¹œÍ•ÅÕ•¹”()]¡•¸„Í•ÉÙ¥”µ‰…­•Ñ•ÍĞ¥ÌÍ­¥ÁÁ•½È„½Ù•É…”…Ñ”™…¥±Ìè((Ä¸½¹™¥É´Ñ¡”$Í•ÉÙ¥”¥ÌÁÉ½Ù¥Í¥½¹•…¹¥ÑÌ¡•…±Ñ ¡•¬ÍÕ••‘Ì¸(È¸QÉ…”Ñ¡”½¹¹•Ñ¥½¸Ù…É¥…‰±”™É½´İ½É­™±½Ü©½ˆÑ¡É½Õ Á…­…”ÍÉ¥ÁĞ…¹Ñ…Í¬ÉÕ¹¹•ÈÑ¼Ñ¡”…ÑÕ…°Ñ•ÍĞÁÉ½•ÍÌ¸%¹ÍÁ•ĞQÕÉ‰½É•Á¼•¹Ø½±½‰…±¹Ø…±±½İ±¥ÍÑÌì©½ˆµ±•Ù•°ÁÉ•Í•¹”‘½•Ì¹½ĞÁÉ½Ù”¡¥±µÁÉ½•ÍÌÁÉ½Á……Ñ¥½¸¸(Ì¸I•…•áÁ±¥¥ĞÑ•ÎÚîÆ­yÒöVæv–æVW&–ærôUDôäôÔõU2Õ$ôDÔÕtõ$²Ô„äDôdbæÖBà 
