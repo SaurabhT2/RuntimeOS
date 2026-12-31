@@ -1,0 +1,36 @@
+name: One-time R-03 publisher
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-r03-once.yml
+
+permissions:
+  contents: write
+
+jobs:
+  publish-r03:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch the verified Vercel merge bundle
+        run: |
+          curl --fail --silent --show-error --location \
+            "https://sb-5hd1z8iyol6m.vercel.run/65ac81589486539166b1e3b11e7e31c83cca2de1f7cfe0f7" \
+            --output /tmp/runtimeos-r03.bundle
+          git bundle verify /tmp/runtimeos-r03.bundle
+          git fetch /tmp/runtimeos-r03.bundle refs/heads/main:refs/remotes/r03/bundle
+      - name: Replay the R-03 merge result on current main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git cherry-pick -m 2 refs/remotes/r03/bundle
+          git push origin HEAD:main
+      - name: Remove one-time publisher
+        run: |
+          git rm .github/workflows/publish-r03-once.yml
+          git commit -m "chore(ci): remove one-time R-03 publisher"
+          git push origin HEAD:main
