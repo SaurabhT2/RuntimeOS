@@ -148,7 +148,9 @@ describe("credential envelope rotation", () => {
       plaintextKey: "save-failure-secret",
       actor: "test-actor",
     });
-    vi.spyOn(store, "compareAndSwapEncryptedKey").mockRejectedValue(new Error("database unavailable"));
+    vi.spyOn(store, "compareAndSwapEncryptedKey").mockRejectedValue(
+      new Error("database unavailable"),
+    );
 
     provider.currentVersion = "v2";
     await expect(

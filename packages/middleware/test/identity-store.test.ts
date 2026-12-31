@@ -5,10 +5,7 @@ const principalId = "00000000-0000-4000-8000-000000000002";
 const keyId = "00000000-0000-4000-8000-000000000001";
 
 function createStore(query: ReturnType<typeof vi.fn>) {
-  return new PostgresIdentityStore(
-    { query } as unknown as IdentitySqlExecutor,
-    "p".repeat(32),
-  );
+  return new PostgresIdentityStore({ query } as unknown as IdentitySqlExecutor, "p".repeat(32));
 }
 
 describe("PostgresIdentityStore", () => {
@@ -48,7 +45,12 @@ describe("PostgresIdentityStore", () => {
     const query = vi.fn();
     const store = createStore(query);
     await expect(
-      store.grant({ principalId, organizationId: "org-a", role: "member", permission: "inference.execute" }),
+      store.grant({
+        principalId,
+        organizationId: "org-a",
+        role: "member",
+        permission: "inference.execute",
+      }),
     ).rejects.toThrow(/exactly one/);
     await expect(store.grant({ principalId, organizationId: "org-a" })).rejects.toThrow(
       /exactly one/,
@@ -72,7 +74,15 @@ describe("PostgresIdentityStore", () => {
       role: "workspace_admin",
     });
     expect(id).toBe("grant-1");
-    expect(query.mock.calls[0]?.[1]).toEqual([principalId, "workspace_admin", null, "org-a", null, null, null]);
+    expect(query.mock.calls[0]?.[1]).toEqual([
+      principalId,
+      "workspace_admin",
+      null,
+      "org-a",
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("creates a permission grant with workspace, project and expiry scope", async () => {
@@ -88,7 +98,13 @@ describe("PostgresIdentityStore", () => {
     });
     expect(id).toBe("grant-2");
     expect(query.mock.calls[0]?.[1]).toEqual([
-      principalId, null, "inference.execute", "org-a", "ws-a", "project-a", expiresAt,
+      principalId,
+      null,
+      "inference.execute",
+      "org-a",
+      "ws-a",
+      "project-a",
+      expiresAt,
     ]);
   });
 
@@ -119,15 +135,19 @@ describe("PostgresIdentityStore", () => {
 
   it("rejects key issuance when the principal is missing or disabled", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
-    await expect(createStore(query).issueKey({ principalId, audience: "runtimeos" })).rejects.toThrow(
-      /could not be issued/,
-    );
+    await expect(
+      createStore(query).issueKey({ principalId, audience: "runtimeos" }),
+    ).rejects.toThrow(/could not be issued/);
   });
 
   it("rejects malformed keys without querying", async () => {
     const query = vi.fn();
-    await expect(createStore(query).authenticate("not-a-runtimeos-key", "runtimeos")).resolves.toBeNull();
-    await expect(createStore(query).authenticate("rtos_invalid.short", "runtimeos")).resolves.toBeNull();
+    await expect(
+      createStore(query).authenticate("not-a-runtimeos-key", "runtimeos"),
+    ).resolves.toBeNull();
+    await expect(
+      createStore(query).authenticate("rtos_invalid.short", "runtimeos"),
+    ).resolves.toBeNull();
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -140,14 +160,17 @@ describe("PostgresIdentityStore", () => {
   });
 
   it("authenticates a key, updates last-used, and maps active grants", async () => {
-    const query = vi.fn()
+    const query = vi
+      .fn()
       .mockResolvedValueOnce({
-        rows: [{
-          principal_id: principalId,
-          principal_type: "application",
-          display_name: "Build agent",
-          enabled: true,
-        }],
+        rows: [
+          {
+            principal_id: principalId,
+            principal_type: "application",
+            display_name: "Build agent",
+            enabled: true,
+          },
+        ],
       })
       .mockResolvedValueOnce({ rows: [], rowCount: 1 })
       .mockResolvedValueOnce({
@@ -212,7 +235,8 @@ describe("PostgresIdentityStore", () => {
   });
 
   it("revokes an active key and reports when no row was changed", async () => {
-    const query = vi.fn()
+    const query = vi
+      .fn()
       .mockResolvedValueOnce({ rows: [], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
       .mockResolvedValueOnce({ rows: [] });
@@ -223,7 +247,8 @@ describe("PostgresIdentityStore", () => {
   });
 
   it("enables or disables a principal and reports whether it existed", async () => {
-    const query = vi.fn()
+    const query = vi
+      .fn()
       .mockResolvedValueOnce({ rows: [], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
       .mockResolvedValueOnce({ rows: [] });
