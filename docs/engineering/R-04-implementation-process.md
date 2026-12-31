@@ -3,7 +3,7 @@
 **Updated:** 2026-12-31  
 **Repository:** `SaurabhT2/RuntimeOS`  
 **Requirement:** Application/service identity — service principals with immutable IDs, lifecycle and scoped credentials.  
-**Status before CI:** Implemented; awaiting PostgreSQL integration evidence in CI.
+**Status:** VERIFIED — repository-level acceptance passed in GitHub Actions run #328.
 
 ## 1. Initial audit and actual gap
 
@@ -94,4 +94,24 @@ R-04 establishes stable principals, scoped grants and durable credentials. It do
 
 ## 7. CI evidence
 
-Append the exact `main` commit SHA, Actions run number/ID/URL, integration test counts and any remaining caveats after the first CI run containing this implementation completes. Do not mark VERIFIED while the PostgreSQL integration suite is skipped or pending.
+The final evidence is recorded below. Do not remove the distinction between repository-level CI acceptance and a production rollout.
+
+
+## 8. Final CI evidence — 2026-12-31
+
+<badge>VERIFIED — repository acceptance</badge>
+
+- **Final tested main commit:** `b70afede9eb8f32757be31237849d6f74fb97e7e`
+- **GitHub Actions:** [Run #328 / ID 53018478444](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53018478444) — completed successfully against the exact commit above.
+- **Pipeline:** dependency installation, format check, build, model-registry migration, legacy credential-store schema seeding, durable credential migration, durable principal/gateway-credential migration, dependency graph check, lint, typecheck, test with coverage and coverage artifact upload all passed.
+- **PostgreSQL acceptance:** `apps/gateway-server/test/identity-store.integration.test.ts` executed **3/3 tests** against the CI PostgreSQL service. This is real database evidence, not a skipped test or SQL mock.
+- **Redis regression evidence:** middleware shared-state tests **2/2 passed**; reliability shared-state tests **4/4 passed**.
+- **Unrelated skips:** three tests in the separate conformance suite remain skipped. Do not describe the entire repository run as zero-skips.
+
+### CI defect found and corrected
+
+The first R-04 CI run exposed an actual PostgreSQL parameter-inference error in the grant-creation query: nullable role/permission parameters were used in `IS NULL` predicates without explicit types. The query now casts these values to `text`. The corrected query was re-run through the full CI pipeline; run #328 passed.
+
+### Production rollout boundary
+
+Repository acceptance is closed. This CI run does not claim that production principals or credentials were provisioned. Before a production rollout, operators must configure `DATABASE_URL`, a high-entropy `GATEWAY_IDENTITY_PEPPER` and the intended audience, apply the identity migrations, then use the documented `identity:admin` commands to create principals, grants and credentials. Raw API keys must be stored securely at issuance and must not be committed or logged.
