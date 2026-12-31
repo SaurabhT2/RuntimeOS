@@ -12,6 +12,7 @@ import {
   SEED_MODELS,
   type ModelDescriptor,
   type ModelRegistry,
+  type ModelStore,
 } from "@ai-gateway/model-registry";
 import {
   AesGcmEncryptor,
@@ -215,6 +216,8 @@ export interface GatewayApp {
  */
 export interface BootstrapOverrides {
   adapters?: ProviderAdapter[];
+  /** Inject a durable model store from the hosting composition root. */
+  modelStore?: ModelStore;
   modelRegistrySeed?: ModelDescriptor[];
   instrumentationName?: string;
   defaultActor?: string;
@@ -267,6 +270,7 @@ export async function bootstrap(
 
   // --- Model Registry ---------------------------------------------------
   const modelRegistry = new DefaultModelRegistry({
+    store: overrides.modelStore,
     seed: overrides.modelRegistrySeed ?? SEED_MODELS,
   });
 
