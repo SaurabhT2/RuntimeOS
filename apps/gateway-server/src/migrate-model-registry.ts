@@ -5,9 +5,8 @@ import { Pool } from "pg";
 /** Explicit migration entrypoint. Normal gateway startup never mutates schema. */
 async function migrateModelRegistry(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
+  if (!connectionString)
     throw new Error("DATABASE_URL is required to run model-registry migrations.");
-  }
 
   const migrationId = "001_model_registry";
   const migrationPath = fileURLToPath(
@@ -28,10 +27,9 @@ async function migrateModelRegistry(): Promise<void> {
     );
     if (existing.rowCount === 0) {
       await client.query(migrationSql);
-      await client.query(
-        "INSERT INTO runtimeos_schema_migrations (migration_id) VALUES ($1)",
-        [migrationId],
-      );
+      await client.query("INSERT INTO runtimeos_schema_migrations (migration_id) VALUES ($1)", [
+        migrationId,
+      ]);
       console.info(`[gateway-server] applied migration ${migrationId}`);
     } else {
       console.info(`[gateway-server] migration ${migrationId} already applied`);
