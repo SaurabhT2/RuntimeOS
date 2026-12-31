@@ -88,6 +88,35 @@ these locally waste review cycles.
 | Adapter tier          | `providers/*`                                       | 100% pass rate on the shared conformance suite; line coverage is secondary.                   |
 | Thin/composition tier | `orchestrator`, `middleware`, `apps/gateway-server` | Integration coverage of every request-lifecycle node, rather than a line-coverage percentage. |
 
+
+
+### Formatting is mandatory and automatic
+
+Prettier is the repository's single source of truth for formatting. The committed
+`.prettierrc.json` defines the rules; `.editorconfig` defines editor-level
+newline, indentation, and character-encoding defaults. Do not introduce local
+formatting overrides or manually reformat files to a different style.
+
+- **Before committing:** the repository's Git pre-commit hook automatically
+  formats staged, supported files with the pinned workspace Prettier version
+  and re-stages the formatted result. Install dependencies with `pnpm install`
+  to activate the hook; the root `prepare` script configures Git to use
+  `.githooks/`.
+- **Manual formatting:** run `pnpm format` to format the repository, or
+  `pnpm format:staged` to format only staged files.
+- **Before pushing / opening a PR:** run `pnpm format:check`. This is the
+  same read-only check enforced by CI. A formatting failure is a merge blocker;
+  do not bypass it or weaken the Prettier configuration to make a change pass.
+- **Editor setup:** enable format-on-save and select Prettier as the formatter
+  for supported files. Editor settings are convenience only; the Git hook and
+  CI remain authoritative.
+- **If the hook is unavailable or bypassed:** CI's `Format check` remains the
+  final gate. Never claim CI validation until the workflow completes.
+
+The hook is a developer guardrail, not a replacement for CI: contributors may
+intentionally bypass local hooks, so CI must continue to run `pnpm format:check`
+on every push and pull request.
+
 ## Documentation expectations
 
 - **Every PR that adds or changes a public interface updates that
