@@ -72,11 +72,12 @@ export class AuthMiddleware {
     }
     if (
       resourceTenant.organizationId !== context.tenant.organizationId ||
-      (resourceTenant.workspaceId !== undefined &&
-        resourceTenant.workspaceId !== context.tenant.workspaceId) ||
-      (resourceTenant.projectId !== undefined &&
-        resourceTenant.projectId !== context.tenant.projectId) ||
-      (resourceTenant.userId !== undefined && resourceTenant.userId !== context.tenant.userId)
+      (context.role !== "org_admin" &&
+        ((resourceTenant.workspaceId !== undefined &&
+          resourceTenant.workspaceId !== context.tenant.workspaceId) ||
+          (resourceTenant.projectId !== undefined &&
+            resourceTenant.projectId !== context.tenant.projectId) ||
+          (resourceTenant.userId !== undefined && resourceTenant.userId !== context.tenant.userId)))
     ) {
       throw new GatewayError(
         "FORBIDDEN",
