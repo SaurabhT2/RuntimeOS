@@ -429,3 +429,11 @@ Binding choices:
 | Date       | Item(s) | Change                                                                                                                | Branch / commit                                                                                     | Evidence                                                                                                                        | Updated by |
 | ---------- | ------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | 2026-12-31 | R-01    | Wired PostgreSQL model registry into gateway startup; added explicit migration path, fail-closed production startup and process-restart integration test. | main / `d36dfadd4e53ba994215d376eb2f124f30e7da77` | CI run ID `52915843047` passed PostgreSQL 16 migration, separate-process persistence test, full workspace checks and coverage. | ChatGPT    |
+
+## Evidence update — 2026-12-31 (R-01 to R-03)
+
+- **R-01:** Keep AUDIT_REQUIRED. The PostgreSQL 16 integration test executed in Actions run #294 (ID 52915843047), but the R-01 process note still records schema-qualification and production-deployment evidence caveats.
+- **R-02:** Retain VERIFIED for repository acceptance. Actions run #300 passed credential lifecycle, migration, tenant isolation and persistence acceptance tests. Live Vault Transit smoke testing remains an external operational check and must not be claimed without execution evidence.
+- **R-03:** Record VERIFIED on the strength of Actions run #316 (ID 52975976481) at main commit af1afebaf6ffab9e216582700f166fc0cf57c0d8. Redis shared-state integration suites executed and passed (middleware 2/2; reliability 4/4). Three unrelated conformance tests were skipped; repository-wide zero-skips must not be claimed.
+
+Detailed execution strategies and cross-window autonomous operating rules are maintained in docs/engineering/R-01-implementation-process.md, docs/engineering/R-02-implementation-process.md, docs/engineering/R-03-implementation-process.md and docs/engineering/AUTONOMOUS-ROADMAP-WORK-HANDOFF.md.
