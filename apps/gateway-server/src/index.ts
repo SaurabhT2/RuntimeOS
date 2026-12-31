@@ -38,6 +38,7 @@ async function main(): Promise<void> {
   try {
     if (pool) {
       await pool.query("SELECT 1");
+      // Fail before listen if the explicit migration has not been applied.
       await pool.query(
         "SELECT provider_id, model_id, descriptor, revision, updated_at FROM runtimeos_model_registry LIMIT 0",
       );
@@ -56,18 +57,18 @@ async function main(): Promise<void> {
     const app = await bootstrap(serverConfig, { modelStore });
     const server = createHttpServer(app);
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(serverConfig.http.port, serverConfig.http.host, () => {
-      server.removeListener("error", reject);
-      resolve();
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(serverConfig.http.port, serverConfig.http.host, () => {
+        server.removeListener("error", reject);
+        resolve();
+      });
     });
-  });
 
-  app.telemetry.log("info", "gateway_server.started", {
-    host: serverConfig.http.host,
-    port: serverConfig.http.port,
-  });
+    app.telemetry.log("info", "gateway_server.started", {
+      host: serverConfig.http.host,
+      port: serverConfig.http.port,
+    });
 
     registerGracefulShutdown(server, app.telemetry, {
       closeResources: async () => {
