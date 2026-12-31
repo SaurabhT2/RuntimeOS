@@ -48,8 +48,8 @@ export function registerGracefulShutdown(
     forceExitTimer.unref?.();
 
     server.close((error) => {
-      clearTimeout(forceExitTimer);
       if (error) {
+        clearTimeout(forceExitTimer);
         telemetry.log("error", "gateway_server.shutdown.error", {
           signal,
           message: error.message,
@@ -60,9 +60,11 @@ export function registerGracefulShutdown(
       void (async () => {
         try {
           await options.closeResources?.();
+          clearTimeout(forceExitTimer);
           telemetry.log("info", "gateway_server.shutdown.complete", { signal });
           proc.exit(0);
         } catch (cleanupError) {
+          clearTimeout(forceExitTimer);
           telemetry.log("error", "gateway_server.shutdown.cleanup_error", {
             signal,
             message: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
