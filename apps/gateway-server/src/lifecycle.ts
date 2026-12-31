@@ -6,6 +6,8 @@ export interface ShutdownOptions {
   gracePeriodMs?: number;
   /** Injected for tests — defaults to real `process.on`/`process.exit`/`process.removeListener`. */
   process?: Pick<NodeJS.Process, "on" | "exit" | "removeListener">;
+  /** Close external resources after HTTP connections have drained. */
+  closeResources?: () => Promise<void>;
 }
 
 /**
@@ -46,8 +48,8 @@ export function registerGracefulShutdown(
     forceExitTimer.unref?.();
 
     server.close((error) => {
-      clearTimeout(forceExitTimer);
       if (error) {
+        clearTimeout(forceExitTimer);
         telemetry.log("error", "gateway_server.shutdown.error", {
           signal,
           message: error.message,
@@ -55,8 +57,21 @@ export function registerGracefulShutdown(
         proc.exit(1);
         return;
       }
-      telemetry.log("info", "gateway_server.shutdown.complete", { signal });
-      proc.exit(0);
+      void (async () => {
+        try {
+          await options.closeResources?.();
+          clearTimeout(forceExitTimer);
+          telemetry.log("info", "gateway_server.shutdown.complete", { signal });
+          proc.exit(0);
+        } catch (cleanupError) {
+          clearTimeout(forceExitTimer);
+          telemetry.log("error", "gateway_server.shutdown.cleanup_error", {
+            signal,
+            message: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
+          });
+          proc.exit(1);
+        }
+      })();
     });
   };
 

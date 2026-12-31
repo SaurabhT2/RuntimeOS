@@ -48,6 +48,44 @@ describe("registerGracefulShutdown", () => {
     );
   });
 
+  it("closes external resources after the HTTP server drains", async () => {
+    server = createServer((_req, res) => res.end("ok"));
+    await new Promise<void>((resolve) => server?.listen(0, resolve));
+
+    const proc = fakeProcess();
+    const closeResources = vi.fn(async () => undefined);
+    registerGracefulShutdown(server, fakeTelemetry(), {
+      process: proc as never,
+      closeResources,
+    });
+
+    proc.emit("SIGTERM");
+    await vi.waitFor(() => expect(proc.exit).toHaveBeenCalledWith(0));
+    expect(closeResources).toHaveBeenCalledOnce();
+  });
+
+  it("exits 1 when external resource cleanup fails", async () => {
+    server = createServer((_req, res) => res.end("ok"));
+    await new Promise<void>((resolve) => server?.listen(0, resolve));
+
+    const proc = fakeProcess();
+    const telemetry = fakeTelemetry();
+    registerGracefulShutdown(server, telemetry, {
+      process: proc as never,
+      closeResources: async () => {
+        throw new Error("database pool close failed");
+      },
+    });
+
+    proc.emit("SIGTERM");
+    await vi.waitFor(() => expect(proc.exit).toHaveBeenCalledWith(1));
+    expect(telemetry.log).toHaveBeenCalledWith(
+      "error",
+      "gateway_server.shutdown.cleanup_error",
+      expect.objectContaining({ message: "database pool close failed" }),
+    );
+  });
+
   it("closes the server and exits 0 on SIGINT", async () => {
     server = createServer((_req, res) => res.end("ok"));
     await new Promise<void>((resolve) => server?.listen(0, resolve));

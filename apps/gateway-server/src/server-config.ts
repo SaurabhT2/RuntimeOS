@@ -28,6 +28,11 @@ import type { GatewayRuntimeConfig } from "@ai-gateway/gateway-runtime";
  */
 
 export interface GatewayServerConfig extends GatewayRuntimeConfig {
+  modelRegistry: {
+    storage: "memory" | "postgres";
+    databaseUrl?: string;
+    poolMax: number;
+  };
   http: {
     host: string;
     port: number;
@@ -162,7 +167,28 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
     );
   }
 
+  const modelRegistryStorage =
+    env.MODEL_REGISTRY_STORAGE ?? (env.NODE_ENV === "production" ? "postgres" : "memory");
+  if (modelRegistryStorage !== "memory" && modelRegistryStorage !== "postgres") {
+    throw new GatewayServerConfigError('MODEL_REGISTRY_STORAGE must be "memory" or "postgres".');
+  }
+  if (env.NODE_ENV === "production" && modelRegistryStorage !== "postgres") {
+    throw new GatewayServerConfigError(
+      "Production requires MODEL_REGISTRY_STORAGE=postgres; in-memory model storage is not permitted.",
+    );
+  }
+  if (modelRegistryStorage === "postgres" && !env.DATABASE_URL) {
+    throw new GatewayServerConfigError(
+      "DATABASE_URL is required when MODEL_REGISTRY_STORAGE=postgres.",
+    );
+  }
+
   return {
+    modelRegistry: {
+      storage: modelRegistryStorage,
+      databaseUrl: env.DATABASE_URL,
+      poolMax: parsePositiveInt(env.DATABASE_POOL_MAX, 10, "DATABASE_POOL_MAX"),
+    },
     http: { host, port },
     gatewayConfigPath: env.GATEWAY_CONFIG_PATH,
     providerPlatformKeyEnvVars: {

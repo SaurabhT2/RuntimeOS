@@ -20,6 +20,22 @@ jobs:
   lint-typecheck-test-build:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgres://runtimeos:runtimeos@localhost:5432/runtimeos_test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: runtimeos_test
+          POSTGRES_USER: runtimeos
+          POSTGRES_PASSWORD: runtimeos
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U runtimeos -d runtimeos_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,6 +59,9 @@ jobs:
       # the no-cycles / declared-boundaries rules.
       - name: Build
         run: pnpm build
+
+      - name: Apply model registry migration
+        run: pnpm --filter @ai-gateway/gateway-server migrate:model-registry
 
       - name: Dependency graph check (no cycles, boundaries respected)
         run: pnpm graph:check:ci

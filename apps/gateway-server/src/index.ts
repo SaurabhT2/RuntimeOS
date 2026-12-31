@@ -1,4 +1,6 @@
 import { fileURLToPath } from "node:url";
+import { Pool } from "pg";
+import { PostgresModelStore } from "@ai-gateway/model-registry";
 import { bootstrap } from "@ai-gateway/gateway-runtime";
 import { createHttpServer } from "./http/server.js";
 import { registerGracefulShutdown } from "./lifecycle.js";
@@ -26,23 +28,57 @@ async function main(): Promise<void> {
     );
   }
 
-  const app = await bootstrap(serverConfig);
-  const server = createHttpServer(app);
+  const pool =
+    serverConfig.modelRegistry.storage === "postgres"
+      ? new Pool({
+          connectionString: serverConfig.modelRegistry.databaseUrl,
+          max: serverConfig.modelRegistry.poolMax,
+        })
+      : undefined;
+  try {
+    if (pool) {
+      await pool.query("SELECT 1");
+      // Fail before listen if the explicit migration has not been applied.
+      await pool.query(
+        "SELECT provider_id, model_id, descriptor, revision, updated_at FROM runtimeos_model_registry LIMIT 0",
+      );
+    }
+    const modelStore = pool
+      ? new PostgresModelStore({
+          query: async <Row = Record<string, unknown>>(
+            text: string,
+            values?: readonly unknown[],
+          ) => {
+            const result = await pool.query(text, values ? [...values] : undefined);
+            return { rows: result.rows as Row[], rowCount: result.rowCount };
+          },
+        })
+      : undefined;
+    const app = await bootstrap(serverConfig, { modelStore });
+    const server = createHttpServer(app);
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(serverConfig.http.port, serverConfig.http.host, () => {
-      server.removeListener("error", reject);
-      resolve();
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(serverConfig.http.port, serverConfig.http.host, () => {
+        server.removeListener("error", reject);
+        resolve();
+      });
     });
-  });
 
-  app.telemetry.log("info", "gateway_server.started", {
-    host: serverConfig.http.host,
-    port: serverConfig.http.port,
-  });
+    app.telemetry.log("info", "gateway_server.started", {
+      host: serverConfig.http.host,
+      port: serverConfig.http.port,
+    });
 
-  registerGracefulShutdown(server, app.telemetry);
+    registerGracefulShutdown(server, app.telemetry, {
+      closeResources: async () => {
+        await pool?.end();
+      },
+    });
+  } catch (error) {
+    await pool?.end();
+    throw error;
+  }
 }
 
 const isDirectExecution =
