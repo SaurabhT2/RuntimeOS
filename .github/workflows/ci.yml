@@ -19,7 +19,7 @@ env:
 
 jobs:
   format-cleanup:
-    if: github.event_name == 'pull_request' && github.head_ref == 'chore/ci-observability-gates' && github.event.pull_request.head.sha == '24b13b3b8f9e31cfa39b354ae40fea81000829ab'
+    if: github.event_name == 'pull_request' && github.head_ref == 'chore/ci-observability-gates'
     name: Apply repository formatting once
     runs-on: ubuntu-latest
     timeout-minutes: 15
