@@ -93,11 +93,11 @@ export class PostgresIdentityStore {
     const result = await this.db.query<{ grant_id: string }>(
       `INSERT INTO runtimeos_principal_grants
         (principal_id, role, permission, organization_id, workspace_id, project_id, expires_at)
-       SELECT $1::uuid, $2, $3, $4, $5, $6, $7::timestamptz
+       SELECT $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text, $7::timestamptz
        WHERE EXISTS (
          SELECT 1 FROM runtimeos_principals
          WHERE principal_id = $1::uuid AND enabled = true
-           AND (principal_type = 'user' OR ($2 IS NULL AND $3 IS NOT NULL))
+           AND (principal_type = 'user' OR ($2::text IS NULL AND $3::text IS NOT NULL))
        )
        RETURNING grant_id::text`,
       [
