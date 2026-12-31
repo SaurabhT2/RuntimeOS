@@ -27,4 +27,5 @@ export {
   EnvelopeEncryptor,
   PostgresCredentialStore,
   VaultTransitKeyEncryptionProvider,
+  type KeyEncryptionProvider,
 } from "@ai-gateway/credential-resolver";

@@ -7,7 +7,8 @@ import {
   EnvelopeEncryptor,
   PostgresCredentialStore,
   type KeyEncryptionProvider,
-} from "@ai-gateway/credential-resolver";
+  type KeyEncryptionProvider,
+} from "@ai-gateway/gateway-runtime";
 
 const databaseUrl = process.env.DATABASE_URL;
 const wrappingKey = Buffer.alloc(32, 0x5a);
@@ -40,7 +41,7 @@ class IntegrationKeyProvider implements KeyEncryptionProvider {
 const workerSource = `
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { Pool } from "pg";
-import { EnvelopeEncryptor, PostgresCredentialStore } from "@ai-gateway/credential-resolver";
+import { EnvelopeEncryptor, PostgresCredentialStore } from "@ai-gateway/gateway-runtime";
 const key = Buffer.from(process.env.TEST_WRAPPING_KEY, "base64");
 const provider = {
   async wrapKey(dek) {
