@@ -159,10 +159,13 @@ describe("proxyToGateway", () => {
 
   it("aborts the in-flight upstream call when the downstream client disconnects", async () => {
     let upstreamReceivedRequest = false;
-    let upstreamClosed = false;
     let markReceived!: () => void;
+    let markUpstreamClosed!: () => void;
     const received = new Promise<void>((resolve) => {
       markReceived = resolve;
+    });
+    const upstreamClosed = new Promise<void>((resolve) => {
+      markUpstreamClosed = resolve;
     });
     upstream = createServer((_req, res) => {
       upstreamReceivedRequest = true;
@@ -172,8 +175,8 @@ describe("proxyToGateway", () => {
         res.end("{}");
       }, 5000);
       res.on("close", () => {
-        upstreamClosed = true;
         clearTimeout(timer);
+        markUpstreamClosed();
       });
     });
     const upstreamUrl = await listen(upstream);
@@ -193,10 +196,18 @@ describe("proxyToGateway", () => {
     controller.abort();
     await clientRequest;
 
-    // The upstream connection must close promptly instead of waiting for
-    // its five-second response timer.
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(upstreamClosed).toBe(true);
+    // Wait for the server-side close event rather than assuming it is
+    // delivered within an arbitrary 30 ms scheduling window in CI.
+    // The bounded timeout still proves cancellation is prompt relative to
+    // the five-second upstream response timer.
+    await expect(
+      Promise.race([
+        upstreamClosed,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("upstream connection was not closed")), 1000),
+        ),
+      ]),
+    ).resolves.toBeUndefined();
   });
 
   it("defaults to GET when req.method is undefined", async () => {
