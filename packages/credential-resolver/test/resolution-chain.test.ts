@@ -166,6 +166,23 @@ describe("DefaultResolutionChain", () => {
     expect(result?.ttl).toBe(300);
   });
 
+  it("throws CREDENTIAL_INVALID when a resolver returns a malformed credential reference", async () => {
+    const chain = new DefaultResolutionChain({
+      resolvers: [
+        {
+          scope: "user",
+          lookup: async () => "not-a-valid-reference",
+        },
+      ],
+      sources: [new EnvSecretSource()],
+      priority: ["user"],
+    });
+
+    await expect(chain.resolve("groq", tenant)).rejects.toMatchObject({
+      code: "CREDENTIAL_INVALID",
+    });
+  });
+
   it("throws CREDENTIAL_INVALID when no SecretSource is registered for the resolved reference's scheme", async () => {
     const store = new InMemoryCredentialStore();
     await store.put({ scope: "user", provider: "groq", tenant, encryptedKey: "cipher" });
