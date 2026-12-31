@@ -96,7 +96,6 @@ R-04 establishes stable principals, scoped grants and durable credentials. It do
 
 The final evidence is recorded below. Do not remove the distinction between repository-level CI acceptance and a production rollout.
 
-
 ## 8. Final CI evidence — 2026-12-31
 
 <badge>VERIFIED — repository acceptance</badge>
