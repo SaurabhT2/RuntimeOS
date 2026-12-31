@@ -1,4 +1,7 @@
 import type { RedisClientType } from "redis";
+// Redis module generics are invariant; the runtime accepts clients with optional Redis modules.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RedisClient = RedisClientType<any, any, any>;
 /**
  * Health Monitor (architecture §11, verbatim interface; §18.2/§18.3 for how
  * it's consulted during failover-plan assembly).
@@ -176,7 +179,7 @@ redis.call('SET',KEYS[1],cjson.encode(value)); return cjson.encode(value)`;
 
 export class RedisHealthMonitor implements HealthMonitor {
   constructor(
-    private readonly redis: RedisClientType<any, any, any>,
+    private readonly redis: RedisClient,
     private readonly unhealthyAfterConsecutiveFailures = 3,
     private readonly prefix = "runtimeos:provider-health:",
   ) {}

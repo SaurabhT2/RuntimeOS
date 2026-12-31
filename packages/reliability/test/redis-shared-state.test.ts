@@ -1,11 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type RedisClientType } from "redis";
+import type { RedisClientType } from "redis";
+// Redis module generics are invariant; the runtime accepts clients with optional Redis modules.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RedisClient = RedisClientType<any, any, any>;
+import { createClient } from "redis";
 import { RedisCircuitBreaker, RedisHealthMonitor } from "../src/index.js";
 
 const redisUrl = process.env.REDIS_URL;
 describe.skipIf(!redisUrl)("Redis shared reliability state", () => {
-  let a: RedisClientType<any, any, any>;
-  let b: RedisClientType<any, any, any>;
+  let a: RedisClient;
+  let b: RedisClient;
   const prefix = `runtimeos:test:${Date.now()}:`;
   beforeAll(async () => {
     a = createClient({ url: redisUrl! });

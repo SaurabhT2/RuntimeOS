@@ -1,6 +1,9 @@
 import { GatewayError } from "@ai-gateway/core-contracts";
 import type { Telemetry } from "@ai-gateway/telemetry";
 import type { RedisClientType } from "redis";
+// Redis module generics are invariant; the runtime accepts clients with optional Redis modules.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RedisClient = RedisClientType<any, any, any>;
 import type { RateLimitResult, TenantContext } from "./types.js";
 
 interface Bucket {
@@ -17,7 +20,7 @@ export interface RateLimitMiddlewareOptions {
   /** Injected for deterministic tests. Defaults to `Date.now`. */
   now?: () => number;
   /** Shared Redis connection. When supplied, quota consumption is atomic across gateway instances. */
-  redis?: RedisClientType<any, any, any>;
+  redis?: RedisClient;
   keyPrefix?: string;
 }
 
@@ -50,7 +53,7 @@ export class RateLimitMiddleware {
   private readonly windowMs: number;
   private readonly telemetry: Telemetry;
   private readonly now: () => number;
-  private readonly redis?: RedisClientType<any, any, any>;
+  private readonly redis?: RedisClient;
   private readonly keyPrefix: string;
   private readonly buckets = new Map<string, Bucket>();
 

@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import type { ExecuteRequest, ExecuteResponse } from "@ai-gateway/core-contracts";
 import type { Telemetry } from "@ai-gateway/telemetry";
 import type { RedisClientType } from "redis";
+// Redis module generics are invariant; the runtime accepts clients with optional Redis modules.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RedisClient = RedisClientType<any, any, any>;
 
 interface Entry {
   response: ExecuteResponse;
@@ -26,7 +29,7 @@ export interface CacheMiddlewareOptions {
    */
   includeTenantInKey?: boolean;
   /** Shared Redis connection for cross-instance response caching. */
-  redis?: RedisClientType<any, any, any>;
+  redis?: RedisClient;
   keyPrefix?: string;
 }
 
@@ -52,7 +55,7 @@ export class CacheMiddleware {
   private readonly telemetry: Telemetry;
   private readonly now: () => number;
   private readonly includeTenantInKey: boolean;
-  private readonly redis?: RedisClientType<any, any, any>;
+  private readonly redis?: RedisClient;
   private readonly keyPrefix: string;
   private readonly entries = new Map<string, Entry>();
 

@@ -1,4 +1,7 @@
 import type { RedisClientType } from "redis";
+// Redis module generics are invariant; the runtime accepts clients with optional Redis modules.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RedisClient = RedisClientType<any, any, any>;
 /**
  * Circuit Breaker (architecture §18.2): per `(providerId, modelClass)` key,
  * tracks a rolling failure rate and opens the circuit once it crosses a
@@ -223,7 +226,7 @@ end`;
 export class RedisCircuitBreaker implements CircuitBreaker {
   private readonly prefix: string;
   constructor(
-    private readonly redis: RedisClientType<any, any, any>,
+    private readonly redis: RedisClient,
     private readonly options: CircuitBreakerOptions = DEFAULT_CIRCUIT_BREAKER_OPTIONS,
     prefix = "runtimeos:circuit-breaker:",
   ) {
