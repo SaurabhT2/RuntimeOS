@@ -1,10 +1,6 @@
 import type { CredentialScope } from "@ai-gateway/config";
 import type { TenantContext } from "../types.js";
-import type {
-  CredentialRow,
-  RotatableCredentialStore,
-} from "./credential-store.js";
-
+import type { CredentialRow, RotatableCredentialStore } from "./credential-store.js";
 
 /** Structural node-postgres-compatible executor; supplied by the host. */
 export interface CredentialPostgreSqlExecutor {
@@ -21,7 +17,9 @@ export class PostgresCredentialStore implements RotatableCredentialStore {
   async put(input: Omit<CredentialRow, "rowId" | "createdAt">): Promise<CredentialRow> {
     const scopeValue = scopeValueFor(input.scope, input.tenant);
     if (!scopeValue) {
-      throw new RangeError(`Cannot store a "${input.scope}" credential without a non-empty tenant scope.`);
+      throw new RangeError(
+        `Cannot store a "${input.scope}" credential without a non-empty tenant scope.`,
+      );
     }
     const result = await this.db.query<DbCredentialRow>(
       `INSERT INTO runtimeos_credentials
@@ -32,7 +30,14 @@ export class PostgresCredentialStore implements RotatableCredentialStore {
                      encrypted_key = EXCLUDED.encrypted_key,
                      updated_at = now()
        RETURNING row_id, scope, provider, tenant, encrypted_key, created_at`,
-      [input.scope, input.provider, scopeValue, tenantKey(input.tenant), JSON.stringify(input.tenant), input.encryptedKey],
+      [
+        input.scope,
+        input.provider,
+        scopeValue,
+        tenantKey(input.tenant),
+        JSON.stringify(input.tenant),
+        input.encryptedKey,
+      ],
     );
     return mapRow(requiredRow(result.rows[0]));
   }
@@ -78,10 +83,9 @@ export class PostgresCredentialStore implements RotatableCredentialStore {
   }
 
   async delete(rowId: string): Promise<boolean> {
-    const result = await this.db.query(
-      "DELETE FROM runtimeos_credentials WHERE row_id = $1",
-      [rowId],
-    );
+    const result = await this.db.query("DELETE FROM runtimeos_credentials WHERE row_id = $1", [
+      rowId,
+    ]);
     return (result.rowCount ?? 0) === 1;
   }
 }
@@ -110,10 +114,14 @@ function mapRow(row: DbCredentialRow): CredentialRow {
 }
 function scopeValueFor(scope: CredentialScope, tenant: TenantContext): string | null {
   if (scope === "platform") return "platform";
-  const value = scope === "user" ? tenant.userId
-    : scope === "project" ? tenant.projectId
-      : scope === "workspace" ? tenant.workspaceId
-        : tenant.organizationId;
+  const value =
+    scope === "user"
+      ? tenant.userId
+      : scope === "project"
+        ? tenant.projectId
+        : scope === "workspace"
+          ? tenant.workspaceId
+          : tenant.organizationId;
   return typeof value === "string" && value.trim().length > 0 ? value : null;
 }
 

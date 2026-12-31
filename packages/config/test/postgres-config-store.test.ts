@@ -33,9 +33,7 @@ describe("PostgresVersionedConfigStore", () => {
         changeSummary: "approved rollout",
       }),
     ).resolves.toBe("4");
-    expect(String(query.mock.calls[0]?.[0])).toContain(
-      "INSERT INTO runtimeos_config_versions",
-    );
+    expect(String(query.mock.calls[0]?.[0])).toContain("INSERT INTO runtimeos_config_versions");
     expect(query.mock.calls[0]?.[1]).toEqual([
       "gateway",
       JSON.stringify(DEFAULT_GATEWAY_CONFIG),
@@ -107,18 +105,14 @@ describe("PostgresVersionedConfigStore", () => {
 
   it("rejects activation of an unknown version", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
-    await expect(createStore(query).activate("99")).rejects.toThrow(
-      /does not exist/,
-    );
+    await expect(createStore(query).activate("99")).rejects.toThrow(/does not exist/);
   });
 
   it("reads only the active durable version", async () => {
     const payload = { enabled: true };
     const query = vi.fn().mockResolvedValue({ rows: [{ payload }] });
     await expect(createStore(query).read()).resolves.toEqual(payload);
-    expect(String(query.mock.calls[0]?.[0])).toContain(
-      "runtimeos_config_heads",
-    );
+    expect(String(query.mock.calls[0]?.[0])).toContain("runtimeos_config_heads");
   });
 
   it("rejects reads when no active durable configuration exists", async () => {

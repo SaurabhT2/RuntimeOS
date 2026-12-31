@@ -29,4 +29,8 @@ export {
 
 export { SEED_MODELS } from "./seed-data.js";
 
-export { PostgresModelStore, type PostgreSqlExecutor, type PostgreSqlQueryResult } from "./store/postgres-model-store.js";
+export {
+  PostgresModelStore,
+  type PostgreSqlExecutor,
+  type PostgreSqlQueryResult,
+} from "./store/postgres-model-store.js";

@@ -74,9 +74,8 @@ Status legend: **Accepted** decisions are binding architecture choices; implemen
 | ------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | [0000](0000-template.md) | ADR template | The Context / Decision / Consequences / Alternatives template used to write every ADR above. Not a decision record itself. |
 
-
 ## Accepted — 2026-12-30 architecture resolution
 
-| ADR | Title | Binding decision |
-|---|---|---|
+| ADR                                                                   | Title                                                            | Binding decision                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [0036](0036-runtimeos-durable-foundations-identity-and-governance.md) | RuntimeOS Durable Foundations, Identity and Governance Decisions | Selects PostgreSQL as durable system of record, Redis for shared ephemeral state, Vault Transit as reference production key management, stable user/application principals, default-deny tenant-scoped authorization, explicit credential ownership with BYOK-required production default, hard provider/model pin semantics, and versioned/audited runtime configuration. Resolves ADR-0029 through ADR-0032. |

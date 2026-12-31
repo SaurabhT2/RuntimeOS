@@ -41,9 +41,7 @@ export class PostgresVersionedConfigStore implements ConfigSource {
       [this.configKey],
     );
     if (!result.rows[0]) {
-      throw new ConfigError(
-        `No active durable configuration exists for ${this.configKey}.`,
-      );
+      throw new ConfigError(`No active durable configuration exists for ${this.configKey}.`);
     }
     return result.rows[0].payload;
   }
@@ -59,21 +57,14 @@ export class PostgresVersionedConfigStore implements ConfigSource {
     const parsed = gatewayConfigSchema.safeParse(input.payload);
     if (!parsed.success) {
       const issues = parsed.error.issues.map((issue) => issue.message).join("; ");
-      throw new ConfigError(
-        `Candidate configuration failed validation: ${issues}`,
-      );
+      throw new ConfigError(`Candidate configuration failed validation: ${issues}`);
     }
     const result = await this.db.query<{ version: string }>(
       `INSERT INTO runtimeos_config_versions
         (config_key, payload, actor, change_summary)
        VALUES ($1, $2::jsonb, $3, $4)
        RETURNING version::text`,
-      [
-        this.configKey,
-        JSON.stringify(parsed.data),
-        input.actor,
-        input.changeSummary,
-      ],
+      [this.configKey, JSON.stringify(parsed.data), input.actor, input.changeSummary],
     );
     const version = result.rows[0]?.version;
     if (!version) throw new Error("Config version insert returned no version.");
@@ -133,10 +124,7 @@ export class PostgresVersionedConfigStore implements ConfigSource {
       active: row.active,
       actor: row.actor,
       changeSummary: row.change_summary,
-      createdAt:
-        row.created_at instanceof Date
-          ? row.created_at.toISOString()
-          : row.created_at,
+      createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
     }));
   }
 

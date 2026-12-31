@@ -72,8 +72,15 @@ export class PostgresIdentityStore {
        SELECT $1::uuid, $2, $3, $4, $5, $6, $7::timestamptz
        WHERE EXISTS (SELECT 1 FROM runtimeos_principals WHERE principal_id = $1::uuid AND enabled = true)
        RETURNING grant_id::text`,
-      [input.principalId, input.role ?? null, input.permission ?? null, input.organizationId,
-       input.workspaceId ?? null, input.projectId ?? null, input.expiresAt ?? null],
+      [
+        input.principalId,
+        input.role ?? null,
+        input.permission ?? null,
+        input.organizationId,
+        input.workspaceId ?? null,
+        input.projectId ?? null,
+        input.expiresAt ?? null,
+      ],
     );
     const id = result.rows[0]?.grant_id;
     if (!id) throw new Error("Grant could not be created for the principal.");
@@ -107,7 +114,10 @@ export class PostgresIdentityStore {
     const [, keyId, secret] = parsed;
     const verifier = this.verifier(secret!);
     const result = await this.db.query<{
-      principal_id: string; principal_type: PrincipalType; display_name: string; enabled: boolean;
+      principal_id: string;
+      principal_type: PrincipalType;
+      display_name: string;
+      enabled: boolean;
     }>(
       `SELECT p.principal_id::text, p.principal_type, p.display_name, p.enabled
        FROM runtimeos_gateway_keys k
@@ -124,8 +134,12 @@ export class PostgresIdentityStore {
       [keyId],
     );
     const grants = await this.db.query<{
-      grant_id: string; role: PrincipalRole | null; permission: string | null;
-      organization_id: string; workspace_id: string | null; project_id: string | null;
+      grant_id: string;
+      role: PrincipalRole | null;
+      permission: string | null;
+      organization_id: string;
+      workspace_id: string | null;
+      project_id: string | null;
       expires_at: Date | string | null;
     }>(
       `SELECT grant_id::text, role, permission, organization_id, workspace_id, project_id, expires_at
@@ -145,7 +159,8 @@ export class PostgresIdentityStore {
         organizationId: g.organization_id,
         workspaceId: g.workspace_id ?? undefined,
         projectId: g.project_id ?? undefined,
-        expiresAt: g.expires_at instanceof Date ? g.expires_at.toISOString() : g.expires_at ?? undefined,
+        expiresAt:
+          g.expires_at instanceof Date ? g.expires_at.toISOString() : (g.expires_at ?? undefined),
       })),
     };
   }

@@ -8,15 +8,18 @@ describe("PostgresModelStore", () => {
     const store = new PostgresModelStore({ query } as unknown as PostgreSqlExecutor);
     await store.upsert(SEED_MODELS[0]!);
     expect(query).toHaveBeenCalledOnce();
-    expect(String(query.mock.calls[0]?.[0])).toContain("revision = runtimeos_model_registry.revision + 1");
+    expect(String(query.mock.calls[0]?.[0])).toContain(
+      "revision = runtimeos_model_registry.revision + 1",
+    );
     expect(query.mock.calls[0]?.[1]?.[0]).toBe(SEED_MODELS[0]!.providerId);
   });
 
   it("returns validated descriptors and uses composite identity", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [{ descriptor: SEED_MODELS[0] }] });
     const store = new PostgresModelStore({ query } as unknown as PostgreSqlExecutor);
-    await expect(store.get({ providerId: SEED_MODELS[0]!.providerId, modelId: SEED_MODELS[0]!.modelId }))
-      .resolves.toEqual(SEED_MODELS[0]);
+    await expect(
+      store.get({ providerId: SEED_MODELS[0]!.providerId, modelId: SEED_MODELS[0]!.modelId }),
+    ).resolves.toEqual(SEED_MODELS[0]);
   });
 
   it("reports delete outcome from rowCount", async () => {
