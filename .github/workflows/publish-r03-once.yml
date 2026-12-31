@@ -34,3 +34,5 @@ jobs:
           git rm .github/workflows/publish-r03-once.yml
           git commit -m "chore(ci): remove one-time R-03 publisher"
           git push origin HEAD:main
+
+# Trigger publisher after workflow installation.
