@@ -32,6 +32,36 @@
 >
 > **Immediate next action:** inspect the current status and logs for the latest RuntimeOS `main` CI run, compare with the previous failed run, and establish a reproducible green baseline before beginning persistence changes.
 
+## Formatting and validation workflow
+
+RuntimeOS uses the repository-root `.prettierrc.json` as the single formatting
+standard. Do not rely on editor defaults or manually reflow code and Markdown.
+
+Before committing:
+
+1. Install the pinned toolchain with `pnpm install --frozen-lockfile`.
+2. Format the files you changed:
+   `pnpm exec prettier --write path/to/file1 path/to/file2`.
+3. Run the repository-wide formatting gate:
+   `pnpm format:check`.
+4. Run the relevant package checks, then the full CI commands before merging.
+
+For a deliberate repository-wide formatting cleanup, run
+`pnpm format` once from the repository root, inspect the complete diff, and
+commit it separately from functional changes. Then run `pnpm format:check`
+again; a formatter's successful write is not a substitute for the check.
+
+Editor settings should enable format-on-save using the workspace Prettier
+extension and respect `.prettierrc.json`. Avoid competing formatters, local
+configuration overrides, and editor-specific line-ending changes. Keep
+`.prettierignore` limited to generated output, dependencies, coverage, and
+lockfiles; do not exclude source or documentation to make CI pass.
+
+Never bypass or weaken the formatting gate to obtain a green CI result. If CI
+reports formatting failures, use the exact file list from Prettier, format
+those files with the pinned repository version, review the diff, and rerun the
+gate before merging.
+
 A universal AI execution platform: callers describe _what they want done_
 (`task`, content, constraints) and the gateway routes, executes, retries,
 and fails over across providers — without the caller ever naming a
