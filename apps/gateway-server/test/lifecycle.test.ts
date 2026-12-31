@@ -48,6 +48,22 @@ describe("registerGracefulShutdown", () => {
     );
   });
 
+  it("closes external resources after the HTTP server drains", async () => {
+    server = createServer((_req, res) => res.end("ok"));
+    await new Promise<void>((resolve) => server?.listen(0, resolve));
+
+    const proc = fakeProcess();
+    const closeResources = vi.fn(async () => undefined);
+    registerGracefulShutdown(server, fakeTelemetry(), {
+      process: proc as never,
+      closeResources,
+    });
+
+    proc.emit("SIGTERM");
+    await vi.waitFor(() => expect(proc.exit).toHaveBeenCalledWith(0));
+    expect(closeResources).toHaveBeenCalledOnce();
+  });
+
   it("closes the server and exits 0 on SIGINT", async () => {
     server = createServer((_req, res) => res.end("ok"));
     await new Promise<void>((resolve) => server?.listen(0, resolve));
