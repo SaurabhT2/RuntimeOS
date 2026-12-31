@@ -1,5 +1,37 @@
 # AI Gateway (RuntimeOS)
 
+
+> **Current engineering mission — 31 December 2026**
+>
+> RuntimeOS is being completed in a focused, one-week implementation sprint by the user and ChatGPT working together. The goal is a deployable, independently consumable, generic AI runtime platform. This is an execution target, not a claim that the platform is already production-ready. Implementation and validation are tracked separately; no item is complete without code and relevant passing evidence.
+>
+> **Start here when resuming work in a new ChatGPT session**
+>
+> 1. Read this section first, then read [the current-main completion and delivery audit](docs/roadmap/90-percent-completion-plan.md), especially section 9.9, before changing code. The audit records the evidence baseline, actual gaps, and recommended execution order as of 31 December 2026.
+> 2. Inspect the latest GitHub Actions run on `main`. The audit records run #236 as failed with an unknown cause and run #237 as queued at the time of the audit. Check their current state; do not assume either result.
+> 3. Continue from the latest `main` commit and the committed audit. Do not repeat repository discovery or recreate the audit unless new evidence requires it.
+> 4. Work in dependency order: CI baseline; PostgreSQL schema/migrations and durable-store wiring; identity and authorization; Vault/key management; Redis/shared state; inference/runtime governance; telemetry and consumer contracts; end-to-end validation.
+> 5. After each vertical slice, run the narrow tests first, then relevant package and repository checks. Record exact commands, outcomes, commit SHA and remaining gaps in the canonical roadmap/audit. Commit only evidence-backed changes.
+>
+> **Architecture boundaries**
+>
+> - RuntimeOS is a generic, product-agnostic platform. It must not become a subsystem of BrandOS, IntelligenceOS or Meeting Intelligence, and must not absorb their business-specific logic.
+> - BrandOS, IntelligenceOS and Meeting Intelligence are independent consumers through stable, versioned contracts. RuntimeOS core completion and consumer acceptance are tracked separately.
+> - PostgreSQL is the canonical durable store; Redis provides cross-instance shared state; Vault Transit provides production key wrapping. Production composition must fail closed when required durable services or key-management dependencies are unavailable.
+> - Keep tenant isolation, principal identity, action/resource authorization, credential ownership and auditability as platform guarantees—not optional conventions.
+> - Do not apply migrations to shared or production databases, change infrastructure, incur paid services, or perform destructive operations without explicit user approval. Do not expose secrets in logs, commits or reports.
+>
+> **Working agreement and evidence rules**
+>
+> - ChatGPT drives code/repository analysis, implementation, tests, CI diagnosis, documentation and commits wherever available. The user supplies approvals, infrastructure access/configuration and performs environment-only acceptance steps when necessary.
+> - Maintain one source of truth: `docs/roadmap/90-percent-completion-plan.md` and its current-main evidence audit. Update it as implementation and validation evidence changes.
+> - Never equate a test file with a passing test, an adapter with production wiring, or a successful build with production readiness. Mark implementation and validation independently.
+> - Avoid hit-and-try changes. Diagnose failures from logs and reproducible evidence, identify the root cause, make the smallest coherent fix, and rerun the relevant regression set.
+> - Keep commits small and descriptive. Do not force-push or overwrite concurrent work.
+> - The seven-day target is aggressive. Report blockers and external dependencies honestly; do not lower acceptance criteria to meet the date.
+>
+> **Immediate next action:** inspect the current status and logs for the latest RuntimeOS `main` CI run, compare with the previous failed run, and establish a reproducible green baseline before beginning persistence changes.
+
 A universal AI execution platform: callers describe _what they want done_
 (`task`, content, constraints) and the gateway routes, executes, retries,
 and fails over across providers — without the caller ever naming a
