@@ -50,7 +50,10 @@ describe("handleExecuteStream error-event cancellation", () => {
     });
 
     const app = {
-      auth: { authenticate: () => ({ tenant: { organizationId: "org-1" } }) },
+      auth: {
+        authenticate: () => ({ tenant: { organizationId: "org-1" } }),
+        authorize: () => {},
+      },
       rateLimit: { checkOrThrow: () => {} },
       orchestrator: {
         cancel,
@@ -92,7 +95,10 @@ describe("handleExecuteStream error-event cancellation", () => {
   it("ignores an error event whose message is not 'aborted'", async () => {
     const cancel = vi.fn();
     const app = {
-      auth: { authenticate: () => ({ tenant: { organizationId: "org-1" } }) },
+      auth: {
+        authenticate: () => ({ tenant: { organizationId: "org-1" } }),
+        authorize: () => {},
+      },
       rateLimit: { checkOrThrow: () => {} },
       orchestrator: {
         cancel,
