@@ -170,6 +170,7 @@ A skipped integration test is not a pass.
 ## 8. End-of-session report
 
 Report:
+
 1. Requirement(s) closed and exact status.
 2. Main commit SHA and PR URL.
 3. CI run number, run ID and URL; identify the tested SHA.
