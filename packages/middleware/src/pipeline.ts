@@ -44,4 +44,8 @@ export class MiddlewarePipeline {
     const cached = await this.cache.get(effectiveRequest);
     if (cached) return cached;
 
-  ¶»§q«^
+    const response = await downstream(effectiveRequest, auth);
+    await this.cache.set(effectiveRequest, response);
+    return response;
+  }
+}

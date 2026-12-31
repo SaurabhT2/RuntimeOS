@@ -35,4 +35,12 @@ export async function handleExecutePipeline(
     app.auth.authorize(auth, "inference.execute", tenant);
     await app.rateLimit.checkOrThrow(tenant);
 
-    ¶»§q«^
+    const result = await app.pipelineOrchestrator.executePipeline({
+      ...pipeline,
+      tenant,
+    });
+    sendJson(res, 200, serializePipelineResult(result));
+  } catch (error) {
+    sendError(res, error);
+  }
+}

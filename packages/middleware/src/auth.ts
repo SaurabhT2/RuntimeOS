@@ -33,4 +33,176 @@ export class AuthMiddleware {
       );
     }
     if (!apiKey) this.invalidCredential("missing_key", "No API key was supplied.");
- ¶»§q«^
+    const record = this.byKey.get(apiKey);
+    if (!record) this.invalidCredential("unknown_key", "The supplied API key is not recognized.");
+    this.telemetry.recordMetric("middleware.auth.success", 1, {
+      organizationId: record.tenant.organizationId,
+    });
+    return { tenant: record.tenant, role: record.role, keyId: maskKey(apiKey) };
+  }
+
+  /**
+   * Durable authentication is authoritative whenever an identity store is
+   * configured. The request tenant is used only to select one unambiguous
+   * principal grant; it never supplies or expands the resulting scope.
+   */
+  async authenticateAsync(
+    apiKey: string | undefined,
+    requestedTenant?: TenantContext,
+  ): Promise<AuthContext> {
+    if (!this.identityStore) return this.authenticate(apiKey);
+    if (!apiKey) this.invalidCredential("missing_key", "No API key was supplied.");
+    if (!requestedTenant?.organizationId) {
+      this.invalidCredential("missing_tenant_assertion", "An organization scope is required.");
+    }
+    const principal = await this.identityStore.authenticate(apiKey, this.audience);
+    if (!principal)
+      this.invalidCredential("unknown_key", "The supplied API key is not recognized.");
+    const matchingGrants = principal.grants.filter((grant) =>
+      grantMatchesAssertion(principal, grant, requestedTenant),
+    );
+    const scopes = new Map(
+      matchingGrants.map((grant) => [
+        `${grant.organizationId}\u0000${grant.workspaceId ?? ""}\u0000${grant.projectId ?? ""}`,
+        grant,
+      ]),
+    );
+    if (scopes.size !== 1) {
+      this.telemetry.recordMetric("middleware.auth.failure", 1, {
+        reason: scopes.size === 0 ? "no_matching_grant" : "ambiguous_grant",
+      });
+      throw new GatewayError(
+        "CREDENTIAL_INVALID",
+        "The credential has no unambiguous grant for the requested scope.",
+        false,
+      );
+    }
+    const selected = [...scopes.values()][0]!;
+    const grantsAtScope = matchingGrants.filter(
+      (grant) =>
+        grant.organizationId === selected.organizationId &&
+        grant.workspaceId === selected.workspaceId &&
+        grant.projectId === selected.projectId,
+    );
+    const roles = [...new Set(grantsAtScope.flatMap((grant) => (grant.role ? [grant.role] : [])))];
+    if (roles.length > 1) {
+      this.telemetry.recordMetric("middleware.auth.failure", 1, { reason: "ambiguous_role" });
+      throw new GatewayError(
+        "CREDENTIAL_INVALID",
+        "The principal has conflicting role grants for this scope.",
+        false,
+      );
+    }
+    const tenant: TenantContext = {
+      organizationId: selected.organizationId,
+      ...(selected.workspaceId ? { workspaceId: selected.workspaceId } : {}),
+      ...(selected.projectId ? { projectId: selected.projectId } : {}),
+      ...(principal.principalType === "user" ? { userId: principal.principalId } : {}),
+    };
+    const permissions = [
+      ...new Set(grantsAtScope.flatMap((grant) => (grant.permission ? [grant.permission] : []))),
+    ];
+    this.telemetry.recordMetric("middleware.auth.success", 1, {
+      organizationId: tenant.organizationId,
+      principalType: principal.principalType,
+    });
+    return {
+      tenant,
+      role: roles[0],
+      principalId: principal.principalId,
+      principalType: principal.principalType,
+      permissions,
+      keyId: principal.keyId,
+    };
+  }
+
+  /** Default-deny authorization for currently exposed inference operations. */
+  authorize(context: AuthContext, action: string, resourceTenant: TenantContext): void {
+    if (action !== "inference.execute") {
+      throw new GatewayError("FORBIDDEN", "The requested action is not authorized.", false);
+    }
+    if (context.principalType === "application") {
+      if (!context.permissions?.includes(action)) {
+        throw new GatewayError(
+          "FORBIDDEN",
+          "The application principal lacks the required permission.",
+          false,
+        );
+      }
+      if (!sameScope(context.tenant, resourceTenant)) {
+        throw new GatewayError(
+          "FORBIDDEN",
+          "The requested resource is outside the authenticated scope.",
+          false,
+        );
+      }
+      return;
+    }
+    if (
+      resourceTenant.organizationId !== context.tenant.organizationId ||
+      (context.role !== "org_admin" &&
+        ((resourceTenant.workspaceId !== undefined &&
+          resourceTenant.workspaceId !== context.tenant.workspaceId) ||
+          (resourceTenant.projectId !== undefined &&
+            resourceTenant.projectId !== context.tenant.projectId) ||
+          (resourceTenant.userId !== undefined && resourceTenant.userId !== context.tenant.userId)))
+    ) {
+      throw new GatewayError(
+        "FORBIDDEN",
+        "The requested resource is outside the authenticated scope.",
+        false,
+      );
+    }
+    switch (context.role) {
+      case "org_admin":
+        return;
+      case "workspace_admin":
+      case "member":
+        if (
+          context.tenant.workspaceId &&
+          resourceTenant.workspaceId === context.tenant.workspaceId &&
+          (!context.tenant.projectId || resourceTenant.projectId === context.tenant.projectId)
+        ) {
+          return;
+        }
+        break;
+      default:
+        break;
+    }
+    throw new GatewayError("FORBIDDEN", "The requested action is not authorized.", false);
+  }
+
+  private invalidCredential(reason: string, message: string): never {
+    this.telemetry.recordMetric("middleware.auth.failure", 1, { reason });
+    throw new GatewayError("CREDENTIAL_INVALID", message, false);
+  }
+}
+
+function grantMatchesAssertion(
+  principal: AuthenticatedPrincipalRecord,
+  grant: AuthenticatedPrincipalRecord["grants"][number],
+  requested: TenantContext,
+): boolean {
+  if (grant.organizationId !== requested.organizationId) return false;
+  if (requested.workspaceId !== undefined && grant.workspaceId !== requested.workspaceId)
+    return false;
+  if (requested.projectId !== undefined && grant.projectId !== requested.projectId) return false;
+  if (requested.userId !== undefined) {
+    if (principal.principalType !== "user" || requested.userId !== principal.principalId)
+      return false;
+  }
+  return true;
+}
+
+function sameScope(left: TenantContext, right: TenantContext): boolean {
+  return (
+    left.organizationId === right.organizationId &&
+    left.workspaceId === right.workspaceId &&
+    left.projectId === right.projectId &&
+    left.userId === right.userId
+  );
+}
+
+function maskKey(apiKey: string): string {
+  return apiKey.length <= 8 ? "****" : `${apiKey.slice(0, 4)}...${apiKey.slice(-4)}`;
+}

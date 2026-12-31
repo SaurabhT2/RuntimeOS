@@ -31,4 +31,165 @@ The named sandbox is persistent, but sessions can stop or expire. Resume it when
 needed. GitHub is the durable source of truth. Publish important work; do not
 rely only on a sandbox snapshot.
 
-## 2.���q�^
+## 2. Existing process records
+
+- R-01: docs/engineering/R-01-implementation-process.md — PostgreSQL model
+  registry, implementation sequence, CI corrections, merge evidence and
+  hosted-workspace publication recovery.
+- R-02: docs/engineering/R-02-implementation-process.md — durable credential
+  store, production encryption policy, schema migration and validation procedure.
+- R-03: docs/engineering/R-03-implementation-process.md — Redis shared state,
+  environment-propagation root cause, corrective commits and executed test
+  evidence.
+
+These records are mandatory reading. Reuse their patterns, but verify current
+source and CI rather than copying historical assumptions blindly.
+
+## 3. Consolidated R-01/R-02/R-03 position
+
+### R-01 — Durable model registry
+
+- PR #11, merge commit
+  d36dfadd4e53ba994215d376eb2f124f30e7da77.
+- Actions run #294, ID 52915843047, passed, including executed PostgreSQL 16
+  integration testing.
+- State: implemented; validation is not fully closed.
+- Caveat: the R-01 process note records schema-qualification and
+  production-deployment evidence gaps. Do not mark VERIFIED until closed.
+
+### R-02 — Durable credential store
+
+- Implementation commit cbcaa25; Actions run #300 passed.
+- Evidence covers encrypted persistence, tenant isolation, compare-and-swap
+  rotation, expiry, revocation, migration/legacy preservation and
+  separate-process persistence.
+- State: VERIFIED for repository acceptance criteria.
+- Caveat: live Vault Transit smoke testing is an external operational check.
+  Never claim it ran without endpoint-backed evidence.
+
+### R-03 — Shared distributed state
+
+- Final implementation commit af1afebaf6ffab9e216582700f166fc0cf57c0d8.
+- Actions run #316, ID 52975976481, passed.
+- Redis shared-state suites: middleware 2/2 and reliability 4/4 passed.
+- State: implemented and CI-passed.
+- Three unrelated conformance tests were skipped. Do not claim zero skips
+  repository-wide.
+
+## 4. Autonomous execution contract
+
+The agent owns the engineering loop. Do not ask the user which file to inspect,
+which command to run, how to debug a normal CI failure, or to perform routine
+shell/GitHub operations that connected tools can perform. Do not wait for
+step-by-step direction when autonomous roadmap execution is in scope.
+
+For each open requirement:
+
+1. **Discover:** Read canonical acceptance criteria and inspect implementation,
+   composition roots, configuration, migrations, tests, CI workflow and Git
+   history.
+2. **Plan:** Identify the actual acceptance gap, likely root cause, affected
+   files, dependencies, risks and a targeted test strategy. Prefer
+   evidence-based fixes over speculative trial-and-error.
+3. **Implement:** Complete code, schema, configuration, tests and docs
+   end-to-end. Preserve architecture and backwards compatibility unless
+   acceptance requires a change.
+4. **Validate:** Run focused tests first, then format, dependency graph, build,
+   lint, typecheck and full coverage/CI as appropriate. Exercise real
+   service-backed tests with required services and environment variables.
+5. **Diagnose:** Read relevant logs, isolate the failing layer and fix root
+   cause. Do not weaken assertions, thresholds, tenant isolation or acceptance
+   criteria just to make CI green.
+6. **Prove closure:** Re-run affected tests and full CI after the final code
+   change. Inspect job steps and test counts to prove critical tests executed,
+   rather than skipped.
+7. **Publish:** Commit coherent changes, push/merge to main under repository
+   policy, and verify the exact published SHA and successful Actions run. A
+   local commit is not completion.
+8. **Update records:** Update the requirement process note, roadmap status and
+   dated evidence trail with exact SHA, PR, workflow run number/ID, tests,
+   counts and remaining caveats.
+9. **Continue:** Move to the next open requirement without waiting for the user
+   to say “continue” when autonomous execution is in scope. Reassess
+   dependencies and do not close dependent work prematurely.
+
+## 5. Evidence and status discipline
+
+- **Planned:** no implementation evidence.
+- **In progress:** implementation incomplete or changing.
+- **Implemented:** source, configuration or migration exists, but required
+  validation is incomplete.
+- **Validated:** relevant acceptance tests executed and passed; identify any
+  untested criteria.
+- **VERIFIED / closed:** every repository-level acceptance criterion has
+  executed evidence and the roadmap closure rule is met.
+- **Blocked (external):** use only for a concrete unavailable dependency, such
+  as a required production Vault endpoint or credential. Continue all
+  independent work and state exactly what is missing and why existing
+  connected tools cannot obtain it. Ordinary engineering uncertainty is not a
+  user blocker.
+
+A green workflow summary is insufficient. Confirm tested commit, job steps,
+test names/counts, service health, environment propagation, migrations and
+artifacts. Distinguish unit, integration, skipped, local and CI tests. Do not
+claim production deployment or live external-system validation based only on
+disposable CI infrastructure.
+
+## 6. Validation baseline
+
+Run focused package tests first, then the repository scripts:
+
+    pnpm format:check
+    pnpm graph:check:ci
+    pnpm build
+    pnpm lint
+    pnpm typecheck
+    pnpm test:coverage
+
+For PostgreSQL, Redis or Vault-backed tests, confirm the service is provisioned
+and healthy and that the connection environment reaches the package process.
+A skipped integration test is not a pass.
+
+## 7. Guardrails
+
+- Follow RuntimeOS architecture and dependency boundaries; inspect source
+  before introducing abstractions.
+- Preserve tenant isolation, secret handling, encryption, migration safety,
+  concurrency semantics and failure behavior.
+- Never expose credentials, tokens, private keys or secret environment values
+  in logs, commits or reports.
+- Do not run destructive production migrations, delete data, revoke credentials
+  or perform irreversible actions without required authorization. Prefer
+  disposable CI/test infrastructure.
+- Never invent evidence. If a test did not execute, say so and fix the reason
+  where possible.
+- Do not repeatedly rerun unchanged failures. Extract the failure, trace root
+  cause, make a targeted correction, then rerun.
+- Avoid broad unrelated refactors while closing a requirement.
+
+## 8. End-of-session report
+
+Report:
+
+1. Requirement(s) closed and exact status.
+2. Main commit SHA and PR URL.
+3. CI run number, run ID and URL; identify the tested SHA.
+4. Key test suites and executed/pass/skip counts.
+5. Remaining gaps, external blockers or none.
+6. Process note and roadmap files updated.
+7. Next requirement autonomously selected and its dependency/reason, unless
+   the programme scope is complete.
+
+The user should not have to reconstruct the work or repeat the strategy in
+another window. Keep this handoff and the per-requirement process notes current
+after every meaningful completion.
+
+## R-04 — Application/service identity (current implementation)
+
+- The prior audit found an existing PostgreSQL principal store that was not connected to the live `AuthMiddleware`/`bootstrap()` path. Do not repeat that audit or treat SQL mocks as runtime proof.
+- R-04 now wires durable identity through the shared middleware pipeline, streaming and pipeline execution routes, gateway-server and Vercel adapter.
+- Application principals use immutable UUID IDs, explicit tenant-scoped permission grants, HMAC-verifier-backed audience-bound keys, expiry, revocation, last-used tracking and principal enable/disable.
+- Production rejects `GATEWAY_API_KEYS_JSON`; configure `DATABASE_URL` and a stable `GATEWAY_IDENTITY_PEPPER` (at least 32 UTF-8 bytes). Apply `pnpm --filter @ai-gateway/gateway-server migrate:identities` before startup.
+- Operator provisioning and lifecycle commands are provided by `pnpm --filter @ai-gateway/gateway-server identity:admin`; see the R-04 process note for safe key overlap/rotation.
+- Read `docs/engineering/R-04-implementation-process.md` before changing or validating this area. Its PostgreSQL integration suite must execute in CI; a skipped suite is not acceptance evidence.
+- R-04 does not close the full R-05 RBAC action/resource matrix or R-06 cross-tenant policy suite. Continue those separately after recording R-04's exact CI evidence.

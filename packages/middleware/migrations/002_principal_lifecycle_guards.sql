@@ -40,4 +40,13 @@ BEGIN
     RAISE EXCEPTION 'principal does not exist' USING ERRCODE = '23503';
   END IF;
   IF principal_kind = 'application' AND (NEW.role IS NOT NULL OR NEW.permission IS NULL) THEN
-¶»§q«^
+    RAISE EXCEPTION 'application principals require explicit permission grants' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS runtimeos_principal_grant_type_guard ON runtimeos_principal_grants;
+CREATE TRIGGER runtimeos_principal_grant_type_guard
+  BEFORE INSERT OR UPDATE ON runtimeos_principal_grants
+  FOR EACH ROW EXECUTE FUNCTION runtimeos_guard_principal_grant_type();

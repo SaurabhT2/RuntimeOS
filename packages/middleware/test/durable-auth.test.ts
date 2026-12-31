@@ -39,4 +39,89 @@ describe("AuthMiddleware durable service identity", () => {
     expect(context).toMatchObject({
       principalId: principal.principalId,
       principalType: "application",
-      key¶»§q«^
+      keyId: principal.keyId,
+      tenant: {
+        organizationId: "org-r04",
+        workspaceId: "workspace-r04",
+        projectId: "project-r04",
+      },
+      permissions: ["inference.execute"],
+    });
+    expect(context.tenant.userId).toBeUndefined();
+    expect(() => auth.authorize(context, "inference.execute", context.tenant)).not.toThrow();
+  });
+
+  it("does not fall back to environment keys when durable identity is configured", async () => {
+    const identityStore = { authenticate: vi.fn().mockResolvedValue(null) };
+    const auth = new AuthMiddleware({
+      keys: [{ apiKey, tenant: { organizationId: "org-r04" }, role: "org_admin" }],
+      telemetry: fakeTelemetry(),
+      identityStore,
+    });
+    await expect(
+      auth.authenticateAsync(apiKey, { organizationId: "org-r04" }),
+    ).rejects.toMatchObject({
+      code: "CREDENTIAL_INVALID",
+    });
+    expect(() => auth.authenticate(apiKey)).toThrowError(
+      /asynchronous principal authentication is required/,
+    );
+  });
+
+  it("fails closed when a tenant assertion matches multiple grants", async () => {
+    const identityStore = {
+      authenticate: vi.fn().mockResolvedValue({
+        ...principal,
+        grants: [
+          principal.grants[0],
+          {
+            ...principal.grants[0],
+            grantId: "44444444-4444-4444-8444-444444444444",
+            workspaceId: "workspace-other",
+          },
+        ],
+      }),
+    };
+    const auth = new AuthMiddleware({ keys: [], telemetry: fakeTelemetry(), identityStore });
+    await expect(
+      auth.authenticateAsync(apiKey, { organizationId: "org-r04" }),
+    ).rejects.toMatchObject({
+      code: "CREDENTIAL_INVALID",
+    });
+  });
+
+  it("does not accept caller-supplied human identity for an application principal", async () => {
+    const auth = new AuthMiddleware({
+      keys: [],
+      telemetry: fakeTelemetry(),
+      identityStore: { authenticate: vi.fn().mockResolvedValue(principal) },
+    });
+    await expect(
+      auth.authenticateAsync(apiKey, {
+        organizationId: "org-r04",
+        workspaceId: "workspace-r04",
+        projectId: "project-r04",
+        userId: "human-user-assertion",
+      }),
+    ).rejects.toMatchObject({ code: "CREDENTIAL_INVALID" });
+  });
+
+  it("requires explicit inference.execute permission for an application principal", async () => {
+    const auth = new AuthMiddleware({
+      keys: [],
+      telemetry: fakeTelemetry(),
+      identityStore: {
+        authenticate: vi.fn().mockResolvedValue({
+          ...principal,
+          grants: [{ ...principal.grants[0], permission: "usage.read" }],
+        }),
+      },
+    });
+    const context = await auth.authenticateAsync(apiKey, {
+      organizationId: "org-r04",
+      workspaceId: "workspace-r04",
+      projectId: "project-r04",
+    });
+    expect(() => auth.authorize(context, "inference.execute", context.tenant)).toThrow();
+  });
+});

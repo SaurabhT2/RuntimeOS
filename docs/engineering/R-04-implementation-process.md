@@ -16,4 +16,82 @@ The acceptance target was to connect the durable identity model to every executi
 ### Principal and grant identity
 
 - Principal IDs are database-generated UUIDs. Migration `002_principal_lifecycle_guards.sql` prevents updates to both `principal_id` and `principal_type`.
-- User and application principals remain distinct. Application principals cannot receive human role grants; they require explicit permission grant¶»§q«^
+- User and application principals remain distinct. Application principals cannot receive human role grants; they require explicit permission grants.
+- Grants are scoped to organization and optionally workspace/project. Project grants require a workspace. Grants support expiry and soft revocation (`revoked_at`, `revoked_by`).
+- Principal lifecycle supports enable/disable. Disabled principals cannot authenticate or receive new keys.
+
+### Credential lifecycle and storage
+
+- Gateway credentials use the `rtos_<uuid>.<random-secret>` format. The secret is generated from 32 random bytes and returned only once at issuance.
+- PostgreSQL stores an HMAC-SHA-256 verifier keyed by `GATEWAY_IDENTITY_PEPPER`, not the raw key. Production requires a pepper of at least 32 UTF-8 bytes.
+- Credentials are audience-bound, expiring, individually revocable and tracked with `last_used_at`.
+- Multiple active keys may coexist for zero-downtime rotation: issue a replacement, deploy it to the client, verify, then revoke the old key.
+- Grant revocation, key revocation and principal disablement are read from PostgreSQL on each authentication. No process-local identity cache can keep a revoked credential valid on another instance.
+
+### Runtime authentication wiring
+
+- `AuthMiddleware.authenticateAsync()` uses the durable store whenever injected. It does not fall back to environment-configured keys if the durable store rejects a key.
+- The request tenant is only an assertion used to select one unambiguous grant. It cannot create or widen a grant. No match or multiple distinct matching scopes fails closed.
+- The resulting `AuthContext` carries the stable principal ID/type, actual key ID, selected tenant scope and explicit permissions. Application principals have no synthetic human `userId` and must hold `inference.execute` to invoke the current inference operation.
+- The regular execution middleware pipeline, streaming execution route and pipeline execution route now await durable authentication.
+- `gateway-server` and `vercel-adapter` both inject the same PostgreSQL identity-store implementation through `gateway-runtime` bootstrap. Both fail startup/bootstrap if the durable identity tables are missing.
+
+### Production configuration and operator path
+
+- `IDENTITY_STORE_STORAGE` defaults to `postgres` in production and `bootstrap` outside production.
+- Production requires `DATABASE_URL` and `GATEWAY_IDENTITY_PEPPER`; `GATEWAY_API_KEYS_JSON` is rejected in PostgreSQL identity mode. Environment key maps remain local/test bootstrap only.
+- Explicit migration command: `pnpm --filter @ai-gateway/gateway-server migrate:identities`.
+- Operator command: `pnpm --filter @ai-gateway/gateway-server identity:admin`.
+- `identity:admin` supports `create-application`, `issue-key`, `grant-permission`, `revoke-key`, `revoke-grant` and `set-enabled`. Raw API keys are printed only on create/issue and must be captured by the operator as a one-time secret.
+
+## 3. Validation strategy
+
+Do not close R-04 based on SQL-mock tests alone. The acceptance proof must include:
+
+1. Unit tests for durable authentication, strict grant selection, no legacy fallback and explicit application permission checks.
+2. A middleware-pipeline test proving the actual pipeline calls durable authentication and passes the principal identity downstream.
+3. PostgreSQL integration tests against the CI PostgreSQL 16 service, after the identity migrations have run. The tests use two store instances against the same database to prove cross-instance revocation/disable behavior.
+4. Evidence for immutable principal IDs, one-way key verifier persistence, audience, last-used tracking, key overlap, expiry, revocation, grant revocation and principal enable/disable.
+5. Full repository format, dependency graph, build, lint, typecheck and coverage CI. Inspect the integration test output and verify it executed rather than skipped.
+
+## 4. Files changed for R-04
+
+- `packages/middleware/src/identity-store.ts`
+- `packages/middleware/src/auth.ts`
+- `packages/middleware/src/types.ts`
+- `packages/middleware/src/pipeline.ts`
+- `packages/middleware/src/index.ts`
+- `packages/middleware/migrations/002_principal_lifecycle_guards.sql`
+- `packages/middleware/test/durable-auth.test.ts`
+- `packages/middleware/test/pipeline.test.ts`
+- `apps/gateway-server/src/index.ts`
+- `apps/gateway-server/src/server-config.ts`
+- `apps/gateway-server/src/migrate-identities.ts`
+- `apps/gateway-server/src/manage-identity.ts`
+- `apps/gateway-server/test/identity-store.integration.test.ts`
+- `apps/gateway-server/test/server-config.test.ts`
+- `apps/vercel-adapter/src/runtime.ts`
+- `apps/vercel-adapter/src/vercel-config.ts`
+- `apps/vercel-adapter/package.json` and lockfile
+- `.github/workflows/ci.yml`
+- `packages/gateway-runtime/src/bootstrap.ts`
+
+## 5. Reusable execution sequence for future requirements
+
+1. Read the requirement row, related ADRs and current code before changing anything.
+2. Distinguish an existing but unwired abstraction from a missing implementation. Trace the real request path from host composition root through bootstrap, middleware and routes.
+3. Trace secrets and lifecycle state end-to-end. Verify where raw material is generated, stored, loaded, revoked and observed by multiple instances.
+4. Add database invariants in migrations, not only application-level checks, for properties such as immutable identity and principal-type constraints.
+5. Wire every host that constructs the shared runtime. Keep shared business behavior in the common package and database connection ownership in host composition roots.
+6. Fail closed in production; do not silently fall back to local maps when durable identity is unavailable.
+7. Test the real database and cross-instance behavior. Use unit mocks only for fast branch coverage, never as a substitute for service-backed acceptance.
+8. Run focused tests, then full repository CI. Read test counts and skip reasons.
+9. Publish the exact tested commit to `main`, record the CI run and test counts, and update this note plus the roadmap.
+
+## 6. Scope boundary
+
+R-04 establishes stable principals, scoped grants and durable credentials. It does not claim completion of the full action/resource authorization matrix, delegation model or cross-tenant policy suite; those remain in the dependent R-05/R-06 work. Application execution currently requires the explicit `inference.execute` permission. Do not describe this as completion of all RBAC.
+
+## 7. CI evidence
+
+Append the exact `main` commit SHA, Actions run number/ID/URL, integration test counts and any remaining caveats after the first CI run containing this implementation completes. Do not mark VERIFIED while the PostgreSQL integration suite is skipped or pending.

@@ -36,4 +36,40 @@ export async function handleExecuteStream(
     res.writeHead(200, {
       "content-type": "text/event-stream; charset=utf-8",
       "cache-control": "no-cache, no-transform",
-      connection: "keep-al¶»§q«^
+      connection: "keep-alive",
+    });
+    res.flushHeaders?.();
+
+    const activeRequestId = requestId;
+    let cancelled = false;
+    const onClose = () => {
+      if (cancelled) return;
+      cancelled = true;
+      app.orchestrator.cancel(activeRequestId);
+    };
+    const onError = (error: Error) => {
+      if (error.message === "aborted") onClose();
+    };
+    req.on("close", onClose);
+    req.on("error", onError);
+
+    try {
+      for await (const chunk of app.orchestrator.executeStream(request)) {
+        res.write(encodeSseChunk(chunk));
+        if (chunk.done) break;
+      }
+    } finally {
+      req.removeListener("close", onClose);
+      req.removeListener("error", onError);
+    }
+    res.end();
+  } catch (error) {
+    if (res.headersSent) {
+      const { body } = toErrorResponseBody(error);
+      res.write(`data: ${JSON.stringify(body)}\n\n`);
+      res.end();
+      return;
+    }
+    sendError(res, error);
+  }
+}

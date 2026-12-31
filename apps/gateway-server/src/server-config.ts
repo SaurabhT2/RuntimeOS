@@ -23,4 +23,357 @@ import type { GatewayRuntimeConfig } from "@ai-gateway/gateway-runtime";
  * README, "Why `GatewayRuntimeConfig` has no `http` section").
  *
  * Every field is loaded from `process.env` and validated with Zod at
- * startup: an inv���q�^
+ * startup: an invalid or missing required value throws before the server
+ * ever starts listening (fail-fast, no silent configuration failure).
+ */
+
+export interface GatewayServerConfig extends GatewayRuntimeConfig {
+  modelRegistry: {
+    storage: "memory" | "postgres";
+    databaseUrl?: string;
+    poolMax: number;
+  };
+  credentialStore: {
+    storage: "memory" | "postgres";
+  };
+  credentialEncryption:
+    | { provider: "ephemeral" }
+    | { provider: "static-aes"; keyBase64: string }
+    | {
+        provider: "vault-transit";
+        address: string;
+        token: string;
+        keyName: string;
+        namespace?: string;
+        allowInsecureHttp: boolean;
+      };
+  http: {
+    host: string;
+    port: number;
+  };
+}
+
+const apiKeyRecordSchema: z.ZodType<ApiKeyRecord> = z.object({
+  apiKey: z.string().min(1),
+  tenant: z.object({
+    organizationId: z.string().min(1),
+    workspaceId: z.string().optional(),
+    projectId: z.string().optional(),
+    userId: z.string().optional(),
+  }),
+  role: z.enum(ROLES as unknown as [Role, ...Role[]]),
+});
+
+const credentialPriorityEnvSchema = z
+  .string()
+  .optional()
+  .transform((value) => (value ? value.split(",").map((s) => s.trim()) : undefined))
+  .pipe(
+    z
+      .array(z.enum(CREDENTIAL_SCOPES as unknown as [CredentialScope, ...CredentialScope[]]))
+      .optional(),
+  );
+
+/** Thrown for any missing/invalid startup configuration — always caught at `index.ts`'s top level and reported before process exit, never left to surface as an unhandled rejection. */
+export class GatewayServerConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GatewayServerConfigError";
+  }
+}
+
+function requireEnv(env: NodeJS.ProcessEnv, name: string): string {
+  const value = env[name];
+  if (value === undefined || value === "") {
+    throw new GatewayServerConfigError(
+      `Required environment variable "${name}" is not set. Refusing to start with an incomplete configuration.`,
+    );
+  }
+  return value;
+}
+
+function parseJsonEnv(env: NodeJS.ProcessEnv, name: string): unknown {
+  const raw = requireEnv(env, name);
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    throw new GatewayServerConfigError(
+      `Environment variable "${name}" is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+/**
+ * Loads and validates every `GatewayServerConfig` field from `process.env`.
+ * Throws {@link GatewayServerConfigError} — synchronously, before any
+ * network listener is opened — on the first missing/invalid value, per
+ * this milestone's "no silent configuration failures, fail-fast" mandate.
+ *
+ * Recognized variables:
+ * - `HOST` (default `"0.0.0.0"`)
+ * - `PORT` (default `3000`)
+ * - `GATEWAY_CONFIG_PATH` (optional)
+ * - `GROQ_PLATFORM_API_KEY_ENV_VAR` (default `"GROQ_PLATFORM_API_KEY"`) —
+ *   the *name* of the env var holding the actual key, matching
+ *   `PlatformScopeResolver`'s own indirection; the actual key env var
+ *   itself is read later, by `credential-resolver`'s `EnvSecretSource`,
+ *   not by this loader.
+ * - `NVIDIA_NIM_PLATFORM_API_KEY_ENV_VAR` (default `"NVIDIA_NIM_PLATFORM_API_KEY"`)
+ * - `CREDENTIAL_PRIORITY` (optional, comma-separated; defaults to
+ *   `DEFAULT_GATEWAY_CONFIG.credentialPriority` if omitted — resolved by
+ *   the caller, not here, since that default lives in `@ai-gateway/config`)
+ * - `GATEWAY_API_KEYS_JSON` (required unless `GATEWAY_ALLOW_DEV_DEFAULTS=true`) —
+ *   a JSON array of `{ apiKey, tenant, role }` records.
+ * - `GATEWAY_ALLOW_DEV_DEFAULTS` — set to `"true"` to fall back to a
+ *   single, clearly-insecure development API key
+ *   (`dev-local-only-insecure-key`) when `GATEWAY_API_KEYS_JSON` is unset.
+ *   A loud warning is logged by the caller when this path is taken (see
+ *   `bootstrap.ts`). Never defaults silently.
+ * - `RATE_LIMIT_REQUESTS_PER_WINDOW`, `RATE_LIMIT_WINDOW_MS` (optional ints)
+ * - `CACHE_TTL_MS` (optional int), `CACHE_INCLUDE_TENANT` (optional
+ *   `"true"`/`"false"`, default `true`)
+ * - `ENABLE_STRATEGY_LAYER` (optional `"true"`/`"false"`, v1.2/EM-8,
+ *   ADR-0017) — overrides `GatewayConfig.enableStrategyLayer` when
+ *   present; omit to let the loaded `GatewayConfig` (default `false`)
+ *   govern.
+ */
+export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): GatewayServerConfig {
+  const host = env.HOST ?? "0.0.0.0";
+  const port = parsePositiveInt(env.PORT, 3000, "PORT");
+  if (env.NODE_ENV === "production" && !env.REDIS_URL) {
+    throw new GatewayServerConfigError(
+      "REDIS_URL is required in production; process-local rate limits, cache, circuit breakers, and provider health are not safe across gateway instances.",
+    );
+  }
+
+  const groqEnvVarName = env.GROQ_PLATFORM_API_KEY_ENV_VAR ?? "GROQ_PLATFORM_API_KEY";
+  const nimEnvVarName = env.NVIDIA_NIM_PLATFORM_API_KEY_ENV_VAR ?? "NVIDIA_NIM_PLATFORM_API_KEY";
+
+  const credentialPriorityParse = credentialPriorityEnvSchema.safeParse(env.CREDENTIAL_PRIORITY);
+  if (!credentialPriorityParse.success) {
+    throw new GatewayServerConfigError(
+      `CREDENTIAL_PRIORITY is invalid: ${credentialPriorityParse.error.message}`,
+    );
+  }
+
+  const identityStoreStorage =
+    env.IDENTITY_STORE_STORAGE ?? (env.NODE_ENV === "production" ? "postgres" : "bootstrap");
+  if (identityStoreStorage !== "postgres" && identityStoreStorage !== "bootstrap") {
+    throw new GatewayServerConfigError('IDENTITY_STORE_STORAGE must be "postgres" or "bootstrap".');
+  }
+  if (env.NODE_ENV === "production" && identityStoreStorage !== "postgres") {
+    throw new GatewayServerConfigError(
+      "Production requires IDENTITY_STORE_STORAGE=postgres; environment-configured keys are bootstrap-only.",
+    );
+  }
+  let apiKeys: ApiKeyRecord[];
+  if (identityStoreStorage === "postgres") {
+    apiKeys = [];
+  } else if (env.GATEWAY_API_KEYS_JSON) {
+    const parsedJson = parseJsonEnv(env, "GATEWAY_API_KEYS_JSON");
+    const parsed = z.array(apiKeyRecordSchema).safeParse(parsedJson);
+    if (!parsed.success) {
+      throw new GatewayServerConfigError(
+        `GATEWAY_API_KEYS_JSON does not match the expected ApiKeyRecord[] shape: ${parsed.error.message}`,
+      );
+    }
+    if (parsed.data.length === 0) {
+      throw new GatewayServerConfigError(
+        "GATEWAY_API_KEYS_JSON must contain at least one API key record.",
+      );
+    }
+    apiKeys = parsed.data;
+  } else if (env.GATEWAY_ALLOW_DEV_DEFAULTS === "true") {
+    apiKeys = [
+      {
+        apiKey: "dev-local-only-insecure-key",
+        tenant: { organizationId: "dev-org" },
+        role: "org_admin",
+      },
+    ];
+  } else {
+    throw new GatewayServerConfigError(
+      "GATEWAY_API_KEYS_JSON is required (a JSON array of { apiKey, tenant, role }). " +
+        "Set GATEWAY_ALLOW_DEV_DEFAULTS=true to use a single insecure local development key instead.",
+    );
+  }
+
+  const modelRegistryStorage =
+    env.MODEL_REGISTRY_STORAGE ?? (env.NODE_ENV === "production" ? "postgres" : "memory");
+  if (modelRegistryStorage !== "memory" && modelRegistryStorage !== "postgres") {
+    throw new GatewayServerConfigError('MODEL_REGISTRY_STORAGE must be "memory" or "postgres".');
+  }
+  if (env.NODE_ENV === "production" && modelRegistryStorage !== "postgres") {
+    throw new GatewayServerConfigError(
+      "Production requires MODEL_REGISTRY_STORAGE=postgres; in-memory model storage is not permitted.",
+    );
+  }
+  if (modelRegistryStorage === "postgres" && !env.DATABASE_URL) {
+    throw new GatewayServerConfigError(
+      "DATABASE_URL is required when MODEL_REGISTRY_STORAGE=postgres.",
+    );
+  }
+
+  const credentialStoreStorage =
+    env.CREDENTIAL_STORE_STORAGE ?? (env.NODE_ENV === "production" ? "postgres" : "memory");
+  if (credentialStoreStorage !== "memory" && credentialStoreStorage !== "postgres") {
+    throw new GatewayServerConfigError('CREDENTIAL_STORE_STORAGE must be "memory" or "postgres".');
+  }
+  if (env.NODE_ENV === "production" && credentialStoreStorage !== "postgres") {
+    throw new GatewayServerConfigError(
+      "Production requires CREDENTIAL_STORE_STORAGE=postgres; in-memory credential storage is not permitted.",
+    );
+  }
+  if (credentialStoreStorage === "postgres" && !env.DATABASE_URL) {
+    throw new GatewayServerConfigError(
+      "DATABASE_URL is required when CREDENTIAL_STORE_STORAGE=postgres.",
+    );
+  }
+
+  let credentialEncryption: GatewayServerConfig["credentialEncryption"] = {
+    provider: "ephemeral",
+  };
+  if (credentialStoreStorage === "postgres") {
+    const vaultValues = [env.VAULT_ADDR, env.VAULT_TOKEN, env.VAULT_TRANSIT_KEY_NAME];
+    const hasAnyVaultValue = vaultValues.some((value) => Boolean(value));
+    const hasAllVaultValues = vaultValues.every((value) => Boolean(value));
+    if (hasAnyVaultValue && !hasAllVaultValues) {
+      throw new GatewayServerConfigError(
+        "VAULT_ADDR, VAULT_TOKEN and VAULT_TRANSIT_KEY_NAME must be configured together.",
+      );
+    }
+    if (hasAllVaultValues) {
+      let vaultUrl: URL;
+      try {
+        vaultUrl = new URL(env.VAULT_ADDR!);
+      } catch {
+        throw new GatewayServerConfigError("VAULT_ADDR must be a valid absolute URL.");
+      }
+      const allowInsecureHttp = env.VAULT_ALLOW_INSECURE_HTTP === "true";
+      if (vaultUrl.protocol !== "https:" && (!allowInsecureHttp || env.NODE_ENV === "production")) {
+        throw new GatewayServerConfigError(
+          "Vault Transit requires HTTPS; HTTP is permitted only when VAULT_ALLOW_INSECURE_HTTP=true outside production.",
+        );
+      }
+      credentialEncryption = {
+        provider: "vault-transit",
+        address: env.VAULT_ADDR!,
+        token: env.VAULT_TOKEN!,
+        keyName: env.VAULT_TRANSIT_KEY_NAME!,
+        namespace: env.VAULT_NAMESPACE,
+        allowInsecureHttp,
+      };
+    } else if (env.CREDENTIAL_ENCRYPTION_KEY_BASE64) {
+      const key = Buffer.from(env.CREDENTIAL_ENCRYPTION_KEY_BASE64, "base64");
+      if (key.length !== 32) {
+        throw new GatewayServerConfigError(
+          "CREDENTIAL_ENCRYPTION_KEY_BASE64 must decode to exactly 32 bytes.",
+        );
+      }
+      if (env.NODE_ENV === "production") {
+        throw new GatewayServerConfigError(
+          "Production credential storage requires Vault Transit; static AES keys are not permitted.",
+        );
+      }
+      credentialEncryption = {
+        provider: "static-aes",
+        keyBase64: env.CREDENTIAL_ENCRYPTION_KEY_BASE64,
+      };
+    } else {
+      throw new GatewayServerConfigError(
+        "Durable credential storage requires Vault Transit configuration or CREDENTIAL_ENCRYPTION_KEY_BASE64 outside production.",
+      );
+    }
+  }
+
+  if (identityStoreStorage === "postgres" && !env.DATABASE_URL) {
+    throw new GatewayServerConfigError(
+      "DATABASE_URL is required when IDENTITY_STORE_STORAGE=postgres.",
+    );
+  }
+  if (
+    identityStoreStorage === "postgres" &&
+    Buffer.byteLength(env.GATEWAY_IDENTITY_PEPPER ?? "", "utf8") < 32
+  ) {
+    throw new GatewayServerConfigError(
+      "GATEWAY_IDENTITY_PEPPER must be configured with at least 32 UTF-8 bytes when IDENTITY_STORE_STORAGE=postgres.",
+    );
+  }
+  if (identityStoreStorage === "postgres" && env.GATEWAY_API_KEYS_JSON) {
+    throw new GatewayServerConfigError(
+      "GATEWAY_API_KEYS_JSON is bootstrap-only and cannot be configured with IDENTITY_STORE_STORAGE=postgres.",
+    );
+  }
+
+  return {
+    modelRegistry: {
+      storage: modelRegistryStorage,
+      databaseUrl: env.DATABASE_URL,
+      poolMax: parsePositiveInt(env.DATABASE_POOL_MAX, 10, "DATABASE_POOL_MAX"),
+    },
+    credentialStore: { storage: credentialStoreStorage },
+    identityStore: {
+      storage: identityStoreStorage,
+      databaseUrl: env.DATABASE_URL,
+      pepper: env.GATEWAY_IDENTITY_PEPPER,
+      poolMax: parsePositiveInt(env.IDENTITY_STORE_POOL_MAX, 10, "IDENTITY_STORE_POOL_MAX"),
+      audience: env.GATEWAY_IDENTITY_AUDIENCE ?? "runtimeos.gateway",
+    },
+    credentialEncryption,
+    http: { host, port },
+    gatewayConfigPath: env.GATEWAY_CONFIG_PATH,
+    redisUrl: env.REDIS_URL,
+    providerPlatformKeyEnvVars: {
+      groq: groqEnvVarName,
+      "nvidia-nim": nimEnvVarName,
+    },
+    credentialPriority: credentialPriorityParse.data ?? [],
+    apiKeys,
+    rateLimit: {
+      requestsPerWindow: parseOptionalPositiveInt(
+        env.RATE_LIMIT_REQUESTS_PER_WINDOW,
+        "RATE_LIMIT_REQUESTS_PER_WINDOW",
+      ),
+      windowMs: parseOptionalPositiveInt(env.RATE_LIMIT_WINDOW_MS, "RATE_LIMIT_WINDOW_MS"),
+    },
+    cache: {
+      ttlMs: parseOptionalPositiveInt(env.CACHE_TTL_MS, "CACHE_TTL_MS"),
+      includeTenantInKey: parseOptionalBool(env.CACHE_INCLUDE_TENANT),
+    },
+    enableStrategyLayer: parseOptionalBool(env.ENABLE_STRATEGY_LAYER, "ENABLE_STRATEGY_LAYER"),
+  };
+}
+
+function parsePositiveInt(value: string | undefined, fallback: number, name: string): number {
+  if (value === undefined || value === "") {
+    return fallback;
+  }
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new GatewayServerConfigError(`${name} must be a positive integer, got "${value}".`);
+  }
+  return parsed;
+}
+
+function parseOptionalPositiveInt(value: string | undefined, name: string): number | undefined {
+  if (value === undefined || value === "") {
+    return undefined;
+  }
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new GatewayServerConfigError(`${name} must be a positive integer, got "${value}".`);
+  }
+  return parsed;
+}
+
+function parseOptionalBool(
+  value: string | undefined,
+  name = "CACHE_INCLUDE_TENANT",
+): boolean | undefined {
+  if (value === undefined || value === "") {
+    return undefined;
+  }
+  if (value === "true") return true;
+  if (value === "false") return false;
+  throw new GatewayServerConfigError(`${name} must be "true" or "false", got "${value}".`);
+}

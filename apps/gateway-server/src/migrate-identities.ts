@@ -34,4 +34,26 @@ async function migrateIdentities(): Promise<void> {
       if (existing.rowCount === 0) {
         const migrationPath = fileURLToPath(new URL(migration.path, import.meta.url));
         const migrationSql = await readFile(migrationPath, "utf8");
-        await client.query(migrationS¶»§q«^
+        await client.query(migrationSql);
+        await client.query("INSERT INTO runtimeos_schema_migrations (migration_id) VALUES ($1)", [
+          migration.id,
+        ]);
+        console.info(`[gateway-server] applied migration ${migration.id}`);
+      } else {
+        console.info(`[gateway-server] migration ${migration.id} already applied`);
+      }
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
+migrateIdentities().catch((error: unknown) => {
+  console.error("[gateway-server] identity-store migration failed", error);
+  process.exitCode = 1;
+});

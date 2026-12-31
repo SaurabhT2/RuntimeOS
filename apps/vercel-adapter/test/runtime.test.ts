@@ -42,4 +42,38 @@ describe("runtime.getWarmInstance (warm-instance bootstrap + router singleton)",
     const poolQuery = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
     const poolEnd = vi.fn().mockResolvedValue(undefined);
     vi.doMock("pg", () => ({
-      Pool: class {¶»§q«^
+      Pool: class {
+        query = poolQuery;
+        end = poolEnd;
+      },
+    }));
+    const { getWarmInstance } = await import("../src/runtime.js");
+    const instance = await getWarmInstance();
+    const apiKey =
+      "rtos_11111111-1111-4111-8111-111111111111.abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+    expect(() => instance.app.auth.authenticate(apiKey)).toThrow(
+      /asynchronous principal authentication is required/,
+    );
+    await expect(
+      instance.app.auth.authenticateAsync(apiKey, { organizationId: "org-r04" }),
+    ).rejects.toMatchObject({ code: "CREDENTIAL_INVALID" });
+    expect(poolQuery).toHaveBeenCalledTimes(4);
+    expect(poolEnd).not.toHaveBeenCalled();
+    vi.doUnmock("pg");
+  });
+
+  it("does not permanently cache a failed bootstrap: a later call gets a fresh attempt", async () => {
+    process.env = { ...process.env, GATEWAY_API_KEYS_JSON: "" };
+    const { getWarmInstance } = await import("../src/runtime.js");
+
+    await expect(getWarmInstance()).rejects.toThrow();
+
+    // A later invocation on this same warm instance â€” after, say, an
+    // operator fixes the environment and redeploys â€” must get a real
+    // chance to bootstrap rather than replaying the same stale rejection
+    // forever.
+    process.env = { ...process.env, ...VALID_ENV };
+    await expect(getWarmInstance()).resolves.toBeDefined();
+  });
+});
