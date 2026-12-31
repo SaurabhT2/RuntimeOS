@@ -27,7 +27,9 @@ describe("PostgresCredentialStore", () => {
     });
     expect(result.encryptedKey).toBe("ciphertext");
     expect(query.mock.calls[0]?.[1]).toContain("org-a");
-    expect(query.mock.calls[0]?.[1]).toContain('{"organizationId":"org-a","workspaceId":null,"projectId":null,"userId":null}');
+    expect(query.mock.calls[0]?.[1]).toContain(
+      '{"organizationId":"org-a","workspaceId":null,"projectId":null,"userId":null}',
+    );
   });
 
   it("rejects missing scope identity before issuing SQL", async () => {

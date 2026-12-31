@@ -88,8 +88,6 @@ these locally waste review cycles.
 | Adapter tier          | `providers/*`                                       | 100% pass rate on the shared conformance suite; line coverage is secondary.                   |
 | Thin/composition tier | `orchestrator`, `middleware`, `apps/gateway-server` | Integration coverage of every request-lifecycle node, rather than a line-coverage percentage. |
 
-
-
 ### Formatting is mandatory and automatic
 
 Prettier is the repository's single source of truth for formatting. The committed

@@ -43,11 +43,9 @@ const staged = execFileSync(
 
 if (staged.length === 0) process.exit(0);
 
-const format = spawnSync(
-  process.execPath,
-  [prettierCli, "--write", "--", ...staged],
-  { stdio: "inherit" },
-);
+const format = spawnSync(process.execPath, [prettierCli, "--write", "--", ...staged], {
+  stdio: "inherit",
+});
 if (format.error) throw format.error;
 if (format.status !== 0) process.exit(format.status ?? 1);
 

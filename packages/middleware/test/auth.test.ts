@@ -74,7 +74,9 @@ describe("AuthMiddleware.authorize", () => {
 
   it("allows an organization administrator to execute within the organization", () => {
     const auth = new AuthMiddleware({
-      keys: [{ apiKey: "org-admin-key-12345", tenant: { organizationId: "org-1" }, role: "org_admin" }],
+      keys: [
+        { apiKey: "org-admin-key-12345", tenant: { organizationId: "org-1" }, role: "org_admin" },
+      ],
       telemetry: fakeTelemetry(),
     });
     const context = auth.authenticate("org-admin-key-12345");
@@ -105,11 +107,18 @@ describe("AuthMiddleware.authorize", () => {
 
   it("denies a resource in another project or user scope", () => {
     const scoped = new AuthMiddleware({
-      keys: [{
-        apiKey: "scoped-member-key-12345",
-        tenant: { organizationId: "org-1", workspaceId: "ws-1", projectId: "project-1", userId: "user-1" },
-        role: "member",
-      }],
+      keys: [
+        {
+          apiKey: "scoped-member-key-12345",
+          tenant: {
+            organizationId: "org-1",
+            workspaceId: "ws-1",
+            projectId: "project-1",
+            userId: "user-1",
+          },
+          role: "member",
+        },
+      ],
       telemetry: fakeTelemetry(),
     });
     const context = scoped.authenticate("scoped-member-key-12345");

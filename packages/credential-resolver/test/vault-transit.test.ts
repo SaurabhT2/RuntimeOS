@@ -31,9 +31,11 @@ describe("VaultTransitKeyEncryptionProvider", () => {
   });
 
   it("sends the configured namespace header", async () => {
-    const fetcher = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ data: { ciphertext: "vault:v1:abc" } }), { status: 200 }),
-    );
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ data: { ciphertext: "vault:v1:abc" } }), { status: 200 }),
+      );
     const provider = new VaultTransitKeyEncryptionProvider({
       ...baseOptions,
       namespace: "team-a",
@@ -67,12 +69,12 @@ describe("VaultTransitKeyEncryptionProvider", () => {
   });
 
   it("rejects blank tokens and key names", () => {
-    expect(
-      () => new VaultTransitKeyEncryptionProvider({ ...baseOptions, token: "  " }),
-    ).toThrow(/token and key name are required/);
-    expect(
-      () => new VaultTransitKeyEncryptionProvider({ ...baseOptions, keyName: "  " }),
-    ).toThrow(/token and key name are required/);
+    expect(() => new VaultTransitKeyEncryptionProvider({ ...baseOptions, token: "  " })).toThrow(
+      /token and key name are required/,
+    );
+    expect(() => new VaultTransitKeyEncryptionProvider({ ...baseOptions, keyName: "  " })).toThrow(
+      /token and key name are required/,
+    );
   });
 
   it("rejects data encryption keys that are not 256 bits", async () => {
@@ -149,33 +151,33 @@ describe("VaultTransitKeyEncryptionProvider", () => {
   });
 
   it("rejects a response without a data property", async () => {
-    const fetcher = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ errors: ["bad"] }), { status: 200 }),
-    );
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ errors: ["bad"] }), { status: 200 }));
     const provider = new VaultTransitKeyEncryptionProvider({ ...baseOptions, fetcher });
     await expect(provider.wrapKey(Buffer.alloc(32))).rejects.toThrow(/invalid response/);
   });
 
   it("rejects a null data object", async () => {
-    const fetcher = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ data: null }), { status: 200 }),
-    );
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ data: null }), { status: 200 }));
     const provider = new VaultTransitKeyEncryptionProvider({ ...baseOptions, fetcher });
     await expect(provider.wrapKey(Buffer.alloc(32))).rejects.toThrow(/invalid data object/);
   });
 
   it("rejects a response that omits ciphertext", async () => {
-    const fetcher = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ data: {} }), { status: 200 }),
-    );
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 200 }));
     const provider = new VaultTransitKeyEncryptionProvider({ ...baseOptions, fetcher });
     await expect(provider.wrapKey(Buffer.alloc(32))).rejects.toThrow(/omitted ciphertext/);
   });
 
   it("rejects a response that omits plaintext", async () => {
-    const fetcher = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ data: {} }), { status: 200 }),
-    );
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 200 }));
     const provider = new VaultTransitKeyEncryptionProvider({ ...baseOptions, fetcher });
     await expect(
       provider.unwrapKey({
@@ -187,12 +189,14 @@ describe("VaultTransitKeyEncryptionProvider", () => {
   });
 
   it("rejects invalid plaintext key length and clears the decoded buffer", async () => {
-    const fetcher = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({ data: { plaintext: Buffer.alloc(16, 4).toString("base64") } }),
-        { status: 200 },
-      ),
-    );
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ data: { plaintext: Buffer.alloc(16, 4).toString("base64") } }),
+          { status: 200 },
+        ),
+      );
     const provider = new VaultTransitKeyEncryptionProvider({ ...baseOptions, fetcher });
     await expect(
       provider.unwrapKey({
@@ -204,9 +208,11 @@ describe("VaultTransitKeyEncryptionProvider", () => {
   });
 
   it("rejects non-canonical base64 plaintext", async () => {
-    const fetcher = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ data: { plaintext: "!!!!" } }), { status: 200 }),
-    );
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ data: { plaintext: "!!!!" } }), { status: 200 }),
+      );
     const provider = new VaultTransitKeyEncryptionProvider({ ...baseOptions, fetcher });
     await expect(
       provider.unwrapKey({
