@@ -26,26 +26,4 @@ export type Role = (typeof ROLES)[number];
  * What `AuthMiddleware.authenticate` produces from a caller-supplied API
  * key: the tenant scope the rest of the pipeline (rate limiting, caching)
  * keys off of, plus the role a future RBAC policy-check step (architecture
- * Â§20.5 â€” not itself EM-4 scope, see this package's README) gates on.
- */
-export interface AuthContext {
-  tenant: TenantContext;
-  role: Role;
-  /** The API key's own identifier (never the raw key) â€” safe to log/attach to telemetry. */
-  keyId: string;
-}
-
-/** A single configured API key â†’ identity mapping (`AuthMiddlewareOptions.keys`). */
-export interface ApiKeyRecord {
-  apiKey: string;
-  tenant: TenantContext;
-  role: Role;
-}
-
-export interface RateLimitResult {
-  allowed: boolean;
-  /** Remaining requests in the current window, floored at 0. */
-  remaining: number;
-  /** Milliseconds until the caller should retry, present only when `allowed` is `false`. */
-  retryAfterMs?: number;
-}
+ * Â§20.5 â€” not itself EM-4 scope, see this package'¶»§q«^

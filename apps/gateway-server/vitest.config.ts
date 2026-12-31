@@ -15,7 +15,13 @@ export default mergeConfig(
         // since the EM-5.5 extraction; this app's own `http/server.ts` is
         // covered by the integration suite. See this package's README,
         // Testing strategy.
-        exclude: ["src/index.ts", "src/migrate-model-registry.ts", "src/migrate-credentials.ts"],
+        exclude: [
+          "src/index.ts",
+          "src/migrate-model-registry.ts",
+          "src/migrate-credentials.ts",
+          "src/migrate-identities.ts",
+          "src/manage-identity.ts",
+        ],
       },
     },
   }),

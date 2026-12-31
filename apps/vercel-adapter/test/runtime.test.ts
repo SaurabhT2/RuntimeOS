@@ -14,6 +14,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.doUnmock("pg");
   process.env = originalEnv;
 });
 
@@ -29,17 +30,16 @@ describe("runtime.getWarmInstance (warm-instance bootstrap + router singleton)",
     expect(second.router).toBe(first.router);
   });
 
-  it("does not permanently cache a failed bootstrap: a later call gets a fresh attempt", async () => {
-    process.env = { ...process.env, GATEWAY_API_KEYS_JSON: "" };
-    const { getWarmInstance } = await import("../src/runtime.js");
-
-    await expect(getWarmInstance()).rejects.toThrow();
-
-    // A later invocation on this same warm instance â€” after, say, an
-    // operator fixes the environment and redeploys â€” must get a real
-    // chance to bootstrap rather than replaying the same stale rejection
-    // forever.
-    process.env = { ...process.env, ...VALID_ENV };
-    await expect(getWarmInstance()).resolves.toBeDefined();
-  });
-});
+  it("injects PostgreSQL-backed identity and keeps durable authentication authoritative", async () => {
+    process.env = {
+      ...process.env,
+      NODE_ENV: "test",
+      IDENTITY_STORE_STORAGE: "postgres",
+      DATABASE_URL: "postgres://runtimeos:runtimeos@localhost:5432/runtimeos_test",
+      GATEWAY_IDENTITY_PEPPER: "r04-test-pepper-with-at-least-32-bytes",
+    };
+    delete process.env.GATEWAY_API_KEYS_JSON;
+    const poolQuery = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
+    const poolEnd = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("pg", () => ({
+      Pool: class {¶»§q«^

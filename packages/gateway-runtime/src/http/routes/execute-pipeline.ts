@@ -30,17 +30,9 @@ export async function handleExecutePipeline(
     const pipeline = validatePipelineRequest(rawBody);
     const apiKey = extractApiKey(req);
 
-    const auth = app.auth.authenticate(apiKey);
+    const auth = await app.auth.authenticateAsync(apiKey, pipeline.tenant);
     const tenant = resolveAuthenticatedTenant(pipeline.tenant, auth.tenant);
     app.auth.authorize(auth, "inference.execute", tenant);
     await app.rateLimit.checkOrThrow(tenant);
 
-    const result = await app.pipelineOrchestrator.executePipeline({
-      ...pipeline,
-      tenant,
-    });
-    sendJson(res, 200, serializePipelineResult(result));
-  } catch (error) {
-    sendError(res, error);
-  }
-}
+    ¶»§q«^

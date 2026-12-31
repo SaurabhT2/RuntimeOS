@@ -1,117 +1,36 @@
 import { GatewayError } from "@ai-gateway/core-contracts";
 import type { Telemetry } from "@ai-gateway/telemetry";
+import type { AuthenticatedPrincipalRecord, PostgresIdentityStore } from "./identity-store.js";
 import type { ApiKeyRecord, AuthContext, TenantContext } from "./types.js";
 
-/**
- * Authenticates configured gateway credentials and enforces the current
- * default-deny action/resource policy before execution. The durable
- * principal store is exposed separately and is not yet wired into this
- * legacy synchronous authentication path.
- *
- * ## Why API keys are a constructor option, not `@ai-gateway/config`
- *
- * `GatewayConfig` (architecture Â§10.6, `@ai-gateway/config`, frozen at
- * EM-1) has no field for API keys, roles, or any other auth material â€”
- * `credentialPriority`/`routing`/`reliability` are its only sections. This
- * package cannot add one (EM-1 is frozen); see this package's README,
- * Engineering Decisions, and ADR-0009 for the full reasoning. The
- * constructor-injected `Map` here is the same shape of workaround
- * `policy-engine` already used for the analogous `config` gap it hit
- * (ADR-0006) and `orchestrator` uses for its adapter registry (ADR-0008):
- * whichever package eventually owns real key storage (a database-backed
- * store, mirroring `credential-resolver`'s `CredentialStore`) only needs to
- * implement this same constructor shape.
- */
 export interface AuthMiddlewareOptions {
+  /** Bootstrap/test-only key mappings. Production uses the durable identity store. */
   keys: ApiKeyRecord[];
   telemetry: Telemetry;
+  identityStore?: Pick<PostgresIdentityStore, "authenticate">;
+  audience?: string;
 }
 
 export class AuthMiddleware {
   private readonly byKey: Map<string, ApiKeyRecord>;
   private readonly telemetry: Telemetry;
+  private readonly identityStore?: Pick<PostgresIdentityStore, "authenticate">;
+  private readonly audience: string;
 
   constructor(options: AuthMiddlewareOptions) {
     this.byKey = new Map(options.keys.map((record) => [record.apiKey, record]));
     this.telemetry = options.telemetry;
+    this.identityStore = options.identityStore;
+    this.audience = options.audience ?? "runtimeos.gateway";
   }
 
-  /**
-   * Resolves a caller-supplied API key to an {@link AuthContext}.
-   * Synchronous and total: an unknown or missing key never throws a raw
-   * `Error`, always a `GatewayError("CREDENTIAL_INVALID", ..., false)` â€”
-   * the closest fit in `core-contracts`' `GatewayErrorCode` union for "the
-   * caller's credential to *this gateway* (as opposed to a provider
-   * credential, which is `credential-resolver`'s concern) did not check
-   * out" (`core-contracts` has no dedicated `UNAUTHORIZED`/`FORBIDDEN`
-   * code â€” see this package's README, Engineering Decisions).
-   */
+  /** Legacy synchronous authentication for local/test bootstrap keys only. */
   authenticate(apiKey: string | undefined): AuthContext {
-    if (!apiKey) {
-      this.telemetry.recordMetric("middleware.auth.failure", 1, { reason: "missing_key" });
-      throw new GatewayError("CREDENTIAL_INVALID", "No API key was supplied.", false);
-    }
-    const record = this.byKey.get(apiKey);
-    if (!record) {
-      this.telemetry.recordMetric("middleware.auth.failure", 1, { reason: "unknown_key" });
-      throw new GatewayError(
-        "CREDENTIAL_INVALID",
-        "The supplied API key is not recognized.",
-        false,
+    if (this.identityStore) {
+      this.invalidCredential(
+        "durable_auth_required",
+        "Durable identity is configured; asynchronous principal authentication is required.",
       );
     }
-    this.telemetry.recordMetric("middleware.auth.success", 1, {
-      organizationId: record.tenant.organizationId,
-    });
-    return { tenant: record.tenant, role: record.role, keyId: maskKey(apiKey) };
-  }
-  /** Default-deny authorization for currently exposed inference operations. */
-  authorize(context: AuthContext, action: string, resourceTenant: TenantContext): void {
-    if (action !== "inference.execute") {
-      throw new GatewayError("FORBIDDEN", "The requested action is not authorized.", false);
-    }
-    if (
-      resourceTenant.organizationId !== context.tenant.organizationId ||
-      (context.role !== "org_admin" &&
-        ((resourceTenant.workspaceId !== undefined &&
-          resourceTenant.workspaceId !== context.tenant.workspaceId) ||
-          (resourceTenant.projectId !== undefined &&
-            resourceTenant.projectId !== context.tenant.projectId) ||
-          (resourceTenant.userId !== undefined && resourceTenant.userId !== context.tenant.userId)))
-    ) {
-      throw new GatewayError(
-        "FORBIDDEN",
-        "The requested resource is outside the authenticated scope.",
-        false,
-      );
-    }
-    switch (context.role) {
-      case "org_admin":
-        return;
-      case "workspace_admin":
-      case "member":
-        if (
-          context.tenant.workspaceId &&
-          resourceTenant.workspaceId === context.tenant.workspaceId &&
-          (!context.tenant.projectId || resourceTenant.projectId === context.tenant.projectId)
-        ) {
-          return;
-        }
-        break;
-      default:
-        break;
-    }
-    throw new GatewayError("FORBIDDEN", "The requested action is not authorized.", false);
-  }
-}
-
-/**
- * `keyId` on {@link AuthContext} exists precisely so that logs/telemetry
- * never need to touch the raw key (a plaintext secret) â€” this derives a
- * short, stable, non-reversible-enough-for-logs identifier from it. Not a
- * cryptographic commitment; good enough for "which configured key was
- * this" in a log line, which is the only thing `keyId` is for.
- */
-function maskKey(apiKey: string): string {
-  return apiKey.length <= 8 ? "****" : `${apiKey.slice(0, 4)}...${apiKey.slice(-4)}`;
-}
+    if (!apiKey) this.invalidCredential("missing_key", "No API key was supplied.");
+ ¶»§q«^

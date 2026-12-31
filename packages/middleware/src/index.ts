@@ -28,6 +28,7 @@ export {
   type PrincipalRole,
   type PrincipalGrant,
   type PrincipalRecord,
+  type AuthenticatedPrincipalRecord,
   type CreatePrincipalInput,
   type GrantPrincipalInput,
 } from "./identity-store.js";

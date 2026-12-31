@@ -2,7 +2,7 @@
   "name": "@ai-gateway/gateway-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Deployable HTTP/streaming AI Gateway server â€” the EM-5 composition root wiring every platform package into a running v1.0 MVP. Since EM-5.5, the platform-package wiring itself (bootstrap()/GatewayApp) and the HTTP layer (router/handlers/parsing/validation/response-shaping) live in @ai-gateway/gateway-runtime, shared with apps/vercel-adapter; this app owns only its own env-var loading and its own createServer()/.listen()/signal-handling lifecycle.",
+  "description": "Deployable HTTP/streaming AI Gateway server \u2014 the EM-5 composition root wiring every platform package into a running v1.0 MVP. Since EM-5.5, the platform-package wiring itself (bootstrap()/GatewayApp) and the HTTP layer (router/handlers/parsing/validation/response-shaping) live in @ai-gateway/gateway-runtime, shared with apps/vercel-adapter; this app owns only its own env-var loading and its own createServer()/.listen()/signal-handling lifecycle.",
   "license": "UNLICENSED",
   "type": "module",
   "main": "./dist/index.js",
@@ -18,7 +18,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "clean": "rm -rf dist coverage *.tsbuildinfo"
+    "clean": "rm -rf dist coverage *.tsbuildinfo",
+    "migrate:identities": "node dist/migrate-identities.js",
+    "identity:admin": "node dist/manage-identity.js"
   },
   "dependencies": {
     "@ai-gateway/gateway-runtime": "workspace:*",
@@ -28,12 +30,4 @@
     "@ai-gateway/telemetry": "workspace:*",
     "pg": "^8.23.1",
     "zod": "^3.23.8"
-  },
-  "devDependencies": {
-    "@types/node": "^22.10.1",
-    "@types/pg": "^8.23.1",
-    "@vitest/coverage-v8": "^2.1.5",
-    "typescript": "^5.6.3",
-    "vitest": "^2.1.5"
-  }
-}
+  }¶»§q«^

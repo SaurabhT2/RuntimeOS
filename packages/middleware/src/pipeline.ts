@@ -32,7 +32,7 @@ export class MiddlewarePipeline {
     apiKey: string | undefined,
     downstream: DownstreamHandler,
   ): Promise<ExecuteResponse> {
-    const auth = this.auth.authenticate(apiKey);
+    const auth = await this.auth.authenticateAsync(apiKey, req.tenant);
     const effectiveRequest: ExecuteRequest = {
       ...req,
       tenant: resolveAuthenticatedTenant(req.tenant, auth.tenant),
@@ -44,8 +44,4 @@ export class MiddlewarePipeline {
     const cached = await this.cache.get(effectiveRequest);
     if (cached) return cached;
 
-    const response = await downstream(effectiveRequest, auth);
-    await this.cache.set(effectiveRequest, response);
-    return response;
-  }
-}
+  ¶»§q«^
