@@ -1,12 +1,36 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { extname, resolve } from "node:path";
 
 const prettierCli = resolve("node_modules/prettier/bin/prettier.cjs");
 if (!existsSync(prettierCli)) {
   console.error("Prettier is not installed. Run `pnpm install` and retry.");
   process.exit(1);
 }
+
+const prettierExtensions = new Set([
+  ".astro",
+  ".cjs",
+  ".css",
+  ".graphql",
+  ".gql",
+  ".html",
+  ".js",
+  ".jsx",
+  ".json",
+  ".jsonc",
+  ".md",
+  ".mdx",
+  ".mjs",
+  ".scss",
+  ".less",
+  ".svelte",
+  ".ts",
+  ".tsx",
+  ".yaml",
+  ".yml",
+  ".vue",
+]);
 
 const staged = execFileSync(
   "git",
@@ -15,7 +39,7 @@ const staged = execFileSync(
 )
   .split("\0")
   .filter(Boolean)
-  .filter((file) => !file.startsWith(".git/"));
+  .filter((file) => prettierExtensions.has(extname(file).toLowerCase()));
 
 if (staged.length === 0) process.exit(0);
 
