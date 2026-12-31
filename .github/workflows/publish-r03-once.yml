@@ -25,7 +25,7 @@ jobs:
           git fetch /tmp/runtimeos-r03.bundle refs/heads/main:refs/remotes/r03/bundle
       - name: Replay the R-03 merge result on current main
         run: |
-          git config user.name "github-actions[bot]"
+          git fetch origin main\n          git reset --hard origin/main\n          git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git cherry-pick -m 2 refs/remotes/r03/bundle
           git push origin HEAD:main
