@@ -191,6 +191,7 @@ after every meaningful completion.
 - Durable identity is wired through `AuthMiddleware`, the shared middleware pipeline, streaming and pipeline routes, gateway-server and the Vercel adapter.
 - Application principals use immutable UUID IDs, explicit tenant-scoped permission grants, HMAC-verifier-backed audience-bound keys, expiry, revocation, last-used tracking and principal enable/disable.
 - Production rejects `GATEWAY_API_KEYS_JSON`; configure `DATABASE_URL` and a stable `GATEWAY_IDENTITY_PEPPER` (at least 32 UTF-8 bytes). Apply `pnpm --filter @ai-gateway/gateway-server migrate:identities` before startup.
+- The current identity migration uses the database's configured search path. Before a shared-database rollout, explicitly reconcile `runtimeos` schema ownership and dedicated database-role grants; CI used an isolated PostgreSQL database.
 - PostgreSQL integration suite executed **3/3 tests**. Redis regression suites passed: middleware **2/2**, reliability **4/4**. Three unrelated conformance tests were skipped; do not claim repository-wide zero skips.
 - Operator provisioning and lifecycle commands are provided by `pnpm --filter @ai-gateway/gateway-server identity:admin`; see the R-04 process note for safe key overlap/rotation.
 - R-04 closes repository-level principal identity and credential lifecycle acceptance. It does **not** close the full R-05 RBAC action/resource matrix or R-06 cross-tenant policy suite. Continue those separately.
