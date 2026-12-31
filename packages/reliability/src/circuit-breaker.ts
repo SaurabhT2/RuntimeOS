@@ -1,3 +1,4 @@
+import type { RedisClientType } from "redis";
 /**
  * Circuit Breaker (architecture §18.2): per `(providerId, modelClass)` key,
  * tracks a rolling failure rate and opens the circuit once it crosses a
@@ -31,18 +32,18 @@ import {
  */
 export interface CircuitBreaker {
   /** Records a successful call against `key` (e.g. `providerModelClassKey(...)`). */
-  recordSuccess(key: string): void;
+  recordSuccess(key: string): void | Promise<void>;
   /** Records a failed call against `key`. */
-  recordFailure(key: string): void;
+  recordFailure(key: string): void | Promise<void>;
   /** Current state for `key`. A key never seen before is `"closed"` (fail-open by default). */
-  getState(key: string): CircuitState;
+  getState(key: string): CircuitState | Promise<CircuitState>;
   /**
    * Whether a new call against `key` should be attempted right now.
    * `false` for `"open"`; `true` for `"closed"`; `true` for exactly one
    * caller's worth of `"half_open"` probing (architecture §18.2's single
    * probe request) — see class docs for the single-probe admission rule.
    */
-  canProceed(key: string): boolean;
+  canProceed(key: string): boolean | Promise<boolean>;
 }
 
 interface KeyState {
@@ -179,5 +180,79 @@ export class InMemoryCircuitBreaker implements CircuitBreaker {
     const failures = ks.outcomes.filter((ok) => !ok).length;
     const failureRate = failures / ks.outcomes.length;
     return failureRate > this.options.failureRateThreshold;
+  }
+}
+
+/** Redis-backed circuit breaker. Every state transition and half-open admission
+ * is performed in one Lua invocation, so independent gateway processes share
+ * the same rolling window and exactly one half-open probe. */
+
+const REDIS_CIRCUIT_SCRIPT = `
+local raw = redis.call('GET', KEYS[1])
+local s = raw and cjson.decode(raw) or {state='closed', outcomes={}, probeInFlight=false}
+local now = tonumber(ARGV[1]); local action = ARGV[2]
+local cooldown = tonumber(ARGV[3]); local window = tonumber(ARGV[4])
+local minimum = tonumber(ARGV[5]); local threshold = tonumber(ARGV[6])
+if s.state == 'open' and s.openedAt and (now - s.openedAt) >= cooldown then
+  s.state = 'half_open'; s.probeInFlight = false
+end
+if action == 'canProceed' then
+  local allowed = false
+  if s.state == 'closed' then allowed = true
+  elseif s.state == 'half_open' and not s.probeInFlight then s.probeInFlight = true; allowed = true end
+  redis.call('SET', KEYS[1], cjson.encode(s)); return allowed and 1 or 0
+elseif action == 'getState' then
+  redis.call('SET', KEYS[1], cjson.encode(s)); return s.state
+else
+  local success = action == 'success'
+  if s.state == 'half_open' then
+    if success then s.state='closed'; s.outcomes={}; s.openedAt=nil
+    else s.state='open'; s.openedAt=now end
+    s.probeInFlight=false
+  elseif s.state == 'closed' then
+    table.insert(s.outcomes, success)
+    while #s.outcomes > window do table.remove(s.outcomes, 1) end
+    if #s.outcomes >= minimum then
+      local failures=0; for _, ok in ipairs(s.outcomes) do if not ok then failures=failures+1 end end
+      if failures / #s.outcomes > threshold then s.state='open'; s.openedAt=now end
+    end
+  end
+  redis.call('SET', KEYS[1], cjson.encode(s)); return 1
+end`;
+
+export class RedisCircuitBreaker implements CircuitBreaker {
+  private readonly prefix: string;
+  constructor(
+    private readonly redis: RedisClientType<any, any, any>,
+    private readonly options: CircuitBreakerOptions = DEFAULT_CIRCUIT_BREAKER_OPTIONS,
+    prefix = "runtimeos:circuit-breaker:",
+  ) {
+    this.prefix = prefix;
+  }
+
+  private async run(key: string, action: string): Promise<unknown> {
+    return this.redis.eval(REDIS_CIRCUIT_SCRIPT, {
+      keys: [this.prefix + encodeURIComponent(key)],
+      arguments: [
+        String(Date.now()),
+        action,
+        String(this.options.cooldownMs),
+        String(this.options.rollingWindowSize),
+        String(this.options.minimumRequests),
+        String(this.options.failureRateThreshold),
+      ],
+    });
+  }
+  async recordSuccess(key: string): Promise<void> {
+    await this.run(key, "success");
+  }
+  async recordFailure(key: string): Promise<void> {
+    await this.run(key, "failure");
+  }
+  async getState(key: string): Promise<CircuitState> {
+    return (await this.run(key, "getState")) as CircuitState;
+  }
+  async canProceed(key: string): Promise<boolean> {
+    return Number(await this.run(key, "canProceed")) === 1;
   }
 }

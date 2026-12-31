@@ -27,7 +27,8 @@
   "dependencies": {
     "@ai-gateway/core-contracts": "workspace:*",
     "@ai-gateway/config": "workspace:*",
-    "@ai-gateway/telemetry": "workspace:*"
+    "@ai-gateway/telemetry": "workspace:*",
+    "redis": "^4.7.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.1",

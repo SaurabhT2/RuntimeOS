@@ -27,7 +27,11 @@ export { computeBackoffMs, defaultJitterSource, type JitterSource } from "./back
 
 export { type RetryEngine, DefaultRetryEngine, type RetryEngineOptions } from "./retry-engine.js";
 
-export { type CircuitBreaker, InMemoryCircuitBreaker } from "./circuit-breaker.js";
+export {
+  type CircuitBreaker,
+  InMemoryCircuitBreaker,
+  RedisCircuitBreaker,
+} from "./circuit-breaker.js";
 
 export { type TimeoutManager, DefaultTimeoutManager } from "./timeout-manager.js";
 
@@ -36,5 +40,6 @@ export {
   type HealthStateStore,
   InMemoryHealthStateStore,
   DefaultHealthMonitor,
+  RedisHealthMonitor,
   type DefaultHealthMonitorOptions,
 } from "./health-monitor.js";

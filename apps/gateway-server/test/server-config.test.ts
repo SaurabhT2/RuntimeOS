@@ -8,6 +8,12 @@ const VALID_ENV: NodeJS.ProcessEnv = {
 };
 
 describe("loadServerConfigFromEnv", () => {
+  it("requires Redis in production to prevent process-local distributed-state fallback", () => {
+    expect(() => loadServerConfigFromEnv({ ...VALID_ENV, NODE_ENV: "production" })).toThrow(
+      /REDIS_URL is required in production/,
+    );
+  });
+
   it("applies documented defaults when only the required fields are set", () => {
     const config = loadServerConfigFromEnv(VALID_ENV);
     expect(config.http).toEqual({ host: "0.0.0.0", port: 3000 });
@@ -46,12 +52,17 @@ describe("loadServerConfigFromEnv", () => {
   });
 
   it("uses PostgreSQL by default in production and requires DATABASE_URL", () => {
-    expect(() => loadServerConfigFromEnv({ ...VALID_ENV, NODE_ENV: "production" })).toThrow(
-      /DATABASE_URL is required/,
-    );
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
+      }),
+    ).toThrow(/DATABASE_URL is required/);
     const config = loadServerConfigFromEnv({
       ...VALID_ENV,
       NODE_ENV: "production",
+      REDIS_URL: "redis://localhost:6379",
       DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
       VAULT_ADDR: "https://vault.example.test",
       VAULT_TOKEN: "test-vault-token",
@@ -69,6 +80,7 @@ describe("loadServerConfigFromEnv", () => {
       loadServerConfigFromEnv({
         ...VALID_ENV,
         NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
         MODEL_REGISTRY_STORAGE: "memory",
       }),
     ).toThrow(/Production requires MODEL_REGISTRY_STORAGE=postgres/);
@@ -98,6 +110,7 @@ describe("loadServerConfigFromEnv", () => {
       loadServerConfigFromEnv({
         ...VALID_ENV,
         NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
         DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
         CREDENTIAL_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 7).toString("base64"),
       }),
@@ -207,6 +220,7 @@ describe("loadServerConfigFromEnv", () => {
       loadServerConfigFromEnv({
         ...VALID_ENV,
         NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
         DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
         VAULT_ADDR: "https://vault.example.test",
         VAULT_TOKEN: "test-vault-token",
@@ -257,6 +271,7 @@ describe("loadServerConfigFromEnv", () => {
       loadServerConfigFromEnv({
         ...base,
         NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
         VAULT_ALLOW_INSECURE_HTTP: "true",
       }),
     ).toThrow(/Vault Transit requires HTTPS/);

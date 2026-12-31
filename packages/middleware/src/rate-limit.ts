@@ -1,5 +1,6 @@
 import { GatewayError } from "@ai-gateway/core-contracts";
 import type { Telemetry } from "@ai-gateway/telemetry";
+import type { RedisClientType } from "redis";
 import type { RateLimitResult, TenantContext } from "./types.js";
 
 interface Bucket {
@@ -15,6 +16,9 @@ export interface RateLimitMiddlewareOptions {
   telemetry: Telemetry;
   /** Injected for deterministic tests. Defaults to `Date.now`. */
   now?: () => number;
+  /** Shared Redis connection. When supplied, quota consumption is atomic across gateway instances. */
+  redis?: RedisClientType<any, any, any>;
+  keyPrefix?: string;
 }
 
 const DEFAULT_REQUESTS_PER_WINDOW = 60;
@@ -46,6 +50,8 @@ export class RateLimitMiddleware {
   private readonly windowMs: number;
   private readonly telemetry: Telemetry;
   private readonly now: () => number;
+  private readonly redis?: RedisClientType<any, any, any>;
+  private readonly keyPrefix: string;
   private readonly buckets = new Map<string, Bucket>();
 
   constructor(options: RateLimitMiddlewareOptions) {
@@ -53,11 +59,31 @@ export class RateLimitMiddleware {
     this.windowMs = options.windowMs ?? DEFAULT_WINDOW_MS;
     this.telemetry = options.telemetry;
     this.now = options.now ?? Date.now;
+    this.redis = options.redis;
+    this.keyPrefix = options.keyPrefix ?? "runtimeos:rate-limit:";
   }
 
-  /** Checks and, if allowed, atomically consumes one request's worth of quota for `tenant`. */
-  check(tenant: TenantContext): RateLimitResult {
+  /** Checks and atomically consumes one request quota, using Redis Lua in distributed mode. */
+  async check(tenant: TenantContext): Promise<RateLimitResult> {
     const key = keyFor(tenant);
+    if (this.redis) {
+      const script = `local v=redis.call('HMGET',KEYS[1],'tokens','at'); local tokens=tonumber(v[1]) or tonumber(ARGV[2]); local at=tonumber(v[2]) or tonumber(ARGV[1]); local now=tonumber(ARGV[1]); local cap=tonumber(ARGV[2]); local window=tonumber(ARGV[3]); tokens=math.min(cap,tokens+math.max(0,now-at)*cap/window); local allowed=0; local retry=0; if tokens>=1 then tokens=tokens-1; allowed=1 else retry=math.ceil((1-tokens)*window/cap) end; redis.call('HSET',KEYS[1],'tokens',tokens,'at',now); redis.call('PEXPIRE',KEYS[1],window*2); return {allowed,math.floor(tokens),retry}`;
+      const raw = (await this.redis.eval(script, {
+        keys: [this.keyPrefix + key],
+        arguments: [String(this.now()), String(this.requestsPerWindow), String(this.windowMs)],
+      })) as number[];
+      const result = {
+        allowed: Number(raw[0]) === 1,
+        remaining: Number(raw[1]),
+        retryAfterMs: Number(raw[2]),
+      };
+      this.telemetry.recordMetric(
+        result.allowed ? "middleware.rateLimit.allowed" : "middleware.rateLimit.rejected",
+        1,
+        { organizationId: tenant.organizationId },
+      );
+      return result;
+    }
     const bucket = this.refill(key);
 
     if (bucket.tokens < 1) {
@@ -78,8 +104,8 @@ export class RateLimitMiddleware {
   }
 
   /** Convenience wrapper around {@link check} that throws the `RATE_LIMITED` `GatewayError` `pipeline.ts` and any direct caller expects, instead of returning a result to branch on. */
-  checkOrThrow(tenant: TenantContext): void {
-    const result = this.check(tenant);
+  async checkOrThrow(tenant: TenantContext): Promise<void> {
+    const result = await this.check(tenant);
     if (!result.allowed) {
       throw new GatewayError(
         "RATE_LIMITED",

@@ -1,3 +1,4 @@
+import { createClient } from "redis";
 import { createTelemetry, type Telemetry } from "@ai-gateway/telemetry";
 import {
   DEFAULT_GATEWAY_CONFIG,
@@ -31,8 +32,10 @@ import {
 } from "@ai-gateway/credential-resolver";
 import {
   DefaultHealthMonitor,
+  RedisHealthMonitor,
   DefaultRetryEngine,
   InMemoryCircuitBreaker,
+  RedisCircuitBreaker,
   type CircuitBreaker,
   type HealthMonitor,
 } from "@ai-gateway/reliability";
@@ -113,6 +116,8 @@ export interface GatewayRuntimeConfig {
     ttlMs?: number;
     includeTenantInKey?: boolean;
   };
+  /** Shared Redis URL. Required for multi-instance deployments; omitted only for single-process development. */
+  redisUrl?: string;
   /**
    * (v1.2, EM-8, ADR-0017) Explicit override of `GatewayConfig.enableStrategyLayer`.
    * `apps/gateway-server`'s own config loader reads the literal
@@ -158,6 +163,8 @@ export interface GatewayApp {
   rateLimit: RateLimitMiddleware;
   cache: CacheMiddleware;
   pipeline: MiddlewarePipeline;
+  /** Closes the shared Redis connection owned by this bootstrap instance. */
+  close: () => Promise<void>;
   adapters: ProviderAdapter[];
   /**
    * (v1.2, EM-8) Present only when the Strategy Layer feature flag
@@ -253,6 +260,12 @@ export async function bootstrap(
   runtimeConfig: GatewayRuntimeConfig,
   overrides: BootstrapOverrides = {},
 ): Promise<GatewayApp> {
+  const redis = runtimeConfig.redisUrl ? createClient({ url: runtimeConfig.redisUrl }) : undefined;
+  if (redis) {
+    redis.on("error", (error) => console.error("RuntimeOS Redis error", error));
+    await redis.connect();
+  }
+
   const telemetry = createTelemetry({
     instrumentationName: overrides.instrumentationName ?? "@ai-gateway/gateway-server",
   });
@@ -301,8 +314,12 @@ export async function bootstrap(
   });
 
   // --- Reliability ---------------------------------------------------------
-  const healthMonitor = new DefaultHealthMonitor();
-  const circuitBreaker = new InMemoryCircuitBreaker();
+  const healthMonitor: HealthMonitor = redis
+    ? new RedisHealthMonitor(redis)
+    : new DefaultHealthMonitor();
+  const circuitBreaker: CircuitBreaker = redis
+    ? new RedisCircuitBreaker(redis)
+    : new InMemoryCircuitBreaker();
   const retryEngine = new DefaultRetryEngine();
 
   // --- Policy Engine ---------------------------------------------------------
@@ -430,11 +447,13 @@ export async function bootstrap(
     requestsPerWindow: runtimeConfig.rateLimit.requestsPerWindow,
     windowMs: runtimeConfig.rateLimit.windowMs,
     telemetry,
+    redis,
   });
   const cache = new CacheMiddleware({
     ttlMs: runtimeConfig.cache.ttlMs,
     includeTenantInKey: runtimeConfig.cache.includeTenantInKey,
     telemetry,
+    redis,
   });
   const pipeline = new MiddlewarePipeline({ auth, rateLimit, cache });
 
@@ -461,6 +480,9 @@ export async function bootstrap(
     rateLimit,
     cache,
     pipeline,
+    close: async () => {
+      if (redis?.isOpen) await redis.quit();
+    },
     adapters,
     strategyLayer,
     budgetEnforcer: wiredBudgetEnforcer,

@@ -100,6 +100,11 @@ function parseJsonEnv(env: NodeJS.ProcessEnv, name: string): unknown {
 export function loadVercelConfigFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): GatewayRuntimeConfig {
+  if (env.NODE_ENV === "production" && !env.REDIS_URL) {
+    throw new VercelAdapterConfigError(
+      "REDIS_URL is required in production; distributed gateway state cannot use process-local fallback.",
+    );
+  }
   const groqEnvVarName = env.GROQ_PLATFORM_API_KEY_ENV_VAR ?? "GROQ_PLATFORM_API_KEY";
   const nimEnvVarName = env.NVIDIA_NIM_PLATFORM_API_KEY_ENV_VAR ?? "NVIDIA_NIM_PLATFORM_API_KEY";
 
@@ -142,6 +147,7 @@ export function loadVercelConfigFromEnv(
 
   return {
     gatewayConfigPath: env.GATEWAY_CONFIG_PATH,
+    redisUrl: env.REDIS_URL,
     providerPlatformKeyEnvVars: {
       groq: groqEnvVarName,
       "nvidia-nim": nimEnvVarName,

@@ -17,30 +17,13 @@ source below.
 
 ## 1. Deployment and scaling
 
-### 1.1 Single-instance deployment only
+### 1.1 Redis is required for multi-instance production deployments
 
-Four pieces of state are held in-memory, per-process, with no
-cross-instance synchronization:
+R-03 implements shared state for rate limits, response cache, circuit breakers and provider health through one Redis connection owned by the gateway composition root. Production configuration in both the Node gateway and Vercel adapter requires `REDIS_URL`; omitting it fails startup/configuration rather than silently falling back to process-local state. Development without Redis continues to use in-memory implementations.
 
-| State                    | Package       | Component                                           |
-| ------------------------ | ------------- | --------------------------------------------------- |
-| Rate-limit token buckets | `middleware`  | `RateLimitMiddleware`                               |
-| Response cache           | `middleware`  | `CacheMiddleware`                                   |
-| Circuit breaker state    | `reliability` | `InMemoryCircuitBreaker`                            |
-| Provider health tracking | `reliability` | `InMemoryHealthStateStore` (behind `HealthMonitor`) |
+Failure semantics are deliberately asymmetric: rate limiting, circuit-breaker and provider-health operations fail closed on Redis errors; response caching fails open because it is an optimization. Redis startup connection failure prevents the gateway from serving. See ADR-0037 for keying, atomicity, recovery and operational requirements.
 
-Running a single gateway process works correctly. Running more than one
-instance behind a load balancer also works, but each instance maintains
-an independent view of all four — one instance's circuit breaker can be
-open while another's is closed for the same provider, and rate limits
-are enforced per-instance rather than per-tenant globally. A shared
-backend (e.g., Redis) for all four is required before a true
-multi-replica deployment, and is not built in v1.0.
-
-_Source: `apps/gateway-server/README.md` (Deferred Work), `middleware/README.md`
-(Design note 6, Deferred Work), `orchestrator/README.md` (Deferred Work).
-Architecture §23 describes the target multi-instance design (shared Redis/DB);
-that design is not yet implemented._
+A production deployment must provide a highly available Redis endpoint, credentials/TLS as appropriate, and operational monitoring. The ephemeral Redis integration suite in CI validates cross-client state sharing; it does not replace production Redis provisioning or availability testing.
 
 ### 1.2 No database or KMS in this repository
 

@@ -29,65 +29,79 @@ function res(overrides: Partial<ExecuteResponse> = {}): ExecuteResponse {
   };
 }
 
-describe("CacheMiddleware", () => {
-  it("misses on an empty cache", () => {
+describe("CacheMiddleware", async () => {
+  it("misses on an empty cache", async () => {
     const cache = new CacheMiddleware({ telemetry: fakeTelemetry() });
-    expect(cache.get(req())).toBeUndefined();
+    expect(await cache.get(req())).toBeUndefined();
   });
 
-  it("hits after set() for an identical request", () => {
+  it("hits after set() for an identical request", async () => {
     const cache = new CacheMiddleware({ telemetry: fakeTelemetry() });
-    cache.set(req(), res());
-    expect(cache.get(req())).toEqual(res());
+    await cache.set(req(), res());
+    expect(await cache.get(req())).toEqual(res());
   });
 
-  it("misses for a request with different input", () => {
+  it("misses for a request with different input", async () => {
     const cache = new CacheMiddleware({ telemetry: fakeTelemetry() });
-    cache.set(req({ input: { text: "hello" } }), res());
-    expect(cache.get(req({ input: { text: "goodbye" } }))).toBeUndefined();
+    await cache.set(req({ input: { text: "hello" } }), res());
+    expect(await cache.get(req({ input: { text: "goodbye" } }))).toBeUndefined();
   });
 
-  it("isolates cache entries by tenant scope by default (architecture §20.4)", () => {
+  it("isolates cache entries by tenant scope by default (architecture §20.4)", async () => {
     const cache = new CacheMiddleware({ telemetry: fakeTelemetry() });
-    cache.set(req({ tenant: { organizationId: "org-1" } }), res());
-    expect(cache.get(req({ tenant: { organizationId: "org-2" } }))).toBeUndefined();
+    await cache.set(req({ tenant: { organizationId: "org-1" } }), res());
+    expect(await cache.get(req({ tenant: { organizationId: "org-2" } }))).toBeUndefined();
   });
 
-  it("shares cache entries across tenants when includeTenantInKey is false", () => {
+  it("shares cache entries across tenants when includeTenantInKey is false", async () => {
     const cache = new CacheMiddleware({ telemetry: fakeTelemetry(), includeTenantInKey: false });
-    cache.set(req({ tenant: { organizationId: "org-1" } }), res());
-    expect(cache.get(req({ tenant: { organizationId: "org-2" } }))).toEqual(res());
+    await cache.set(req({ tenant: { organizationId: "org-1" } }), res());
+    expect(await cache.get(req({ tenant: { organizationId: "org-2" } }))).toEqual(res());
   });
 
-  it("expires an entry after its TTL elapses", () => {
+  it("expires an entry after its TTL elapses", async () => {
     let now = 0;
     const cache = new CacheMiddleware({ telemetry: fakeTelemetry(), ttlMs: 1000, now: () => now });
-    cache.set(req(), res());
+    await cache.set(req(), res());
     now = 500;
-    expect(cache.get(req())).toEqual(res());
+    expect(await cache.get(req())).toEqual(res());
     now = 1001;
-    expect(cache.get(req())).toBeUndefined();
+    expect(await cache.get(req())).toBeUndefined();
   });
 
-  it("never caches a streaming request — set() is a no-op and get() always misses", () => {
+  it("never caches a streaming request — set() is a no-op and get() always misses", async () => {
     const cache = new CacheMiddleware({ telemetry: fakeTelemetry() });
     const streamingReq = req({ constraints: { streaming: true } });
-    cache.set(streamingReq, res());
-    expect(cache.get(streamingReq)).toBeUndefined();
+    await cache.set(streamingReq, res());
+    expect(await cache.get(streamingReq)).toBeUndefined();
   });
 
-  it("clear() evicts every entry", () => {
+  it("clear() evicts every entry", async () => {
     const cache = new CacheMiddleware({ telemetry: fakeTelemetry() });
-    cache.set(req(), res());
-    cache.clear();
-    expect(cache.get(req())).toBeUndefined();
+    await cache.set(req(), res());
+    await cache.clear();
+    expect(await cache.get(req())).toBeUndefined();
   });
 
-  it("treats requests differing only in requestId/correlationId/preferences as the same cache entry", () => {
+  it("treats requests differing only in requestId/correlationId/preferences as the same cache entry", async () => {
     const cache = new CacheMiddleware({ telemetry: fakeTelemetry() });
-    cache.set(req({ requestId: "a", preferences: { prioritize: "cost" } }), res());
-    expect(cache.get(req({ requestId: "b", preferences: { prioritize: "latency" } }))).toEqual(
-      res(),
-    );
+    await cache.set(req({ requestId: "a", preferences: { prioritize: "cost" } }), res());
+    expect(
+      await cache.get(req({ requestId: "b", preferences: { prioritize: "latency" } })),
+    ).toEqual(res());
   });
+});
+
+it("fails open when configured Redis is unavailable because cache is only an optimization", async () => {
+  const redis = {
+    get: async () => {
+      throw new Error("redis unavailable");
+    },
+    set: async () => {
+      throw new Error("redis unavailable");
+    },
+  } as never;
+  const cache = new CacheMiddleware({ telemetry: fakeTelemetry(), redis });
+  expect(await cache.get(req())).toBeUndefined();
+  await expect(cache.set(req(), res())).resolves.toBeUndefined();
 });

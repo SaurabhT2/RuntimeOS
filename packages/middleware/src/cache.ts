@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ExecuteRequest, ExecuteResponse } from "@ai-gateway/core-contracts";
 import type { Telemetry } from "@ai-gateway/telemetry";
+import type { RedisClientType } from "redis";
 
 interface Entry {
   response: ExecuteResponse;
@@ -24,6 +25,9 @@ export interface CacheMiddlewareOptions {
    * `true`.
    */
   includeTenantInKey?: boolean;
+  /** Shared Redis connection for cross-instance response caching. */
+  redis?: RedisClientType<any, any, any>;
+  keyPrefix?: string;
 }
 
 const DEFAULT_TTL_MS = 60_000;
@@ -48,6 +52,8 @@ export class CacheMiddleware {
   private readonly telemetry: Telemetry;
   private readonly now: () => number;
   private readonly includeTenantInKey: boolean;
+  private readonly redis?: RedisClientType<any, any, any>;
+  private readonly keyPrefix: string;
   private readonly entries = new Map<string, Entry>();
 
   constructor(options: CacheMiddlewareOptions) {
@@ -55,14 +61,31 @@ export class CacheMiddleware {
     this.telemetry = options.telemetry;
     this.now = options.now ?? Date.now;
     this.includeTenantInKey = options.includeTenantInKey ?? true;
+    this.redis = options.redis;
+    this.keyPrefix = options.keyPrefix ?? "runtimeos:response-cache:";
   }
 
   /** Returns a cached response for `req`, or `undefined` on a miss (including an expired entry, which is evicted). Always a miss for a streaming request — see class doc comment. */
-  get(req: ExecuteRequest): ExecuteResponse | undefined {
+  async get(req: ExecuteRequest): Promise<ExecuteResponse | undefined> {
     if (req.constraints?.streaming) {
       return undefined;
     }
     const key = this.keyFor(req);
+    if (this.redis) {
+      try {
+        const value = await this.redis.get(this.keyPrefix + key);
+        if (!value) {
+          this.telemetry.recordMetric("middleware.cache.miss", 1, { task: req.task });
+          return undefined;
+        }
+        this.telemetry.recordMetric("middleware.cache.hit", 1, { task: req.task });
+        return JSON.parse(value) as ExecuteResponse;
+      } catch {
+        // Cache is an optimization: Redis outages must not make inference unavailable.
+        this.telemetry.recordMetric("middleware.cache.redis_error", 1, { operation: "get" });
+        return undefined;
+      }
+    }
     const entry = this.entries.get(key);
     if (!entry) {
       this.telemetry.recordMetric("middleware.cache.miss", 1, { task: req.task });
@@ -81,17 +104,29 @@ export class CacheMiddleware {
   }
 
   /** Stores `response` for `req`. A no-op for a streaming request — see class doc comment. */
-  set(req: ExecuteRequest, response: ExecuteResponse): void {
+  async set(req: ExecuteRequest, response: ExecuteResponse): Promise<void> {
     if (req.constraints?.streaming) {
       return;
     }
     const key = this.keyFor(req);
+    if (this.redis) {
+      try {
+        await this.redis.set(this.keyPrefix + key, JSON.stringify(response), { PX: this.ttlMs });
+      } catch {
+        this.telemetry.recordMetric("middleware.cache.redis_error", 1, { operation: "set" });
+      }
+      return;
+    }
     this.entries.set(key, { response, expiresAt: this.now() + this.ttlMs });
   }
 
   /** Evicts every entry. Exposed for tests and for an admin-triggered cache flush (a plausible future `apps/gateway-server` operation — not itself EM-4 scope). */
-  clear(): void {
+  async clear(): Promise<void> {
     this.entries.clear();
+    if (this.redis) {
+      for await (const key of this.redis.scanIterator({ MATCH: this.keyPrefix + "*", COUNT: 100 }))
+        await this.redis.del(key);
+    }
   }
 
   /**

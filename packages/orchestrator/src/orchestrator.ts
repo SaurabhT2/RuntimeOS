@@ -322,8 +322,8 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
             yieldedAny = true;
             yield toStreamChunk(chunk, requestId);
             if (chunk.done) {
-              this.circuitBreaker?.recordSuccess(resolved.key);
-              this.healthMonitor?.reportSuccess(candidate.providerId, {
+              await this.circuitBreaker?.recordSuccess(resolved.key);
+              await this.healthMonitor?.reportSuccess(candidate.providerId, {
                 latencyMs: this.now() - startedAt,
               });
               this.telemetry.recordMetric("orchestrator.executeStream.success", 1, {
@@ -346,8 +346,8 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
           );
         } catch (error) {
           const gwErr = this.toGatewayError(error);
-          this.circuitBreaker?.recordFailure(resolved.key);
-          this.healthMonitor?.reportFailure(candidate.providerId, {
+          await this.circuitBreaker?.recordFailure(resolved.key);
+          await this.healthMonitor?.reportFailure(candidate.providerId, {
             code: gwErr.code,
             message: gwErr.message,
           });
@@ -422,7 +422,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     }
 
     const key = providerModelClassKey(candidate.providerId, candidate.modelClass);
-    if (this.circuitBreaker && !this.circuitBreaker.canProceed(key)) {
+    if (this.circuitBreaker && !(await this.circuitBreaker.canProceed(key))) {
       throw new AdvanceToNextPlan(
         candidate.providerId,
         new GatewayError(
@@ -478,8 +478,8 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
       }, candidate.retryPolicy);
 
       const latencyMs = this.now() - startedAt;
-      this.circuitBreaker?.recordSuccess(resolved.key);
-      this.healthMonitor?.reportSuccess(candidate.providerId, { latencyMs });
+      await this.circuitBreaker?.recordSuccess(resolved.key);
+      await this.healthMonitor?.reportSuccess(candidate.providerId, { latencyMs });
 
       return {
         result,
@@ -495,8 +495,8 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
       };
     } catch (error) {
       const gwErr = this.toGatewayError(error);
-      this.circuitBreaker?.recordFailure(resolved.key);
-      this.healthMonitor?.reportFailure(candidate.providerId, {
+      await this.circuitBreaker?.recordFailure(resolved.key);
+      await this.healthMonitor?.reportFailure(candidate.providerId, {
         code: gwErr.code,
         message: gwErr.message,
       });

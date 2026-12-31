@@ -121,10 +121,10 @@ export class DefaultPolicyEngine implements PolicyEngine {
       ctx.strategyDecision?.executionProfile,
       ctx.strategyDecision?.optimizations?.cost,
     );
-    const scored = scoreCandidates(
+    const scored = await scoreCandidates(
       models,
       requirement,
-      (providerId) => this.healthMonitor.getHealth(providerId),
+      async (providerId) => await this.healthMonitor.getHealth(providerId),
       this.weights,
       strategySignals,
     );
@@ -132,10 +132,10 @@ export class DefaultPolicyEngine implements PolicyEngine {
     // Step 4: Ranking.
     const weights = applyPrioritization(this.weights, req.preferences?.prioritize);
     const rescored = req.preferences?.prioritize
-      ? scoreCandidates(
+      ? await scoreCandidates(
           models,
           requirement,
-          (providerId) => this.healthMonitor.getHealth(providerId),
+          async (providerId) => await this.healthMonitor.getHealth(providerId),
           weights,
           strategySignals,
         )

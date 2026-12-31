@@ -1,3 +1,4 @@
+import type { RedisClientType } from "redis";
 /**
  * Health Monitor (architecture §11, verbatim interface; §18.2/§18.3 for how
  * it's consulted during failover-plan assembly).
@@ -8,9 +9,9 @@ import type { FailureReason, ProviderHealthSnapshot } from "./types.js";
 
 /** architecture §11, verbatim. */
 export interface HealthMonitor {
-  reportSuccess(providerId: string, meta: { latencyMs: number }): void;
-  reportFailure(providerId: string, reason: FailureReason): void;
-  getHealth(providerId: string): ProviderHealthSnapshot;
+  reportSuccess(providerId: string, meta: { latencyMs: number }): void | Promise<void>;
+  reportFailure(providerId: string, reason: FailureReason): void | Promise<void>;
+  getHealth(providerId: string): ProviderHealthSnapshot | Promise<ProviderHealthSnapshot>;
   getHealthiestAlternative(task: TaskType, exclude: string[]): Promise<string | null>;
 }
 
@@ -154,6 +155,74 @@ export class DefaultHealthMonitor implements HealthMonitor {
       }
     }
 
+    return best?.providerId ?? null;
+  }
+}
+
+/** Redis-backed provider health. Failure counters are incremented atomically
+ * in Lua so concurrent gateway instances cannot lose recovery/failure data. */
+
+const REDIS_HEALTH_UPDATE = `
+local raw=redis.call('GET',KEYS[1]); local now=ARGV[1]; local op=ARGV[2]
+local threshold=tonumber(ARGV[3]); local value
+if raw then value=cjson.decode(raw) else value={providerId=ARGV[4],healthy=true,consecutiveFailures=0} end
+if op=='success' then
+  value.healthy=true; value.latencyMs=tonumber(ARGV[5]); value.lastCheckedAt=now; value.consecutiveFailures=0; value.message=nil
+else
+  value.consecutiveFailures=(value.consecutiveFailures or 0)+1
+  value.healthy=value.consecutiveFailures < threshold; value.lastCheckedAt=now; value.message=ARGV[5]
+end
+redis.call('SET',KEYS[1],cjson.encode(value)); return cjson.encode(value)`;
+
+export class RedisHealthMonitor implements HealthMonitor {
+  constructor(
+    private readonly redis: RedisClientType<any, any, any>,
+    private readonly unhealthyAfterConsecutiveFailures = 3,
+    private readonly prefix = "runtimeos:provider-health:",
+  ) {}
+  async reportSuccess(providerId: string, meta: { latencyMs: number }): Promise<void> {
+    await this.redis.eval(REDIS_HEALTH_UPDATE, {
+      keys: [this.prefix + encodeURIComponent(providerId)],
+      arguments: [
+        new Date().toISOString(),
+        "success",
+        String(this.unhealthyAfterConsecutiveFailures),
+        providerId,
+        String(meta.latencyMs),
+      ],
+    });
+  }
+  async reportFailure(providerId: string, reason: FailureReason): Promise<void> {
+    await this.redis.eval(REDIS_HEALTH_UPDATE, {
+      keys: [this.prefix + encodeURIComponent(providerId)],
+      arguments: [
+        new Date().toISOString(),
+        "failure",
+        String(this.unhealthyAfterConsecutiveFailures),
+        providerId,
+        reason.message ?? reason.code,
+      ],
+    });
+  }
+  async getHealth(providerId: string): Promise<ProviderHealthSnapshot> {
+    const raw = await this.redis.get(this.prefix + encodeURIComponent(providerId));
+    return raw ? (JSON.parse(raw) as ProviderHealthSnapshot) : freshSnapshot(providerId);
+  }
+  async getHealthiestAlternative(_task: TaskType, exclude: string[]): Promise<string | null> {
+    const excluded = new Set(exclude);
+    let best: ProviderHealthSnapshot | undefined;
+    for await (const key of this.redis.scanIterator({ MATCH: `${this.prefix}*`, COUNT: 100 })) {
+      const raw = await this.redis.get(key);
+      if (!raw) continue;
+      const snapshot = JSON.parse(raw) as ProviderHealthSnapshot;
+      if (excluded.has(snapshot.providerId) || !snapshot.healthy) continue;
+      if (
+        !best ||
+        (snapshot.latencyMs ?? Number.POSITIVE_INFINITY) <
+          (best.latencyMs ?? Number.POSITIVE_INFINITY)
+      )
+        best = snapshot;
+    }
     return best?.providerId ?? null;
   }
 }

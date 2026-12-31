@@ -39,13 +39,13 @@ export class MiddlewarePipeline {
     };
 
     this.auth.authorize(auth, "inference.execute", effectiveRequest.tenant);
-    this.rateLimit.checkOrThrow(effectiveRequest.tenant);
+    await this.rateLimit.checkOrThrow(effectiveRequest.tenant);
 
-    const cached = this.cache.get(effectiveRequest);
+    const cached = await this.cache.get(effectiveRequest);
     if (cached) return cached;
 
     const response = await downstream(effectiveRequest, auth);
-    this.cache.set(effectiveRequest, response);
+    await this.cache.set(effectiveRequest, response);
     return response;
   }
 }

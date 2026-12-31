@@ -140,6 +140,11 @@ function parseJsonEnv(env: NodeJS.ProcessEnv, name: string): unknown {
 export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): GatewayServerConfig {
   const host = env.HOST ?? "0.0.0.0";
   const port = parsePositiveInt(env.PORT, 3000, "PORT");
+  if (env.NODE_ENV === "production" && !env.REDIS_URL) {
+    throw new GatewayServerConfigError(
+      "REDIS_URL is required in production; process-local rate limits, cache, circuit breakers, and provider health are not safe across gateway instances.",
+    );
+  }
 
   const groqEnvVarName = env.GROQ_PLATFORM_API_KEY_ENV_VAR ?? "GROQ_PLATFORM_API_KEY";
   const nimEnvVarName = env.NVIDIA_NIM_PLATFORM_API_KEY_ENV_VAR ?? "NVIDIA_NIM_PLATFORM_API_KEY";
@@ -279,6 +284,7 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
     credentialEncryption,
     http: { host, port },
     gatewayConfigPath: env.GATEWAY_CONFIG_PATH,
+    redisUrl: env.REDIS_URL,
     providerPlatformKeyEnvVars: {
       groq: groqEnvVarName,
       "nvidia-nim": nimEnvVarName,

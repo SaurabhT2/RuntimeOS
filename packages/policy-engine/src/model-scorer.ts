@@ -208,25 +208,45 @@ export function scoreCandidates(
   getHealth: (providerId: string) => ProviderHealthSnapshot,
   weights: ScoringWeights,
   strategySignals?: StrategySignals,
-): ScoredCandidate[] {
-  if (models.length === 0) {
-    return [];
-  }
-
+): ScoredCandidate[];
+export function scoreCandidates(
+  models: ModelDescriptor[],
+  requirement: CapabilityRequirement,
+  getHealth: (providerId: string) => Promise<ProviderHealthSnapshot>,
+  weights: ScoringWeights,
+  strategySignals?: StrategySignals,
+): Promise<ScoredCandidate[]>;
+export function scoreCandidates(
+  models: ModelDescriptor[],
+  requirement: CapabilityRequirement,
+  getHealth: (providerId: string) => ProviderHealthSnapshot | Promise<ProviderHealthSnapshot>,
+  weights: ScoringWeights,
+  strategySignals?: StrategySignals,
+): ScoredCandidate[] | Promise<ScoredCandidate[]> {
+  if (models.length === 0) return [];
   const latencies = models.map((m) => m.performance.p50LatencyMs);
   const costs = models.map((m) => m.cost.outputPer1kTokensUsd);
   const latencyRange = { min: Math.min(...latencies), max: Math.max(...latencies) };
   const costRange = { min: Math.min(...costs), max: Math.max(...costs) };
-
-  return models.map((model) =>
+  const build = (model: ModelDescriptor, health: ProviderHealthSnapshot) =>
     scoreCandidate({
       model,
       requirement,
-      health: getHealth(model.providerId),
+      health,
       weights,
       latencyRange,
       costRange,
       strategySignals,
-    }),
-  );
+    });
+  const healthValues = models.map((model) => getHealth(model.providerId));
+  if (
+    healthValues.some(
+      (value) => value && typeof (value as Promise<ProviderHealthSnapshot>).then === "function",
+    )
+  ) {
+    return Promise.all(healthValues).then((snapshots) =>
+      models.map((model, i) => build(model, snapshots[i]!)),
+    );
+  }
+  return models.map((model, i) => build(model, healthValues[i] as ProviderHealthSnapshot));
 }

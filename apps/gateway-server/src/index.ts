@@ -115,6 +115,7 @@ async function main(): Promise<void> {
 
     registerGracefulShutdown(server, app.telemetry, {
       closeResources: async () => {
+        await app.close();
         await pool?.end();
       },
     });
