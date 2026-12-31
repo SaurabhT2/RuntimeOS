@@ -36,3 +36,11 @@ pnpm test:coverage
 ```
 
 The PostgreSQL integration test is intentionally skipped when `DATABASE_URL` is absent. Treat the GitHub Actions PostgreSQL 16 service run as the authoritative integration evidence; do not report a skipped local test as a pass.
+
+## Final evidence addendum — 2026-12-31
+
+R-02 implementation was published as commit cbcaa25. GitHub Actions run #300 passed the repository acceptance path. Verified criteria included encrypted persistence, tenant ownership/isolation, compare-and-swap credential rotation, expiry, revocation, migration from the legacy public-schema credential table without losing encrypted rows, and persistence across separate processes.
+
+Production configuration defaults to PostgreSQL-backed credentials and requires Vault Transit; static AES remains non-production only. The live Vault Transit smoke test is an external operational check and must not be reported as executed without an actual endpoint-backed run. This caveat does not erase the completed repository-level acceptance evidence.
+
+For continuation in another agent window, follow docs/engineering/AUTONOMOUS-ROADMAP-WORK-HANDOFF.md.
