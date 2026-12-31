@@ -261,3 +261,7 @@ Do not repeatedly retry the push, paste a personal access token into the workspa
 R-02's successful workaround used this same pattern with its feature ref: `git fetch <bundle-path> feature/...:feature/...`, followed by `git push origin feature/...`. R-03 and later work must preserve the applicable branch policy (for R-03, direct `main`; no feature branch). The bundle is only a transport for Git objects; the authenticated local push is what publishes them.
 
 **Security:** Prefer an existing local credential helper or GitHub CLI session. If a short-lived repo-scoped token is genuinely unavoidable, use it only through the approved credential mechanism, never paste it into chat or commit it, and revoke it after use.
+
+## Cross-window handoff pointer
+
+For the autonomous execution contract, persistent workspace bootstrap, evidence/status rules and consolidated R-01/R-02/R-03 position, follow docs/engineering/AUTONOMOUS-ROADMAP-WORK-HANDOFF.md. The R-01 validation caveats in this note remain open until the required schema-qualification and production-deployment evidence is actually collected.
