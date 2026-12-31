@@ -8,6 +8,7 @@ export interface ConfigSqlExecutor {
     values?: readonly unknown[],
   ): Promise<{ rows: Row[]; rowCount?: number | null }>;
 }
+
 export interface ConfigVersion {
   version: string;
   config: unknown;
@@ -21,6 +22,7 @@ export interface ConfigVersion {
  * Apply migration 001_versioned_runtime_config.sql before use. */
 export class PostgresVersionedConfigStore implements ConfigSource {
   readonly id: string;
+
   constructor(
     private readonly db: ConfigSqlExecutor,
     private readonly configKey = "gateway",
@@ -39,7 +41,9 @@ export class PostgresVersionedConfigStore implements ConfigSource {
       [this.configKey],
     );
     if (!result.rows[0]) {
-      throw new ConfigError(`No active durable configuration exists for ${this.configKey}.`);
+      throw new ConfigError(
+        `No active durable configuration exists for ${this.configKey}.`,
+      );
     }
     return result.rows[0].payload;
   }
@@ -55,14 +59,21 @@ export class PostgresVersionedConfigStore implements ConfigSource {
     const parsed = gatewayConfigSchema.safeParse(input.payload);
     if (!parsed.success) {
       const issues = parsed.error.issues.map((issue) => issue.message).join("; ");
-      throw new ConfigError(`Candidate configuration failed validation: ${issues}`);
+      throw new ConfigError(
+        `Candidate configuration failed validation: ${issues}`,
+      );
     }
     const result = await this.db.query<{ version: string }>(
       `INSERT INTO runtimeos_config_versions
         (config_key, payload, actor, change_summary)
        VALUES ($1, $2::jsonb, $3, $4)
        RETURNING version::text`,
-      [this.configKey, JSON.stringify(parsed.data), input.actor, input.changeSummary],
+      [
+        this.configKey,
+        JSON.stringify(parsed.data),
+        input.actor,
+        input.changeSummary,
+      ],
     );
     const version = result.rows[0]?.version;
     if (!version) throw new Error("Config version insert returned no version.");
@@ -83,7 +94,9 @@ export class PostgresVersionedConfigStore implements ConfigSource {
       [this.configKey, version],
     );
     if (result.rows.length === 0) {
-      throw new ConfigError(`Configuration version ${version} does not exist for ${this.configKey}.`);
+      throw new ConfigError(
+        `Configuration version ${version} does not exist for ${this.configKey}.`,
+      );
     }
   }
 
@@ -100,8 +113,12 @@ export class PostgresVersionedConfigStore implements ConfigSource {
       throw new RangeError("Config version limit must be between 1 and 500.");
     }
     const result = await this.db.query<{
-      version: string; payload: unknown; active: boolean; actor: string;
-      change_summary: string; created_at: Date | string;
+      version: string;
+      payload: unknown;
+      active: boolean;
+      actor: string;
+      change_summary: string;
+      created_at: Date | string;
     }>(
       `SELECT v.version::text, v.payload, (h.active_version = v.version) AS active,
               v.actor, v.change_summary, v.created_at
@@ -116,7 +133,10 @@ export class PostgresVersionedConfigStore implements ConfigSource {
       active: row.active,
       actor: row.actor,
       changeSummary: row.change_summary,
-      createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+      createdAt:
+        row.created_at instanceof Date
+          ? row.created_at.toISOString()
+          : row.created_at,
     }));
   }
 
@@ -135,10 +155,16 @@ export class PostgresVersionedConfigStore implements ConfigSource {
           // Keep the last-known version; ConfigSource consumers retain their
           // last-known-good validated configuration on read failures.
         })
-        .finally(() => { checking = false; });
+        .finally(() => {
+          checking = false;
+        });
     }, this.pollIntervalMs);
     timer.unref?.();
-    void this.currentVersion().then((version) => { lastVersion = version; }).catch(() => {});
+    void this.currentVersion()
+      .then((version) => {
+        lastVersion = version;
+      })
+      .catch(() => {});
     return () => clearInterval(timer);
   }
 }
