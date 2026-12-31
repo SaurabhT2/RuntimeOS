@@ -38,6 +38,19 @@ The implementation workspace was a Vercel remote sandbox:
 
 The sandbox had Node and pnpm but did not have Docker or a local PostgreSQL/psql installation. Therefore, do not describe the integration test as having run against a local database. The authoritative live PostgreSQL test ran in GitHub Actions using its disposable PostgreSQL 16 service.
 
+
+### pnpm workspace arrangement
+
+The repository remains a single pnpm monorepo; do not create a nested workspace inside `apps/gateway-server`.
+
+- Keep workspace membership in the repository-root `pnpm-workspace.yaml` and package-manager version in the root `package.json`/Corepack configuration.
+- Declare the gateway's internal model-registry dependency in `apps/gateway-server/package.json` as `"@ai-gateway/model-registry": "workspace:^"`. This makes pnpm link the checked-out workspace package rather than resolving a registry copy.
+- Declare third-party runtime and type packages in the correct dependency sections (`pg` under dependencies, `@types/pg` under devDependencies).
+- Regenerate and commit the root `pnpm-lock.yaml` with the pinned pnpm version. CI uses frozen-lockfile installation to detect manifest/lock drift.
+- Keep gateway scripts in the gateway package manifest, but invoke them from the repository root with `pnpm --filter @ai-gateway/gateway-server <script>`.
+- Turbo runs workspace tasks. When an integration test needs an environment variable, declare it in that task's `env` list in root `turbo.json`; otherwise Turbo may omit it from the task environment even when the GitHub job defines it. For R-01, `DATABASE_URL` was added to `test:coverage.env`.
+- Do not copy package source into the gateway or add path aliases to bypass pnpm workspace dependency declarations. Preserve the dependency graph and let the existing boundary check validate it.
+
 ### Initial workspace procedure
 
 1. Open the existing repository checkout; do not create a second repository copy unless necessary.
