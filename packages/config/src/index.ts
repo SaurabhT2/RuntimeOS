@@ -33,4 +33,8 @@ export {
 
 export { loadConfig, watchConfig, type ConfigWatchHandle } from "./loader.js";
 
-export { PostgresVersionedConfigStore, type ConfigSqlExecutor, type ConfigVersion } from "./postgres-config-store.js";
+export {
+  PostgresVersionedConfigStore,
+  type ConfigSqlExecutor,
+  type ConfigVersion,
+} from "./postgres-config-store.js";
