@@ -104,6 +104,69 @@ describe("credential envelope rotation", () => {
     compareAndSwap.mockRestore();
   });
 
+  it("audits and reports a non-retryable error when key rewrapping fails", async () => {
+    const provider = new VersionedTestKeyProvider();
+    const encryptor = new EnvelopeEncryptor(provider);
+    const store = new InMemoryCredentialStore();
+    const events: Array<Omit<AuditEvent, "timestamp">> = [];
+    const registered = await registerCredential(store, encryptor, createAuditLogger(events), {
+      scope: "workspace",
+      provider: "groq",
+      tenant: { organizationId: "org-rewrap-failure", workspaceId: "ws-rewrap-failure" },
+      plaintextKey: "rewrap-failure-secret",
+      actor: "test-actor",
+    });
+    const failingEncryptor = {
+      rewrap: vi.fn().mockRejectedValue(new Error("KMS unavailable")),
+    } as unknown as EnvelopeEncryptor;
+
+    await expect(
+      rotateCredentialEnvelope(
+        store,
+        failingEncryptor,
+        createAuditLogger(events),
+        registered.rowId,
+        "rotation-operator",
+      ),
+    ).rejects.toMatchObject({ code: "CREDENTIAL_INVALID", retryable: false });
+    expect(events.at(-1)).toMatchObject({
+      type: "rotate",
+      outcome: "failure",
+      detail: "credential envelope could not be rewrapped",
+    });
+  });
+
+  it("audits and reports a retryable error when compare-and-swap persistence fails", async () => {
+    const provider = new VersionedTestKeyProvider();
+    const encryptor = new EnvelopeEncryptor(provider);
+    const store = new InMemoryCredentialStore();
+    const events: Array<Omit<AuditEvent, "timestamp">> = [];
+    const registered = await registerCredential(store, encryptor, createAuditLogger(events), {
+      scope: "workspace",
+      provider: "groq",
+      tenant: { organizationId: "org-save-failure", workspaceId: "ws-save-failure" },
+      plaintextKey: "save-failure-secret",
+      actor: "test-actor",
+    });
+    vi.spyOn(store, "compareAndSwapEncryptedKey").mockRejectedValue(new Error("database unavailable"));
+
+    provider.currentVersion = "v2";
+    await expect(
+      rotateCredentialEnvelope(
+        store,
+        encryptor,
+        createAuditLogger(events),
+        registered.rowId,
+        "rotation-operator",
+      ),
+    ).rejects.toMatchObject({ code: "INTERNAL_ERROR", retryable: true });
+    expect(events.at(-1)).toMatchObject({
+      type: "rotate",
+      outcome: "failure",
+      detail: "credential envelope update failed",
+    });
+  });
+
   it("returns a non-retryable not-found error for an unknown row", async () => {
     const encryptor = new EnvelopeEncryptor(new VersionedTestKeyProvider());
     await expect(
