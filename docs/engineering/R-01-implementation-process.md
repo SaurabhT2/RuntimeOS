@@ -226,3 +226,38 @@ The implementation acceptance criterion is met by the gateway wiring, explicit m
 - [ ] Merge only the exact tested head; record merge commit.
 - [ ] Update the canonical roadmap with status, implementation/validation percentages, evidence and remaining gaps.
 - [ ] Never claim production verification from disposable CI evidence.
+
+
+## 12. Git publication recovery when a hosted workspace cannot push
+
+**Observed during R-02 and reusable for R-03 onward (2026-12-31).**
+
+A hosted Vercel workspace may be able to fetch from GitHub while lacking an HTTPS credential helper or interactive TTY for `git push`. The characteristic error is:
+
+```text
+fatal: could not read Username for 'https://github.com': No such device or address
+```
+
+Do not repeatedly retry the push, paste a personal access token into the workspace, or create a substitute feature branch to work around the missing credential. Keep the verified commit on the existing required branch and use the local-authenticated-push recovery that worked for R-02:
+
+1. In the hosted workspace, confirm the exact commit and branch, ensure the worktree is clean, and verify the commit contains the complete implementation and evidence.
+2. Export the required ref to a Git bundle, for example:
+   ```bash
+   git bundle create /tmp/runtimeos-rNN.bundle main
+   git bundle verify /tmp/runtimeos-rNN.bundle
+   ```
+   Use the exact branch/ref being published. For a single commit, include its parent history as required for the receiving clone to fast-forward.
+3. Transfer the bundle to the developer's trusted local workstation using the approved workspace/file-transfer path. Do not transmit credentials with it.
+4. On the local workstation, where the GitHub CLI/credential helper is already authenticated, fetch the bundle ref into the matching local branch:
+   ```bash
+   git fetch /path/to/runtimeos-rNN.bundle main:refs/heads/main
+   git fetch origin main
+   git log --oneline --decorate -5 main
+   git push origin main
+   ```
+   For a non-main ref, substitute that exact ref on both fetch commands and push. Do not force-push. If the remote advanced, reconcile the new remote head first and rerun validation.
+5. Verify the published SHA on GitHub and check the Actions run for that exact SHA. A local commit or successful bundle export is not publication evidence.
+
+R-02's successful workaround used this same pattern with its feature ref: `git fetch <bundle-path> feature/...:feature/...`, followed by `git push origin feature/...`. R-03 and later work must preserve the applicable branch policy (for R-03, direct `main`; no feature branch). The bundle is only a transport for Git objects; the authenticated local push is what publishes them.
+
+**Security:** Prefer an existing local credential helper or GitHub CLI session. If a short-lived repo-scoped token is genuinely unavoidable, use it only through the approved credential mechanism, never paste it into chat or commit it, and revoke it after use.
