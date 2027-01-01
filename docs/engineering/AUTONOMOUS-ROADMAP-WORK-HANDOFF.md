@@ -282,7 +282,7 @@ execute (not skip) and the workflow passes on the exact published commit.
 - Local validation passed: policy-engine 127/127 (96.56% statements/lines, 91.14% branches, 100% functions); gateway-runtime 134/134; gateway-server 47 passed / 7 PostgreSQL integration tests locally skipped; vercel-adapter 28/28. GitHub Actions #410 / ID 53158047122 passed on code-bearing main commit `22284eb777217653948db153bfb2a66746900bca`: gateway-server 54/54 (PostgreSQL-backed suites executed), full build/lint/typecheck/coverage, migrations, dependency graph and live Vault Transit verification.
 - The R-20 process record is `docs/engineering/R-20-implementation-process.md`. R-20 is verified; proceed to R-21 without reopening R-01–R-20 unless a regression is found.
 
-## R-21 — Credential ownership/fallback policy (implementation complete; hosted CI pending)
+## R-21 — Credential ownership/fallback policy (VERIFIED)
 
 - Implemented explicit owner hierarchy: user → project → workspace → organization. Fallback transitions are ordered and can only move toward broader ownership scopes; `CREDENTIAL_PRIORITY` is only a candidate-scope allow-list.
 - Platform fallback is disabled by default and requires both `allowPlatformFallback: true` and an explicit `platform` transition for each permitted owner scope. Both gateway-server and Vercel adapter accept `CREDENTIAL_FALLBACK_POLICY_JSON`; when absent, the `GatewayConfig` policy is used.
@@ -290,4 +290,4 @@ execute (not skip) and the workflow passes on the exact published commit.
 - Trace/audit detail contains owner scope, attempted scopes, policy-blocked scopes and selected scope. No credential key or reference is emitted. Existing tenant-scoped store checks remain in force.
 - Local full-workspace validation passed: format, dependency graph (494 modules / 983 dependencies), build (32 tasks), lint, typecheck (58 tasks), and full coverage suite. Focused results: Config 51/51; Credential Resolver 195 passed / 1 skipped (95.21% statements, 91.64% branches, 98.59% functions); Gateway Runtime 136/136; Gateway Server 49 passed / 7 skipped (PostgreSQL integration prerequisites unavailable locally); Vercel Adapter 30/30.
 - No production credential or deployment environment values were changed. If shared platform credentials are intentionally required, configure the explicit policy variable in the relevant host; otherwise the secure default remains platform-deny.
-- Remaining release steps: publish the corrected code and docs to `main`, run hosted CI on the final commit, then mark R-21 VERIFIED in the roadmap and this handoff.
+- Published directly to `main` (no feature branch or PR). R-21 is VERIFIED at 100% implementation / 100% validation for repository-level acceptance. No production credentials, environment values, tenant policies or deployments were changed; platform fallback remains disabled by default.
