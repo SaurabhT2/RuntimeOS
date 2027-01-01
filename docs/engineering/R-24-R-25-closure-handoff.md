@@ -1,7 +1,7 @@
 # RuntimeOS autonomous handoff — R-24 and R-25
 
 **Updated:** 2027-01-02
-**Status:** Implementation and local validation complete; hosted CI is the final gate.
+**Status:** VERIFIED — R-24 and R-25 are closed.
 
 This handoff supersedes earlier notes that described the usage ledger or public usage routes as outstanding.
 
@@ -25,4 +25,4 @@ This handoff supersedes earlier notes that described the usage ledger or public 
 
 Local checks passed: format, workspace build, lint, typecheck and workspace coverage. Focused tests cover idempotent writes, tenant filtering, spend aggregation, usage pagination, application/user authorization, missing storage, and execution accounting when Strategy Layer is disabled.
 
-The CI workflow applies `001_budget_usage_ledger.sql` before tests. A PostgreSQL integration test verifies persistence across separate ledger instances, retry idempotency, spend aggregation and usage reporting. Hosted CI on the resulting `main` commit is the final closure gate.
+The CI workflow applied `001_budget_usage_ledger.sql` before tests. The PostgreSQL integration test verified persistence across separate ledger instances, retry idempotency, spend aggregation and usage reporting. Hosted CI passed on commit `210534cfbc47dc82fc593d950ead557c0ac2b855`: https://github.com/SaurabhT2/RuntimeOS/actions/runs/53192691174.
