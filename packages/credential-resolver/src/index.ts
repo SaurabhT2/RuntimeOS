@@ -51,4 +51,26 @@ export { PlatformScopeResolver, DbScopeResolver } from "./scope-resolvers.js";
 export {
   DefaultResolutionChain,
   DEFAULT_CREDENTIAL_FALLBACK_POLICY,
-  type Credentia¶»§q«^
+  type CredentialFallbackPolicy,
+  type DefaultResolutionChainOptions,
+} from "./resolution-chain.js";
+
+export {
+  DefaultCredentialResolver,
+  type DefaultCredentialResolverOptions,
+  registerCredential,
+  type RegisterCredentialInput,
+  type RegisterCredentialResult,
+} from "./resolver.js";
+
+export {
+  AUDIT_EVENT_TYPES,
+  type AuditEventType,
+  type AuditEvent,
+  type AuditLogger,
+  DefaultAuditLogger,
+} from "./audit.js";
+
+export { PostgresCredentialStore } from "./store/postgres-credential-store.js";
+
+export { VaultTransitKeyEncryptionProvider, type VaultTransitOptions } from "./vault-transit.js";
