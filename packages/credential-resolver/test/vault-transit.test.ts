@@ -271,3 +271,63 @@ describe("VaultTransitKeyEncryptionProvider", () => {
     ).rejects.toThrow(/invalid envelope data key/);
   });
 });
+
+const liveVaultAddress = process.env.R07_VAULT_ADDR;
+const liveVaultToken = process.env.R07_VAULT_TOKEN;
+const liveVaultKeyName = process.env.R07_VAULT_TRANSIT_KEY_NAME;
+const liveVaultAdminToken = process.env.R07_VAULT_ADMIN_TOKEN;
+
+describe.skipIf(!liveVaultAddress || !liveVaultToken || !liveVaultKeyName || !liveVaultAdminToken)(
+  "Vault Transit live integration (R-07)",
+  () => {
+    const provider = new VaultTransitKeyEncryptionProvider({
+      address: liveVaultAddress ?? "https://vault.invalid",
+      token: liveVaultToken ?? "not-configured",
+      keyName: liveVaultKeyName ?? "not-configured",
+    });
+
+    it("proves live key access, envelope encryption, rotation and historical-key recovery", async () => {
+      await expect(provider.verifyAvailability()).resolves.toBeUndefined();
+
+      const encryptor = new EnvelopeEncryptor(provider);
+      const plaintext = "runtimeos-r07-live-vault-integration-secret";
+      const originalEnvelope = await encryptor.encrypt(plaintext);
+      const original = JSON.parse(originalEnvelope) as { keyVersion: string };
+      await expect(encryptor.decrypt(originalEnvelope)).resolves.toBe(plaintext);
+
+      const rotateResponse = await fetch(
+        new URL(
+          "/v1/transit/keys/" + encodeURIComponent(liveVaultKeyName!) + "/rotate",
+          liveVaultAddress,
+        ),
+        {
+          method: "POST",
+          headers: { "x-vault-token": liveVaultToken! },
+        },
+      );
+      expect(rotateResponse.status).toBe(403);
+
+      const adminRotateResponse = await fetch(
+        new URL(
+          "/v1/transit/keys/" + encodeURIComponent(liveVaultKeyName!) + "/rotate",
+          liveVaultAddress,
+        ),
+        {
+          method: "POST",
+          headers: { "x-vault-token": liveVaultAdminToken! },
+        },
+      );
+      expect(adminRotateResponse.ok).toBe(true);
+
+      const rotatedEnvelope = await encryptor.encrypt(plaintext);
+      const rotated = JSON.parse(rotatedEnvelope) as { keyVersion: string };
+      expect(Number(rotated.keyVersion)).toBeGreaterThan(Number(original.keyVersion));
+      await expect(encryptor.decrypt(originalEnvelope)).resolves.toBe(plaintext);
+
+      const rewrappedEnvelope = await encryptor.rewrap(originalEnvelope);
+      const rewrapped = JSON.parse(rewrappedEnvelope) as { keyVersion: string };
+      expect(rewrapped.keyVersion).toBe(rotated.keyVersion);
+      await expect(encryptor.decrypt(rewrappedEnvelope)).resolves.toBe(plaintext);
+    });
+  },
+);
