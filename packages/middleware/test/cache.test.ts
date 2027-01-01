@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ExecuteRequest, ExecuteResponse } from "@ai-gateway/core-contracts";
 import { CacheMiddleware } from "../src/cache.js";
+import type { AuthContext } from "../src/types.js";
 import { fakeTelemetry } from "./fixtures.js";
 
 function req(overrides: Partial<ExecuteRequest> = {}): ExecuteRequest {
@@ -53,10 +54,52 @@ describe("CacheMiddleware", async () => {
     expect(await cache.get(req({ tenant: { organizationId: "org-2" } }))).toBeUndefined();
   });
 
+  it("does not collide tenant scopes when identifiers contain delimiters", async () => {
+    const cache = new CacheMiddleware({ telemetry: fakeTelemetry() });
+    const tenantA = { organizationId: "org:a", workspaceId: "ws:b" };
+    const tenantB = { organizationId: "org", workspaceId: "a:ws:b" };
+    await cache.set(req({ tenant: tenantA }), res());
+    expect(await cache.get(req({ tenant: tenantB }))).toBeUndefined();
+  });
+
   it("shares cache entries across tenants when includeTenantInKey is false", async () => {
     const cache = new CacheMiddleware({ telemetry: fakeTelemetry(), includeTenantInKey: false });
     await cache.set(req({ tenant: { organizationId: "org-1" } }), res());
     expect(await cache.get(req({ tenant: { organizationId: "org-2" } }))).toEqual(res());
+  });
+
+  it("isolates cached responses between application principals in the same tenant", async () => {
+    const cache = new CacheMiddleware({ telemetry: fakeTelemetry() });
+    const request = req();
+    const appA: AuthContext = {
+      tenant: request.tenant,
+      principalId: "application-a",
+      principalType: "application",
+      permissions: ["inference.execute", "credential.resolve"],
+      keyId: "key-a",
+    };
+    const appB: AuthContext = { ...appA, principalId: "application-b", keyId: "key-b" };
+
+    await cache.set(request, res({ output: { text: "app A private result" } }), appA);
+    expect(await cache.get(request, appA)).toMatchObject({
+      output: { text: "app A private result" },
+    });
+    expect(await cache.get(request, appB)).toBeUndefined();
+  });
+
+  it("keeps a durable principal cache stable across key rotation", async () => {
+    const cache = new CacheMiddleware({ telemetry: fakeTelemetry() });
+    const request = req();
+    const firstKey: AuthContext = {
+      tenant: request.tenant,
+      principalId: "application-a",
+      principalType: "application",
+      permissions: ["inference.execute", "credential.resolve"],
+      keyId: "old-key",
+    };
+    const rotatedKey: AuthContext = { ...firstKey, keyId: "new-key" };
+    await cache.set(request, res(), firstKey);
+    expect(await cache.get(request, rotatedKey)).toEqual(res());
   });
 
   it("expires an entry after its TTL elapses", async () => {

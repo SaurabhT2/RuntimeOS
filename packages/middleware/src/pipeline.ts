@@ -41,11 +41,11 @@ export class MiddlewarePipeline {
     this.auth.authorizeExecution(auth, effectiveRequest.tenant);
     await this.rateLimit.checkOrThrow(effectiveRequest.tenant);
 
-    const cached = await this.cache.get(effectiveRequest);
+    const cached = await this.cache.get(effectiveRequest, auth);
     if (cached) return cached;
 
     const response = await downstream(effectiveRequest, auth);
-    await this.cache.set(effectiveRequest, response);
+    await this.cache.set(effectiveRequest, response, auth);
     return response;
   }
 }

@@ -13,9 +13,12 @@ architecture §17's `A`–`D` request-lifecycle nodes, §20.4/§20.5.
 - `RateLimitMiddleware` — `check(tenant)` / `checkOrThrow(tenant)`: a
   continuously-refilling token bucket keyed by tenant scope. Throws a
   retryable `GatewayError("RATE_LIMITED", ...)` once exhausted.
-- `CacheMiddleware` — `get(req)` / `set(req, response)` / `clear()`: a
-  TTL'd response cache keyed by tenant scope (by default) + request
-  content. Never caches a streaming request.
+- `CacheMiddleware` — `get(req, auth?)` / `set(req, response, auth?)` /
+  `clear()`: a TTL'd response cache keyed by tenant scope and authenticated
+  principal identity + request content. Tenant scope can be relaxed only by
+  deployment configuration; principal isolation is always retained. Durable
+  principal IDs remain stable across API-key rotation. Never caches a streaming
+  request.
 - `MiddlewarePipeline` — `run(req, apiKey, downstream)`: composes the three
   above in architecture §17's order (auth → rate limit → cache-check →
   `downstream` → cache-store), where `downstream` is a generic

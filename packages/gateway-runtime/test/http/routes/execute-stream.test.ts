@@ -76,6 +76,26 @@ describe("POST /v1/execute/stream", () => {
     expect(body.error.code).toBe("FORBIDDEN");
   });
 
+  it.each([
+    ["workspace", { organizationId: "org-1", workspaceId: "workspace-ungranted" }],
+    ["project", { organizationId: "org-1", workspaceId: "workspace-ungranted", projectId: "project-ungranted" }],
+    ["user", { organizationId: "org-1", userId: "user-ungranted" }],
+  ])("rejects an authenticated key's ungranted %s scope before opening SSE", async (_scope, tenant) => {
+    server = await startTestDispatchServer();
+    const res = await fetch(`${server.baseUrl}/v1/execute/stream`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-key-org-1" },
+      body: JSON.stringify({
+        task: "summarization",
+        input: { text: "must not stream cross scope" },
+        tenant,
+      }),
+    });
+    expect(res.status).toBe(403);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect((await res.json()).error.code).toBe("FORBIDDEN");
+  });
+
   it("returns 401 (as a normal JSON response, not SSE) for a missing API key", async () => {
     server = await startTestDispatchServer();
     const res = await fetch(`${server.baseUrl}/v1/execute/stream`, {

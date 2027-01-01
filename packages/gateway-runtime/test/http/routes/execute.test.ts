@@ -48,6 +48,25 @@ describe("POST /v1/execute", () => {
     expect(body.error.message).not.toContain("org-2");
   });
 
+  it.each([
+    ["workspace", { organizationId: "org-1", workspaceId: "workspace-ungranted" }],
+    ["project", { organizationId: "org-1", workspaceId: "workspace-ungranted", projectId: "project-ungranted" }],
+    ["user", { organizationId: "org-1", userId: "user-ungranted" }],
+  ])("rejects an authenticated key's ungranted %s scope before execution", async (_scope, tenant) => {
+    server = await startTestDispatchServer();
+    const res = await fetch(`${server.baseUrl}/v1/execute`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-key-org-1" },
+      body: JSON.stringify({
+        task: "summarization",
+        input: { text: "must not cross scope" },
+        tenant,
+      }),
+    });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe("FORBIDDEN");
+  });
+
   it("returns 401 for a missing API key", async () => {
     server = await startTestDispatchServer();
     const res = await fetch(`${server.baseUrl}/v1/execute`, {

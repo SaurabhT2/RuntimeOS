@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ExecuteRequest, ExecuteResponse } from "@ai-gateway/core-contracts";
 import type { Telemetry } from "@ai-gateway/telemetry";
+import type { AuthContext } from "./types.js";
 import type { RedisClientType } from "redis";
 // Redis module generics are invariant; the runtime accepts clients with optional Redis modules.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -69,11 +70,11 @@ export class CacheMiddleware {
   }
 
   /** Returns a cached response for `req`, or `undefined` on a miss (including an expired entry, which is evicted). Always a miss for a streaming request — see class doc comment. */
-  async get(req: ExecuteRequest): Promise<ExecuteResponse | undefined> {
+  async get(req: ExecuteRequest, auth?: AuthContext): Promise<ExecuteResponse | undefined> {
     if (req.constraints?.streaming) {
       return undefined;
     }
-    const key = this.keyFor(req);
+    const key = this.keyFor(req, auth);
     if (this.redis) {
       try {
         const value = await this.redis.get(this.keyPrefix + key);
@@ -107,7 +108,7 @@ export class CacheMiddleware {
   }
 
   /** Stores `response` for `req`. A no-op for a streaming request — see class doc comment. */
-  async set(req: ExecuteRequest, response: ExecuteResponse): Promise<void> {
+  async set(req: ExecuteRequest, response: ExecuteResponse, auth?: AuthContext): Promise<void> {
     if (req.constraints?.streaming) {
       return;
     }
@@ -142,21 +143,34 @@ export class CacheMiddleware {
    * should still be able to share a cache entry, since preferences do not
    * change what a correct answer looks like, only how it is selected).
    */
-  private keyFor(req: ExecuteRequest): string {
+  private keyFor(req: ExecuteRequest, auth?: AuthContext): string {
     const material = {
       task: req.task,
       input: req.input,
       constraints: req.constraints,
     };
     const hash = createHash("sha256").update(JSON.stringify(material)).digest("hex");
-    return this.includeTenantInKey
-      ? `${tenantKey(req.tenant)}:${req.task}:${hash}`
-      : `${req.task}:${hash}`;
+    // Tenant coordinates alone do not distinguish two application principals
+    // operating in the same project. Keep principal identity in every cache
+    // key, even when a deployment explicitly relaxes tenant scoping.
+    const principalKey =
+      auth?.principalId && auth.principalType
+        ? JSON.stringify([auth.principalType, auth.principalId])
+        : auth?.keyId
+          ? JSON.stringify(["key", auth.keyId])
+          : "anonymous";
+    const tenant = this.includeTenantInKey ? tenantKey(req.tenant) : "tenant-independent";
+    return `${tenant}:${principalKey}:${req.task}:${hash}`;
   }
 }
 
 function tenantKey(tenant: ExecuteRequest["tenant"]): string {
-  return [tenant.organizationId, tenant.workspaceId, tenant.projectId, tenant.userId]
-    .filter((part) => part !== undefined)
-    .join(":");
+  // Structured encoding prevents delimiter collisions between independently
+  // supplied tenant IDs (for example, "org:a"/"ws:b" vs "org"/"a:ws:b").
+  return JSON.stringify([
+    tenant.organizationId,
+    tenant.workspaceId ?? null,
+    tenant.projectId ?? null,
+    tenant.userId ?? null,
+  ]);
 }

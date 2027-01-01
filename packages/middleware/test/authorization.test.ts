@@ -190,6 +190,16 @@ describe("AuthorizationService — complete action/resource RBAC", () => {
     );
   });
 
+  it("does not transfer an application's explicit grants to another application in the same tenant", () => {
+    const appA = application(project, ["inference.execute", "credential.resolve"]);
+    const appB = {
+      ...application(project, ["inference.execute"]),
+      principalId: "app-b",
+    };
+    allow(appA, "credential.resolve", project, "credential");
+    deny(() => allow(appB, "credential.resolve", project, "credential"));
+  });
+
   it("prevents application principals from asserting a human user identity", () => {
     const app = application(project, ["inference.execute"]);
     deny(() => allow(app, "inference.execute", { ...project, userId: "user-victim" }, "inference"));

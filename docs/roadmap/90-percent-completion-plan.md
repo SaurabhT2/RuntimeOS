@@ -58,7 +58,7 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | R-03 | Shared distributed state      | Shared rate-limit, circuit-breaker, provider-health and cache state; multi-instance consistency tests.                                           | AUDIT_REQUIRED |
 | R-04 | Application/service identity  | Service principals with immutable IDs, lifecycle and scoped credentials; PostgreSQL-backed authentication and provisioning are wired and CI-tested. | VERIFIED |
 | R-05 | RBAC and authorization        | Enforced role/scope/resource checks on every protected route and operation; deny-by-default tests; service-backed integration verified in CI.         | VERIFIED       |
-| R-06 | Tenant/application isolation  | Organization/workspace/project/application/user scope binding; cross-tenant negative tests for execute, stream, pipeline, credentials and usage. | AUDIT_REQUIRED |
+| R-06 | Tenant/application isolation  | Organization/workspace/project/application/user scope binding; cross-tenant negative tests for execute, stream, pipeline, credentials and usage. | IN_PROGRESS |
 | R-07 | Secret manager integrations   | Pluggable Vault/cloud KMS/secret-manager implementation selected for deployment; no plaintext secrets in app config/logs.                        | AUDIT_REQUIRED |
 | R-08 | Runtime configuration control | Validated, versioned, auditable configuration with safe rollout/rollback and no insecure fallback in production profile.                         | AUDIT_REQUIRED |
 
@@ -449,3 +449,13 @@ Detailed execution strategies and cross-window autonomous operating rules are ma
 - **Root cause fixed during CI:** the initial R-04 run exposed untyped nullable parameters in the grant-creation SQL. Explicit `::text` casts fixed PostgreSQL parameter inference; the full corrected run #328 passed.
 - **Production boundary:** CI proves isolated-database repository acceptance, not production provisioning. The R-04 migration currently uses the database's configured search path. Before deploying into a shared database, reconcile explicit `runtimeos` schema ownership and dedicated database-role grants as required by the schema-boundary finding. Provision `DATABASE_URL`, a stable high-entropy `GATEWAY_IDENTITY_PEPPER`, audience, migrations and principals/credentials through the documented admin CLI.
 - R-04 does not close R-05's full action/resource RBAC matrix or R-06's exhaustive cross-route application-isolation suite.
+
+
+### 9.9 R-06 tenant/application isolation — 2027-01-01
+
+- Audited authenticated tenant binding, application grant boundaries, execute/stream/pipeline routes, credential storage/resolution, response cache keys and usage authorization.
+- Fixed a cache isolation gap: application principal identity was absent from response cache keys. The cache now always includes authenticated principal identity, including when tenant-independent cache mode is explicitly enabled; durable principal IDs remain stable across key rotation.
+- Replaced delimiter-joined tenant cache keys with structured tuple encoding to prevent tenant-ID delimiter collisions.
+- Added negative tests for workspace/project/user scope spoofing on execute, stream and pipeline; direct tenant binding tests for all four hierarchy/identity fields; application grant separation; cache separation and key rotation.
+- Local format, graph (455 modules / 919 dependencies), build, lint, typecheck and full test suites passed. Middleware 122 passed / 2 Redis skips; gateway-runtime 129 passed; credential-resolver 185 passed; gateway-server 42 passed / 5 PostgreSQL skips.
+- Local coverage gate remains unverified because the two Redis-backed reliability tests were skipped and reliability function coverage was 86.36% against 90%. Service-backed CI is required before closure.
