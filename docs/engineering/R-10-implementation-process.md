@@ -1,38 +1,5 @@
-# R-10 â€” RuntimeOS client SDK
-
-**Updated:** 2027-01-01  
-**Status:** IMPLEMENTED â€” focused validation passed; full repository CI/publication evidence pending.
-
-## Requirement and acceptance boundary
-
-R-10 supplies application teams with a typed RuntimeOS client supporting authentication, timeout, streaming, cancellation, error mapping, request IDs and telemetry, plus documented application integration. It is a transport client over the canonical R-09 contract, not a second orchestration or provider abstraction.
-
-## Design
-
-ADR-0039 defines `@ai-gateway/client-sdk` as a TypeScript Fetch-based SDK. It consumes `ExecuteRequest` and `ExecuteResponse` from `@ai-gateway/core-contracts`; it does not fork those types or reinterpret provider/model selection. Authentication uses a per-request token supplier or static bearer key. Request IDs are propagated in `x-request-id`. Streaming uses an async iterator over SSE frames. Typed errors carry status, gateway code, request ID and retryability. No automatic retries are performed because execution may be non-idempotent.
-
-## Implementation
-
-- Added workspace package `packages/client-sdk` and public exports.
-- Added `RuntimeOSClient` and `createRuntimeOSClient`, typed `execute()` and `stream()` methods.
-- Added static and dynamic bearer authentication, custom headers and injectable Fetch for testing.
-- Added request ID generation/propagation and lifecycle telemetry callbacks.
-- Added timeout and AbortSignal handling, typed timeout/abort/network/gateway errors and retryability classification.
-- Added SSE event parsing and JSON/plain-text data handling.
-- Added application integration README with authentication, execution, streaming and error examples.
-- Added focused unit tests for auth, request IDs, gateway error mapping, retryability, cancellation, SSE and configuration.
-
-## Validation
-
-Initial package validation: 7/7 tests passed; lint, typecheck and build passed after correcting a lint-only unused import. Full repository validation and GitHub CI are required before declaring VERIFIED.
-
-## Security and compatibility
-
-- Never log bearer credentials, request bodies or response payloads from telemetry hooks.
-- The SDK does not trust caller-supplied identity or make authorization decisions.
-- Canonical request fields are forwarded unchanged; omission of v1.1 markers preserves legacy server behavior.
-- No automatic retries; callers must make retry decisions using application-level idempotency guarantees.
-
-## Completion evidence
-
-To be updated with CI run, PR, merge commit and main-branch verification after publication.
+²×hº×.¶Ø^•«-ãM4¡ş6ó†òµëˆX[\ÈÚ]H\Y[[YSÔÈÛY[İ\Ü[™È]][XØ][Û‹[Y[İ]İ™X[Z[™ËØ[˜Ù[][Û‹\œ›ÜˆX\[™Ë™\]Y\İQÈ[™[[Y]K\ÈØİ[Y[Y\XØ][Ûˆ[YÜ˜][Û‹ˆ]\ÈH˜[œÜÜÛY[İ™\ˆHØ[›ÛšXØ[‹LHÛÛ˜Xİ›İHÙXÛÛ™Ü˜Ú\İ˜][ÛˆÜˆ›İšY\ˆXœİ˜Xİ[Û‹‚‚ˆÈÈ\ÚYÛ‚‚Q‹LÎHYš[™\ÈZKYØ]]Ø^KØÛY[\ÙØ\ÈH\TØÜš\™]ÚX˜\ÙYÑËˆ]ÛÛœİ[Y\È^Xİ]T™\]Y\İ[™^Xİ]T™\ÜÛœÙXœ›ÛHZKYØ]]Ø^KØÛÜ™KXÛÛ˜XİØÈ]Ù\È›İ›ÜšÈÜÙH\\ÈÜˆ™Z[\œ™]›İšY\‹Û[Ù[Ù[Xİ[Û‹ˆ]][XØ][Ûˆ\Ù\ÈH\‹\™\]Y\İÚÙ[ˆİ\Y\ˆÜˆİ]XÈ™X\™\ˆÙ^Kˆ™\]Y\İQÈ\™H›ÜYØ]Y[ˆ\™\]Y\İZYˆİ™X[Z[™È\Ù\È[ˆ\Ş[˜È]\˜]Üˆİ™\ˆÔÑHœ˜[Y\Ëˆ\Y\œ›ÜœÈØ\œHİ]\ËØ]]Ø^HÛÙK™\]Y\İQ[™™]XXš[]Kˆ›È]]ÛX]XÈ™]šY\È\™H\™›Ü›YY™XØ]\ÙH^Xİ][ÛˆX^H™H›Û‹ZY[\İ[‚‚ˆÈÈ[\[Y[][Û‚‚‹HYYÛÜšÜÜXÙHXÚØYÙHXÚØYÙ\ËØÛY[\ÙØ[™X›XÈ^ÜË‚‹HYY[[YSÔĞÛY[[™Ü™X]T[[YSÔĞÛY[\Y^Xİ]J
+X[™İ™X[J
+XY]ÙË‚‹HYYİ]XÈ[™[˜[ZXÈ™X\™\ˆ]][XØ][Û‹İ\İÛHXY\œÈ[™[š™XİX›H™]Ú›Üˆ\İ[™Ë‚‹HYY™\]Y\İQÙ[™\˜][Û‹Ü›ÜYØ][Ûˆ[™Y™XŞXÛH[[Y]HØ[˜XÚÜË‚‹HYY[Y[İ][™X›ÜÚYÛ˜[[™[™Ë\Y[Y[İ]ØX›ÜÛ™]ÛÜšËÙØ]]Ø^H\œ›ÜœÈ[™™]XXš[]HÛ\ÜÚYšXØ][Û‹‚‹HYYÔÑH]™[\œÚ[™È[™”ÓÓ‹ÜZ[‹]^]H[™[™Ë‚‹HYY\XØ][Ûˆ[YÜ˜][Ûˆ‘PQQHÚ]]][XØ][Û‹^Xİ][Û‹İ™X[Z[™È[™\œ›Üˆ^[\\Ë‚‹HYY›Øİ\ÙY[š]\İÈ›Üˆ]]™\]Y\İQËØ]]Ø^H\œ›ÜˆX\[™Ë™]XXš[]KØ[˜Ù[][Û‹ÔÑH[™ÛÛ™šYİ\˜][Û‹‚‚ˆÈÈ˜[Y][Û‚‚‘›Øİ\ÙYXÚØYÙH˜[Y][ÛˆËÍÈ\İÈ\ÜÙYÈ[\XÚXÚÈ[™Z[\ÜÙYˆ[™\ÜÚ]ÜHÚ]XˆXİ[ÛœÈ[ˆÌÎˆ\ÜÙYÛˆH^XİˆXY[˜ÛY[™È›Ü›X][ÛÜšÜÜXÙHZ[]X˜\ÙHZYÜ˜][ÛœË˜][˜[œÚ][YÜ˜][Û‹\[™[˜ŞHÜ˜\[\XÚXÚÈ[™H[Ûİ™\˜YÙHİZ]HÚ]Ù\šXÙKX˜XÚÙY\[™[˜ÚY\Ë‚‚ˆÈÈÙXİ\š]H[™ÛÛ\]Xš[]B‚‹H™]™\ˆÙÈ™X\™\ˆÜ™Y[X[Ë™\]Y\İ›ÙY\ÈÜˆ™\ÜÛœÙH^[ØYÈœ›ÛH[[Y]HÛÚÜË‚‹HHÑÈÙ\È›İ\İØ[\‹\İ\YYY[]HÜˆXZÙH]]Üš^˜][ÛˆXÚ\Ú[ÛœË‚‹HØ[›ÛšXØ[™\]Y\İšY[È\™H›ÜØ\™Y[˜Ú[™ÙYÈÛZ\ÜÚ[ÛˆÙˆŒKŒHX\šÙ\œÈ™\Ù\™\ÈYØXŞHÙ\™\ˆ™Z]š[Ü‹‚‹H›È]]ÛX]XÈ™]šY\ÎÈØ[\œÈ]\İXZÙH™]HXÚ\Ú[ÛœÈ\Ú[™È\XØ][Û‹[]™[Y[\İ[˜ŞHİX\˜[Y\Ë‚‚ˆÈÈÛÛ\][Ûˆ]šY[˜ÙB‚‹HˆÌMˆÎ‹ËÙÚ]X‹˜ÛÛKÔØ]\˜Xš‹Ô[[YSÔËÜ[ÌM
+Y\™ÙYHÜ]X\Ú
+K‚‹H\İYˆXYˆN˜MMLLMMÌŒŒLMXXLXŒÙMXMYLYNMÍXX‚‹HY\™ÙHÛÛ[Z]ˆÎMÙÌ™YŒL™LÙXÍXMÍÌŒMÎ™XÍM™™ŒÌ‚‹HÚ]XˆXİ[ÛœÈ[ˆÌÎˆÎ‹ËÙÚ]X‹˜ÛÛKÔØ]\˜Xš‹Ô[[YSÔËØXİ[ÛœËÜ[œËÍLÌLŒÌMH8 %İXØÙ\ÜÈÛˆH^XİˆXY‚‹H›ØYX\[™]]Û›Û[İ\È[™Ù™ˆİXœÙ\]Y[H™XÛÜ™YH‹LL‘T’Q’QQİ]HÛˆXZ[È›ÛİË]\Øİ[Y[][ÛˆÛÛ[Z]Îˆ™XÌ™Ì˜˜ÙMØ˜ØX™MXŒ™XÎÍMML˜˜˜X[™˜YÍØ™YMNŒÌ™MNLÎMLYMXØ‚‹H‹LL[\[Y[][Ûˆ[™˜[Y][ÛˆL	HÈL	K‚
