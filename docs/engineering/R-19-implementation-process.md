@@ -22,4 +22,18 @@ R-19 introduces a fail-closed model-access policy layer over the R-18 trusted pr
 
 ## Configuration
 
-The gateway accepts MODEL_ACCESS_POLICIES_JSON, validated at startup by the gateway-server Zod schema. Production ide¶»§q«^
+The gateway accepts MODEL_ACCESS_POLICIES_JSON, validated at startup by the gateway-server Zod schema. Production identity mode sets requireModelAccessPolicy; absent policy entries do not grant unrestricted access. Policy changes currently require a gateway restart. A dynamic policy-management API and durable policy CRUD are not part of R-19.
+
+See docs/release/DEPLOYMENT.md for the JSON contract and example.
+
+## Local validation
+
+- Policy Engine: 111 tests passed; 97.58% statements/lines.
+- Gateway Runtime: 133 tests passed; 97.73% statements/lines.
+- Gateway Server: 45 tests passed; 7 external PostgreSQL integration tests skipped; 90.79% statements/lines.
+- Workspace Prettier, dependency graph (491 modules / 977 edges), lint, typecheck (58 tasks), build (32 tasks) and full test:coverage (55 tasks) passed.
+- No production policy values were deployed.
+
+## Publication gate
+
+Do not mark R-19 verified until the implementation is committed to main and the full GitHub Actions workflow passes on that exact main commit.

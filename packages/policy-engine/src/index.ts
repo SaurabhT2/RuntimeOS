@@ -49,4 +49,12 @@ export {
   deriveExecutionPlanOverrides,
   deriveOptimizedMessages,
   deriveStrategySignals,
-  type ExecutionPlan¶»§q«^
+  type ExecutionPlanOverrides,
+} from "./strategy-signals.js";
+export {
+  type PolicyEngine,
+  DefaultPolicyEngine,
+  type DefaultPolicyEngineOptions,
+} from "./policy-engine.js";
+
+export { StaticModelAccessPolicyProvider, type ModelAccessRule, type ModelAccessPrincipal, type ModelAccessPolicyProvider } from "./model-access-policy.js";
