@@ -10,11 +10,7 @@ export interface RuntimeOSClientOptions {
   fetch?: typeof fetch;
   onRequest?: (event: { requestId: string; method: string; url: string }) => void;
   onResponse?: (event: { requestId: string; status: number; durationMs: number }) => void;
-  onError?: (event: {
-    requestId: string;
-    error: RuntimeOSClientError;
-    durationMs: number;
-  }) => void;
+  onError?: (event: { requestId: string; error: RuntimeOSClientError; durationMs: number }) => void;
 }
 export interface ExecuteOptions {
   signal?: AbortSignal;
@@ -41,9 +37,7 @@ function parseError(body: unknown, status: number, requestId: string): RuntimeOS
       : record;
   return new RuntimeOSClientError({
     message:
-      typeof nested.message === "string"
-        ? nested.message
-        : `RuntimeOS request failed (${status})`,
+      typeof nested.message === "string" ? nested.message : `RuntimeOS request failed (${status})`,
     code: typeof nested.code === "string" ? nested.code : `HTTP_${status}`,
     status,
     requestId,
@@ -75,12 +69,7 @@ export class RuntimeOSClient {
   ): AsyncGenerator<StreamEvent> {
     const requestId = executeOptions.requestId ?? makeRequestId();
     const started = Date.now();
-    const { response } = await this.send(
-      "/v1/execute/stream",
-      request,
-      executeOptions,
-      requestId,
-    );
+    const { response } = await this.send("/v1/execute/stream", request, executeOptions, requestId);
     if (!response.ok) {
       const error = parseError(await this.readBody(response), response.status, requestId);
       this.options.onError?.({ requestId, error, durationMs: Date.now() - started });
@@ -195,8 +184,7 @@ export class RuntimeOSClient {
                   requestId,
                 )
               : new RuntimeOSClientError({
-                  message:
-                    cause instanceof Error ? cause.message : "RuntimeOS request failed",
+                  message: cause instanceof Error ? cause.message : "RuntimeOS request failed",
                   code: "NETWORK_ERROR",
                   requestId,
                   retryable: true,
