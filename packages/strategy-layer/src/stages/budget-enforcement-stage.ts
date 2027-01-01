@@ -79,16 +79,13 @@ export class BudgetEnforcementStage implements StrategyPipelineStage {
       );
     }
 
-    if (!decision.forcedModelClassDowngrade || !ctx.costOptimization) {
-      return ctx;
-    }
-
-    return {
-      ...ctx,
-      costOptimization: {
-        ...ctx.costOptimization,
-        recommendedModelClassDowngrade: decision.forcedModelClassDowngrade,
-      },
-    };
+    const costOptimization =
+      decision.forcedModelClassDowngrade && ctx.costOptimization
+        ? {
+            ...ctx.costOptimization,
+            recommendedModelClassDowngrade: decision.forcedModelClassDowngrade,
+          }
+        : ctx.costOptimization;
+    return { ...ctx, budgetDecision: decision, costOptimization };
   }
 }

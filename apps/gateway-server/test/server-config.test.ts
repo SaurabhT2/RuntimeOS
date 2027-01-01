@@ -460,3 +460,43 @@ describe("R-20 capability access policy configuration", () => {
     ).toThrow(/CAPABILITY_ACCESS_POLICIES_JSON is invalid/);
   });
 });
+it("parses budget policies and defaults enforcement to shadow mode", () => {
+  const policies = [
+    {
+      tenant: { organizationId: "org-budget", workspaceId: "ws-budget" },
+      dailyBudgetUsd: 100,
+      monthlyBudgetUsd: 1000,
+      perProviderSpendCapUsd: { groq: 25 },
+      thresholds: [
+        { atPercentOfBudget: 80, action: "switch_provider" },
+        { atPercentOfBudget: 100, action: "block" },
+      ],
+    },
+  ];
+  const config = loadServerConfigFromEnv({
+    ...VALID_ENV,
+    BUDGET_POLICIES_JSON: JSON.stringify(policies),
+  });
+  expect(config.budgetPolicies).toEqual(policies);
+  expect(config.budgetEnforcementMode).toBeUndefined();
+});
+
+it("validates budget enforcement mode and policy schema", () => {
+  expect(() =>
+    loadServerConfigFromEnv({ ...VALID_ENV, BUDGET_ENFORCEMENT_MODE: "automatic" }),
+  ).toThrow(/BUDGET_ENFORCEMENT_MODE must be/);
+  expect(() => loadServerConfigFromEnv({ ...VALID_ENV, BUDGET_POLICIES_JSON: "{invalid" })).toThrow(
+    /not valid JSON/,
+  );
+  expect(() =>
+    loadServerConfigFromEnv({
+      ...VALID_ENV,
+      BUDGET_POLICIES_JSON: JSON.stringify([
+        {
+          tenant: { organizationId: "org-budget" },
+          thresholds: [{ atPercentOfBudget: 110, action: "block" }],
+        },
+      ]),
+    }),
+  ).toThrow(/BUDGET_POLICIES_JSON is invalid/);
+});

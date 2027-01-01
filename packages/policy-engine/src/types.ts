@@ -173,6 +173,8 @@ export interface PolicyContext {
    * consumption has).
    */
   strategyDecision?: StrategyDecisionLike;
+  /** Budget decision produced by Strategy Layer; provider exclusions are hard routing constraints. */
+  budgetDecision?: { forcedProviderExclusion?: string[] };
 }
 
 export const ROUTING_STRATEGIES = [

@@ -1,7 +1,7 @@
 # ADR-0025: `BudgetEnforcer.evaluate`'s `providerId` parameter, and `forcedProviderExclusion`'s missing carrier to Policy Engine
 
-**Status:** Proposed (ADR candidate — raised during EM-10's implementation; not yet decided by the Architecture Review Board)
-**Date:** 2026-07-17
+**Status:** Accepted — implemented in R-23 (2027-01-01)
+**Date:** 2027-01-01 (original proposal 2026-07-17; decision recorded 2027-01-01)
 **Format:** Context / Decision / Consequences / Alternatives
 
 > **Note on this draft:** Neither issue below is a defect in EM-10's own
@@ -25,11 +25,10 @@ candidate. At that point in the pipeline, there is no "the provider" for
 `perProviderSpendCapUsd` to check against. `@ai-gateway/budget-governance`'s
 `NO_PROVIDER_SELECTED_YET` sentinel (`"*"`) is this milestone's resolution:
 `BudgetEnforcementStage` passes it, and `DefaultBudgetEnforcer.evaluate`
-treats it as "skip the per-provider cap check, still run the tenant-wide
-daily/monthly checks in full." This is a reasonable, documented, tested
-reading of the interface — but it is a reading, not the only one §43.2's
-signature admits, and this milestone is not positioned to declare it the
-one correct interpretation unilaterally.
+originally treated it as "skip the per-provider cap check, still run the
+tenant-wide daily/monthly checks in full." R-23 closes this gap: the sentinel
+now means evaluate every configured provider cap before provider selection,
+as recorded in the accepted decision below.
 
 **(b) `BudgetDecision.forcedProviderExclusion` has no carrier from
 `strategy-layer` (where it's computed) to `policy-engine` (where it would
@@ -55,60 +54,45 @@ several milestones).
 
 ## Decision
 
-Record both as open, Board-level questions rather than resolving either
-unilaterally. For EM-10 specifically:
+**Accepted resolution: use the existing Strategy Layer → StrategyDecision →
+orchestrator → PolicyContext data path.** Add an optional immutable
+budgetDecision field to StrategyDecision; this is an additive extension
+approved by this ADR to the architecture §30.3 contract. BudgetEnforcementStage
+places the complete decision on StrategyContext, assembleDecision includes it
+in the deeply frozen result, and orchestrator forwards it to PolicyContext.
+budget-governance remains the owner of the decision and routing rule; Policy
+Engine consumes the structural context field and does not gain a dependency
+on budget-governance.
 
-- (a) is implemented via `NO_PROVIDER_SELECTED_YET`, documented at its
-  definition (`budget-governance`'s `budget-enforcer.ts`) and in that
-  package's README, "The `providerId` parameter, before a provider is
-  chosen." Not changed further pending Board input.
-- (b) is _not_ implemented — `forcedProviderExclusion` is computed
-  correctly (visible in `BudgetDecision`, in shadow-mode telemetry, and in
-  `budget-governance`'s own tests) but has no effect on a live request.
-  `budgetProviderExclusionRule` exists, tested, unregistered — ready for
-  whichever resolution the Board picks below.
+Before provider selection, NO_PROVIDER_SELECTED_YET means evaluate every
+configured perProviderSpendCapUsd entry against that provider's recorded
+daily spend plus planned cost. With switch_provider, every breached provider
+is returned in forcedProviderExclusion; without that action, a breach blocks.
+A tenant-wide block action takes precedence. The gateway composition root
+registers budgetProviderExclusionRule alongside preferredProvidersRule. The
+rule hard-filters candidates and never restores excluded providers. If no
+candidates remain, Policy Engine returns ALL_PROVIDERS_UNAVAILABLE.
 
-Options for a future milestone, once the Architecture Board rules:
-
-1. **Add an optional field to `StrategyDecision` carrying forced
-   provider-exclusion data** (e.g. `budgetDecision?: { forcedProviderExclusion?: string[] }`,
-   or fold it directly as a new optional top-level field). Requires an
-   architecture-level decision to amend §30.3 — the frozen interface this
-   milestone's instructions forbid touching unilaterally.
-2. **Add a `providerId`-scoped variant of `evaluate` that Policy Engine
-   itself calls per-candidate**, moving Budget Enforcement from "one
-   pre-check before Policy Engine" to "a per-candidate filter inside
-   Candidate Query" — closer to how capability filtering already works,
-   but a more invasive change to §43.3's specified pipeline placement, and
-   would need `policy-engine` to gain a direct dependency on
-   `budget-governance` (currently the reverse), a package-boundary change
-   this milestone's instructions also forbid unilaterally.
-3. **Accept `forcedModelClassDowngrade`-only enforcement as sufficient**
-   for the v1.2 timeframe, treating `forcedProviderExclusion` as a
-   documented, deliberate limitation rather than a gap to close soon —
-   the "authoritative" language in §43.1 is satisfied by the block path
-   (which needs no new carrier) and the downgrade path (which reuses an
-   existing one); only the "force a provider switch while still allowing
-   the request to proceed" case is affected.
-
-This ADR does not pick one of the three — that is the Architecture
-Board's call, informed by how often a real deployment's `BudgetPolicy`
-actually configures `switch_provider` thresholds relative to `block`/`downgrade_model`
-ones (a question this milestone has no production data to answer).
+This preserves pre-selection Budget Enforcement placement and package
+dependency direction. It avoids the more invasive per-candidate enforcer call
+and avoids a module-level side channel. Shadow mode continues to strip all
+enforcement effects from the returned decision.
 
 ## Consequences
 
-- A `BudgetPolicy` configuring a `switch_provider` threshold action today
-  gets a `BudgetDecision.forcedProviderExclusion` value that is correctly
-  computed but has no observable effect on routing — `DefaultBudgetEnforcer`'s
-  own tests demonstrate the _decision_ is right; nothing in this milestone
-  claims the _enforcement_ of that specific action is complete. Documented
-  in `budget-governance`'s README so this isn't discovered by surprise in
-  production.
-- Whichever option the Board picks, `budgetProviderExclusionRule` is
-  already the correct, tested implementation of the "apply the exclusion"
-  half — closing this gap is "pick a carrier and wire it," not new design
-  work on the routing side.
+- Provider-specific caps and switch_provider actions now affect live routing.
+  A verified gateway-runtime integration test records real spend against
+  Groq and confirms the next distinct request is routed to NVIDIA NIM.
+- The optional StrategyDecision.budgetDecision field is immutable with the
+  rest of the decision and absent when Budget Governance is not configured.
+- Exclusions are hard constraints. If all candidates are excluded, the
+  request fails closed with ALL_PROVIDERS_UNAVAILABLE.
+- NO_PROVIDER_SELECTED_YET evaluates all configured provider caps before
+  selection without moving budget-policy ownership into Policy Engine.
+- Enforcing mode still requires an explicitly injected durable ledger.
+  Neither deployment app currently supplies one; until R-24 delivers a
+  verified durable adapter, production deployments remain in shadow mode
+  and enforcing-mode startup fails closed.
 
 ## Alternatives considered
 

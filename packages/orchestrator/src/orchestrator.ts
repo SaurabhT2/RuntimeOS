@@ -578,7 +578,12 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     strategyDecision?: StrategyDecision,
     authorization?: PolicyAuthorizationContext,
   ): PolicyContext {
-    return { now: () => new Date(this.now()), strategyDecision, authorization };
+    return {
+      now: () => new Date(this.now()),
+      strategyDecision,
+      authorization,
+      budgetDecision: strategyDecision?.budgetDecision,
+    };
   }
 
   /**

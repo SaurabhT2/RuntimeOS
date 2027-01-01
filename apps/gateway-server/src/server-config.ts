@@ -58,6 +58,26 @@ export interface GatewayServerConfig extends GatewayRuntimeConfig {
   };
 }
 
+const budgetPolicyListSchema = z.array(
+  z.object({
+    tenant: z.object({
+      organizationId: z.string().min(1),
+      workspaceId: z.string().min(1).optional(),
+      projectId: z.string().min(1).optional(),
+      userId: z.string().min(1).optional(),
+    }),
+    dailyBudgetUsd: z.number().positive().finite().optional(),
+    monthlyBudgetUsd: z.number().positive().finite().optional(),
+    perProviderSpendCapUsd: z.record(z.string().min(1), z.number().positive().finite()).optional(),
+    thresholds: z.array(
+      z.object({
+        atPercentOfBudget: z.number().min(0).max(100),
+        action: z.enum(["alert", "downgrade_model", "switch_provider", "block"]),
+      }),
+    ),
+  }),
+);
+
 const apiKeyRecordSchema: z.ZodType<ApiKeyRecord> = z.object({
   apiKey: z.string().min(1),
   tenant: z.object({
@@ -438,6 +458,23 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
     );
   }
 
+  const budgetPoliciesParse = env.BUDGET_POLICIES_JSON
+    ? budgetPolicyListSchema.safeParse(parseJsonEnv(env, "BUDGET_POLICIES_JSON"))
+    : { success: true as const, data: [] };
+  if (!budgetPoliciesParse.success) {
+    throw new GatewayServerConfigError(
+      "BUDGET_POLICIES_JSON is invalid: " + budgetPoliciesParse.error.message,
+    );
+  }
+  const budgetEnforcementMode = env.BUDGET_ENFORCEMENT_MODE;
+  if (
+    budgetEnforcementMode !== undefined &&
+    budgetEnforcementMode !== "shadow" &&
+    budgetEnforcementMode !== "enforcing"
+  ) {
+    throw new GatewayServerConfigError('BUDGET_ENFORCEMENT_MODE must be "shadow" or "enforcing".');
+  }
+
   return {
     modelAccessPolicies: modelAccessPolicies.data,
     requireModelAccessPolicy: identityStoreStorage === "postgres",
@@ -490,6 +527,8 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
       includeTenantInKey: parseOptionalBool(env.CACHE_INCLUDE_TENANT),
     },
     enableStrategyLayer: parseOptionalBool(env.ENABLE_STRATEGY_LAYER, "ENABLE_STRATEGY_LAYER"),
+    budgetPolicies: budgetPoliciesParse.data,
+    ...(budgetEnforcementMode ? { budgetEnforcementMode } : {}),
   };
 }
 

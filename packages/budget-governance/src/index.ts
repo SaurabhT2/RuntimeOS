@@ -40,7 +40,4 @@ export {
   NO_PROVIDER_SELECTED_YET,
   type DefaultBudgetEnforcerOptions,
 } from "./budget-enforcer.js";
-export {
-  budgetProviderExclusionRule,
-  type PolicyContextWithBudgetDecision,
-} from "./budget-routing-rule.js";
+export { budgetProviderExclusionRule } from "./budget-routing-rule.js";

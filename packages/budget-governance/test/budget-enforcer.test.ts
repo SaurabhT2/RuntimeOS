@@ -97,7 +97,20 @@ describe("DefaultBudgetEnforcer — enforcing mode", () => {
       }),
     );
     const decision = await enforcer.evaluate(tenant(), 10, NO_PROVIDER_SELECTED_YET);
+    expect(decision.allowed).toBe(false);
+  });
+
+  it("switch_provider identifies over-cap providers before provider selection", async () => {
+    const { enforcer } = buildEnforcer(
+      basePolicy({
+        dailyBudgetUsd: 100_000,
+        perProviderSpendCapUsd: { groq: 5, "nvidia-nim": 50 },
+        thresholds: [{ atPercentOfBudget: 1, action: "switch_provider" }],
+      }),
+    );
+    const decision = await enforcer.evaluate(tenant(), 10, NO_PROVIDER_SELECTED_YET);
     expect(decision.allowed).toBe(true);
+    expect(decision.forcedProviderExclusion).toEqual(["groq"]);
   });
 
   it("switch_provider excludes just the over-cap provider and lets the request proceed (not a hard block)", async () => {

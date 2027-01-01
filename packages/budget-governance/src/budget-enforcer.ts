@@ -11,15 +11,9 @@ import type {
 } from "./types.js";
 
 /**
- * architecture §43.2's `providerId` parameter has no natural value at this
- * pipeline position (§43.3: Budget Enforcer runs *before* the Policy Engine
- * has selected any candidate — there is no "the provider" yet). This
- * sentinel documents that `evaluate` was called without a specific provider
- * to scope a `perProviderSpendCapUsd` check against — the tenant-wide
- * `dailyBudgetUsd`/`monthlyBudgetUsd` checks still run in full; only the
- * per-provider cap check is skipped. See this package's README, "The
- * `providerId` parameter, before a provider is chosen," for the full
- * reasoning and the Draft ADR this milestone files about it.
+ * Sentinel passed by BudgetEnforcementStage before Policy Engine selects a
+ * provider. The enforcer evaluates every configured provider cap and returns
+ * all breached provider IDs for hard exclusion during candidate routing.
  */
 export const NO_PROVIDER_SELECTED_YET = "*";
 
@@ -152,38 +146,45 @@ export class DefaultBudgetEnforcer implements BudgetEnforcer {
 
     const { triggered, strongestAction } = evaluateThresholds(policy.thresholds, percentReached);
 
-    let perProviderExceeded = false;
-    if (providerId !== NO_PROVIDER_SELECTED_YET && policy.perProviderSpendCapUsd) {
-      const cap = policy.perProviderSpendCapUsd[providerId];
-      if (cap !== undefined) {
-        const providerSpend = await this.ledger.getSpend(policy.tenant, "day", providerId);
-        perProviderExceeded = providerSpend + plannedCostUsd > cap;
+    const providersToExclude: string[] = [];
+    if (policy.perProviderSpendCapUsd) {
+      const providerCaps =
+        providerId === NO_PROVIDER_SELECTED_YET
+          ? Object.entries(policy.perProviderSpendCapUsd)
+          : [
+              [providerId, policy.perProviderSpendCapUsd[providerId]] as [
+                string,
+                number | undefined,
+              ],
+            ];
+      for (const [candidateProviderId, cap] of providerCaps) {
+        if (cap === undefined) continue;
+        const providerSpend = await this.ledger.getSpend(policy.tenant, "day", candidateProviderId);
+        if (providerSpend + plannedCostUsd > cap) providersToExclude.push(candidateProviderId);
       }
     }
 
-    // A per-provider cap breach with `switch_provider` configured *anywhere*
-    // in this policy's thresholds excludes just that provider and lets the
-    // request proceed — that is the entire point of "switch," as distinct
-    // from "block." This is checked independently of the tenant-wide
-    // percentage-based threshold ladder above: a provider-specific cap
-    // breach is its own signal, not contingent on also, coincidentally,
-    // crossing a tenant-wide percentage at the same moment. Any other
-    // combination that breaches a cap (no `switch_provider` action
-    // configured anywhere in this policy, or the tenant-wide `block`
-    // threshold was also reached) is a hard block.
+    // Before provider selection, evaluate every configured provider cap so
+    // the routing rule can remove exhausted providers from the candidate set.
+    // After selection, the same logic evaluates only that provider. A switch
+    // action excludes the breached providers; without it, a cap breach blocks.
     const hasSwitchProviderAction = policy.thresholds.some((t) => t.action === "switch_provider");
-    if (perProviderExceeded && hasSwitchProviderAction) {
+    if (
+      providersToExclude.length > 0 &&
+      hasSwitchProviderAction &&
+      strongestAction?.action !== "block"
+    ) {
       return {
         decision: {
           allowed: true,
           alertsTriggered: triggered,
-          forcedProviderExclusion: [providerId],
+          forcedProviderExclusion: providersToExclude,
           reason: "APPROACHING_LIMIT",
         },
         drivingWindow,
       };
     }
-    if (perProviderExceeded || strongestAction?.action === "block") {
+    if (providersToExclude.length > 0 || strongestAction?.action === "block") {
       return {
         decision: { allowed: false, alertsTriggered: triggered, reason: "BUDGET_EXCEEDED" },
         drivingWindow,

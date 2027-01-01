@@ -55,13 +55,8 @@ export interface BudgetDecision {
   /** Reuses `CostOptimizationResult.recommendedModelClassDowngrade`'s exact shape (architecture §33.2) — see this package's README, "Applying a BudgetDecision," for how `strategy-layer` folds this into `optimizations.cost`. */
   forcedModelClassDowngrade?: string;
   /**
-   * Computed and returned for every caller (tests, telemetry, and shadow-mode
-   * observability all need the real, complete decision), but **not fully
-   * appliable** to a live request as of EM-10 — `StrategyDecision`
-   * (architecture §30.3, frozen) has no field a hard provider exclusion can
-   * travel through to `policy-engine` without a new field on a frozen
-   * interface. See ADR-00XX (this milestone) and this package's README,
-   * "Known gap: forcedProviderExclusion is computed but not enforced."
+   * Provider exclusions are carried through StrategyDecision into
+   * PolicyContext and applied as a hard Policy Engine candidate filter.
    */
   forcedProviderExclusion?: string[];
   alertsTriggered: BudgetThresholdAction[];

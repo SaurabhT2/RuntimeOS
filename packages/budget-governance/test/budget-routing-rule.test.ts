@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { budgetProviderExclusionRule } from "../src/budget-routing-rule.js";
-import type { PolicyContextWithBudgetDecision } from "../src/budget-routing-rule.js";
+import type { PolicyContext } from "@ai-gateway/policy-engine";
 import type { ScoredCandidate } from "@ai-gateway/policy-engine";
 
 function candidate(providerId: string): ScoredCandidate {
@@ -23,26 +23,26 @@ describe("budgetProviderExclusionRule", () => {
   });
 
   it("does not apply when forcedProviderExclusion is absent or empty", () => {
-    const ctx: PolicyContextWithBudgetDecision = {
+    const ctx: PolicyContext = {
       budgetDecision: { allowed: true, alertsTriggered: [] },
     };
     expect(budgetProviderExclusionRule.applies(ctx)).toBe(false);
 
-    const ctxEmpty: PolicyContextWithBudgetDecision = {
+    const ctxEmpty: PolicyContext = {
       budgetDecision: { allowed: true, alertsTriggered: [], forcedProviderExclusion: [] },
     };
     expect(budgetProviderExclusionRule.applies(ctxEmpty)).toBe(false);
   });
 
   it("applies when forcedProviderExclusion is non-empty", () => {
-    const ctx: PolicyContextWithBudgetDecision = {
+    const ctx: PolicyContext = {
       budgetDecision: { allowed: true, alertsTriggered: [], forcedProviderExclusion: ["groq"] },
     };
     expect(budgetProviderExclusionRule.applies(ctx)).toBe(true);
   });
 
   it("filters out the excluded provider's candidates", () => {
-    const ctx: PolicyContextWithBudgetDecision = {
+    const ctx: PolicyContext = {
       budgetDecision: { allowed: true, alertsTriggered: [], forcedProviderExclusion: ["groq"] },
     };
     const candidates = [candidate("groq"), candidate("nvidia-nim")];
@@ -50,8 +50,8 @@ describe("budgetProviderExclusionRule", () => {
     expect(result.map((c) => c.providerId)).toEqual(["nvidia-nim"]);
   });
 
-  it("never empties the candidate list entirely — falls back to the unfiltered set", () => {
-    const ctx: PolicyContextWithBudgetDecision = {
+  it("returns no candidates when every provider is explicitly excluded", () => {
+    const ctx: PolicyContext = {
       budgetDecision: {
         allowed: true,
         alertsTriggered: [],
@@ -60,7 +60,7 @@ describe("budgetProviderExclusionRule", () => {
     };
     const candidates = [candidate("groq"), candidate("nvidia-nim")];
     const result = budgetProviderExclusionRule.apply(candidates, ctx);
-    expect(result).toEqual(candidates);
+    expect(result).toEqual([]);
   });
 
   it("is a no-op passthrough when no exclusion is set", () => {

@@ -81,12 +81,12 @@ describe("BudgetEnforcementStage", () => {
     }
   });
 
-  it("returns ctx unchanged when allowed and no forced downgrade", async () => {
+  it("forwards the complete budget decision when allowed and no forced downgrade", async () => {
     const enforcer = fakeEnforcer({ allowed: true, alertsTriggered: [] });
     const stage = new BudgetEnforcementStage(enforcer);
     const ctx = baseCtx();
     const result = await stage.run(ctx);
-    expect(result).toEqual(ctx);
+    expect(result).toEqual({ ...ctx, budgetDecision: { allowed: true, alertsTriggered: [] } });
   });
 
   it("overrides ctx.costOptimization.recommendedModelClassDowngrade when the decision forces one", async () => {
@@ -109,6 +109,10 @@ describe("BudgetEnforcementStage", () => {
     // Budget Governance's forced downgrade overrides Cost Optimizer's own
     // advisory recommendation outright (architecture §43.1: authoritative).
     expect(result.costOptimization?.recommendedModelClassDowngrade).toBe("fast-extraction");
+    expect(result.budgetDecision).toMatchObject({
+      allowed: true,
+      forcedModelClassDowngrade: "fast-extraction",
+    });
   });
 
   it("does not crash if a forced downgrade is present but ctx.costOptimization is absent", async () => {

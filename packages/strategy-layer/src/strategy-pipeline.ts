@@ -87,6 +87,7 @@ function assembleDecision(ctx: StrategyContext): StrategyDecision {
       prompt: ctx.optimizedPrompt,
     },
     cacheHit: ctx.costOptimization.cacheHit,
+    ...(ctx.budgetDecision ? { budgetDecision: ctx.budgetDecision } : {}),
   };
 
   // EM-8 constraint 4, "Immutable Decisions: every StrategyDecision must be

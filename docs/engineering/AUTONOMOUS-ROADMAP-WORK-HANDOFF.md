@@ -291,3 +291,28 @@ execute (not skip) and the workflow passes on the exact published commit.
 - Local full-workspace validation passed: format, dependency graph (494 modules / 983 dependencies), build (32 tasks), lint, typecheck (58 tasks), and full coverage suite. Focused results: Config 51/51; Credential Resolver 195 passed / 1 skipped (95.21% statements, 91.64% branches, 98.59% functions); Gateway Runtime 136/136; Gateway Server 49 passed / 7 skipped (PostgreSQL integration prerequisites unavailable locally); Vercel Adapter 30/30.
 - No production credential or deployment environment values were changed. If shared platform credentials are intentionally required, configure the explicit policy variable in the relevant host; otherwise the secure default remains platform-deny.
 - Published directly to `main` (no feature branch or PR). R-21 is VERIFIED at 100% implementation / 100% validation for repository-level acceptance. No production credentials, environment values, tenant policies or deployments were changed; platform fallback remains disabled by default.
+
+## R-22 — Budget enforcement configuration (VERIFIED)
+
+- Both deployment applications now parse and validate BUDGET_POLICIES_JSON and BUDGET_ENFORCEMENT_MODE. The default is shadow.
+- Enforcing mode requires at least one policy, the Strategy Layer enabled, and an explicitly injected durable ledger. Bootstrap rejects missing prerequisites; the in-memory ledger is never used for enforcing mode.
+- The deployment apps do not yet supply a durable ledger adapter. Enforcing mode therefore remains unavailable in those hosts until R-24 closes the durable persistence requirement. No production settings were changed.
+- Process record: docs/engineering/R-22-implementation-process.md.
+
+## R-23 — Budget action routing (VERIFIED)
+
+- BudgetEnforcer checks every configured provider cap before provider selection. switch_provider returns the breached provider IDs; without that action, a cap breach blocks. Tenant-wide block takes precedence.
+- The immutable StrategyDecision carries the complete BudgetDecision into PolicyContext. The gateway composition root registers budgetProviderExclusionRule alongside preferredProvidersRule.
+- The routing rule hard-filters excluded providers and never restores them. A live gateway-runtime integration test records Groq spend above its cap and confirms the next distinct request is dispatched to NVIDIA NIM. Excluding every candidate fails closed with ALL_PROVIDERS_UNAVAILABLE.
+- ADR-0025 is accepted and records the carrier decision.
+- Process record: docs/engineering/R-23-implementation-process.md.
+
+## R-22/R-23 local validation gate
+
+Before publication, the full workspace validation completed successfully:
+format check; build (32/32 tasks); lint (58/58); typecheck (58/58);
+dependency graph (501 modules / 975 dependencies); and coverage tests
+(55/55 tasks). Focused suites passed: Budget Governance 44, Strategy Layer
+57, Gateway Runtime 138, Gateway Server 51 passed / 7 skipped, and Vercel
+Adapter 32. Hosted GitHub Actions on the published main commit remains the
+final acceptance gate.

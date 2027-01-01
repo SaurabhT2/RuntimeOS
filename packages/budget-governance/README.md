@@ -110,24 +110,22 @@ now determines and returns which window drove `percentReached`, and
 `BudgetDecision` gained no new field: `window` was already always a
 private, internal concern of how this class emits its own telemetry.
 
-## Known gap: `forcedProviderExclusion` is computed but not enforced
+## Provider-switch enforcement (R-23)
 
-`BudgetDecision.forcedProviderExclusion` is computed correctly by
-`DefaultBudgetEnforcer` (visible in the returned decision, in shadow-mode
-telemetry, and in this package's own tests) but **cannot be applied to a
-live request as of EM-10.** Architecture §30.3's `StrategyDecision` — the
-only value `strategy-layer` (where Budget Enforcement runs) returns to
-`orchestrator` — is frozen and has no field this data can travel through.
-`forcedModelClassDowngrade` doesn't have this problem (see design note 5,
-above); `forcedProviderExclusion` has no analogous existing field to fold
-into. `budgetProviderExclusionRule` (a real, correctly-typed,
-independently-tested `policy-engine` `RoutingRule`) exists specifically so
-that closing this gap, once the Architecture Board approves a carrier, is
-"register this rule and populate one field" rather than new design work —
-see `docs/adr/0025-budget-enforcer-provider-id-and-exclusion-gap.md` for
-the options left open. (Left as-is by the EM-10 Engineering Rework — the
-Rework Order scoped this milestone to Findings 1–3 only, and this gap was
-already correctly disclosed rather than newly discovered.)
+forcedProviderExclusion is carried in the immutable StrategyDecision and
+forwarded to PolicyContext. The gateway composition root registers
+budgetProviderExclusionRule alongside the default preferred-provider rule.
+Before provider selection, the enforcer checks every configured
+perProviderSpendCapUsd entry; providers already over their cap are excluded
+from the candidate set when a switch_provider threshold is configured.
+The routing rule never restores excluded candidates. If every candidate is
+excluded, Policy Engine returns ALL_PROVIDERS_UNAVAILABLE rather than
+silently selecting a prohibited provider.
+
+The rule is exercised end-to-end by the gateway-runtime bootstrap test: after
+real spend is recorded against Groq, the next distinct request selects
+NVIDIA NIM. Cache-hit requests remain cache hits and do not incur new provider
+spend or provider selection.
 
 ## Known gap: no durable `BudgetLedger` implementation
 

@@ -30,6 +30,26 @@ import type { GatewayRuntimeConfig } from "@ai-gateway/gateway-runtime";
  * — not before.
  */
 
+const budgetPolicyListSchema = z.array(
+  z.object({
+    tenant: z.object({
+      organizationId: z.string().min(1),
+      workspaceId: z.string().min(1).optional(),
+      projectId: z.string().min(1).optional(),
+      userId: z.string().min(1).optional(),
+    }),
+    dailyBudgetUsd: z.number().positive().finite().optional(),
+    monthlyBudgetUsd: z.number().positive().finite().optional(),
+    perProviderSpendCapUsd: z.record(z.string().min(1), z.number().positive().finite()).optional(),
+    thresholds: z.array(
+      z.object({
+        atPercentOfBudget: z.number().min(0).max(100),
+        action: z.enum(["alert", "downgrade_model", "switch_provider", "block"]),
+      }),
+    ),
+  }),
+);
+
 const apiKeyRecordSchema: z.ZodType<ApiKeyRecord> = z.object({
   apiKey: z.string().min(1),
   tenant: z.object({
@@ -286,6 +306,23 @@ export function loadVercelConfigFromEnv(
     );
   }
 
+  const budgetPoliciesParse = env.BUDGET_POLICIES_JSON
+    ? budgetPolicyListSchema.safeParse(parseJsonEnv(env, "BUDGET_POLICIES_JSON"))
+    : { success: true as const, data: [] };
+  if (!budgetPoliciesParse.success) {
+    throw new VercelAdapterConfigError(
+      "BUDGET_POLICIES_JSON is invalid: " + budgetPoliciesParse.error.message,
+    );
+  }
+  const budgetEnforcementMode = env.BUDGET_ENFORCEMENT_MODE;
+  if (
+    budgetEnforcementMode !== undefined &&
+    budgetEnforcementMode !== "shadow" &&
+    budgetEnforcementMode !== "enforcing"
+  ) {
+    throw new VercelAdapterConfigError('BUDGET_ENFORCEMENT_MODE must be "shadow" or "enforcing".');
+  }
+
   return {
     configStore: {
       storage: configStoreStorage as "postgres" | "file" | "defaults",
@@ -328,6 +365,9 @@ export function loadVercelConfigFromEnv(
       ttlMs: parseOptionalPositiveInt(env.CACHE_TTL_MS, "CACHE_TTL_MS"),
       includeTenantInKey: parseOptionalBool(env.CACHE_INCLUDE_TENANT),
     },
+    enableStrategyLayer: parseOptionalBool(env.ENABLE_STRATEGY_LAYER, "ENABLE_STRATEGY_LAYER"),
+    budgetPolicies: budgetPoliciesParse.data,
+    ...(budgetEnforcementMode ? { budgetEnforcementMode } : {}),
   };
 }
 
@@ -342,13 +382,14 @@ function parseOptionalPositiveInt(value: string | undefined, name: string): numb
   return parsed;
 }
 
-function parseOptionalBool(value: string | undefined): boolean | undefined {
+function parseOptionalBool(
+  value: string | undefined,
+  name = "CACHE_INCLUDE_TENANT",
+): boolean | undefined {
   if (value === undefined || value === "") {
     return undefined;
   }
   if (value === "true") return true;
   if (value === "false") return false;
-  throw new VercelAdapterConfigError(
-    `CACHE_INCLUDE_TENANT must be "true" or "false", got "${value}".`,
-  );
+  throw new VercelAdapterConfigError(`${name} must be "true" or "false", got "${value}".`);
 }

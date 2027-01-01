@@ -43,6 +43,7 @@ import {
 } from "@ai-gateway/reliability";
 import {
   DefaultPolicyEngine,
+  preferredProvidersRule,
   StaticModelAccessPolicyProvider,
   StaticCapabilityAccessPolicyProvider,
   type CapabilityAccessRule,
@@ -84,6 +85,7 @@ import {
   type BudgetLedger,
   type DurableBudgetLedger,
   type BudgetPolicy,
+  budgetProviderExclusionRule,
 } from "@ai-gateway/budget-governance";
 import { DefaultPipelineOrchestrator } from "@ai-gateway/pipeline-orchestrator";
 
@@ -151,23 +153,17 @@ export interface GatewayRuntimeConfig {
   /** Shared Redis URL. Required for multi-instance deployments; omitted only for single-process development. */
   redisUrl?: string;
   /**
-   * (v1.2, EM-8, ADR-0017) Explicit override of `GatewayConfig.enableStrategyLayer`.
-   * `apps/gateway-server`'s own config loader reads the literal
-   * `ENABLE_STRATEGY_LAYER` process environment variable and passes it
-   * here; when present, it wins over the `GatewayConfig` value. Omit to
-   * let `GatewayConfig.enableStrategyLayer` (default `false`) govern.
+   * Both deployment application config loaders read ENABLE_STRATEGY_LAYER
+   * and pass it here; when present, it wins over GatewayConfig. Omit to let
+   * GatewayConfig.enableStrategyLayer (default false) govern.
    */
   enableStrategyLayer?: boolean;
   /**
-   * (v1.2, EM-10, architecture §43) Per-tenant `BudgetPolicy` records for
-   * `StaticBudgetPolicyProvider`. Omitted or empty means Budget Governance
-   * is not constructed at all — no ledger, no enforcer, no
-   * `BudgetEnforcementStage` added to the Strategy Pipeline — the same
-   * "absent means not there, not there-and-inert" contract
-   * `enableStrategyLayer` itself already follows. Requires
-   * `enableStrategyLayer` (Budget Enforcement runs *inside* the Strategy
-   * Pipeline, architecture §43.3) — configuring policies without also
-   * enabling the Strategy Layer has no effect and is not an error.
+   * Per-tenant BudgetPolicy records for StaticBudgetPolicyProvider.
+   * Omitted or empty means Budget Governance is not constructed. Budget
+   * Enforcement runs inside the Strategy Pipeline; shadow-mode policies
+   * are inert when Strategy Layer is disabled, while enforcing mode rejects
+   * that configuration at startup.
    */
   budgetPolicies?: BudgetPolicy[];
   /**
@@ -374,6 +370,7 @@ export async function bootstrap(
     modelRegistry,
     healthMonitor,
     requireAuthorizationContext: true,
+    config: { rules: [preferredProvidersRule, budgetProviderExclusionRule] },
     modelAccessPolicyProvider: runtimeConfig.modelAccessPolicies?.length
       ? new StaticModelAccessPolicyProvider(runtimeConfig.modelAccessPolicies)
       : undefined,
@@ -435,10 +432,17 @@ export async function bootstrap(
   const enableStrategyLayer =
     runtimeConfig.enableStrategyLayer ?? parsedGatewayConfig.data.enableStrategyLayer ?? false;
   const hasBudgetPolicies = Boolean(runtimeConfig.budgetPolicies?.length);
-  const enforcementRequested =
-    hasBudgetPolicies &&
-    enableStrategyLayer &&
-    (runtimeConfig.budgetEnforcementMode ?? "shadow") === "enforcing";
+  const enforcementRequested = (runtimeConfig.budgetEnforcementMode ?? "shadow") === "enforcing";
+
+  if (enforcementRequested && !hasBudgetPolicies) {
+    throw new Error("Budget enforcement requires at least one configured budget policy.");
+  }
+
+  if (enforcementRequested && !enableStrategyLayer) {
+    throw new Error(
+      "Budget enforcement requires ENABLE_STRATEGY_LAYER=true (or enableStrategyLayer in GatewayConfig).",
+    );
+  }
 
   if (enforcementRequested && !overrides.durableBudgetLedger) {
     throw new Error(

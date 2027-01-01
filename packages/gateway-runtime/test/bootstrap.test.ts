@@ -293,6 +293,32 @@ describe("bootstrap", () => {
       ).rejects.toThrow(/requires an explicitly injected DurableBudgetLedger/);
     });
 
+    it("refuses enforcing mode when no budget policies are configured", async () => {
+      await expect(
+        bootstrap(
+          testRuntimeConfig({ enableStrategyLayer: true, budgetEnforcementMode: "enforcing" }),
+        ),
+      ).rejects.toThrow(/requires at least one configured budget policy/);
+    });
+
+    it("refuses enforcing mode when the Strategy Layer is disabled", async () => {
+      await expect(
+        bootstrap(
+          testRuntimeConfig({
+            enableStrategyLayer: false,
+            budgetEnforcementMode: "enforcing",
+            budgetPolicies: [
+              {
+                tenant: { organizationId: "org-1" },
+                dailyBudgetUsd: 10,
+                thresholds: [{ atPercentOfBudget: 100, action: "block" }],
+              },
+            ],
+          }),
+        ),
+      ).rejects.toThrow(/requires ENABLE_STRATEGY_LAYER=true/);
+    });
+
     it("app.budgetEnforcer is undefined when no budgetPolicies are configured, even with the Strategy Layer enabled", async () => {
       const app = await bootstrap(testRuntimeConfig({ enableStrategyLayer: true }));
       expect(app.budgetEnforcer).toBeUndefined();
@@ -525,68 +551,81 @@ describe("bootstrap", () => {
         expect(await app.budgetLedger?.getSpend({ organizationId: "org-1" }, "day")).toBe(400);
       });
 
-      it(
-        "(ADR-0025, disclosed gap — empirically reconfirmed for EM-11 production promotion) " +
-          "a 'switch_provider' threshold breach has NO observable effect on real routing: the " +
-          "over-cap provider is still selected, because the only production evaluate() call site " +
-          "always runs pre-provider-selection (NO_PROVIDER_SELECTED_YET skips the per-provider " +
-          "check entirely) and forcedProviderExclusion has no StrategyDecision carrier even when " +
-          "computed",
-        async () => {
-          const app = await bootstrap(
-            testRuntimeConfig({
-              enableStrategyLayer: true,
-              budgetEnforcementMode: "enforcing",
-              budgetPolicies: [
-                {
-                  tenant: { organizationId: "org-1" },
-                  dailyBudgetUsd: 100_000, // tenant-wide budget effectively unlimited
-                  perProviderSpendCapUsd: { groq: 5 }, // groq specifically capped very low
-                  thresholds: [{ atPercentOfBudget: 1, action: "switch_provider" }],
-                },
-              ],
-            }),
-            {
-              // groq is the only candidate for TEST_MODEL_SEED's
-              // "fast-extraction" class that is free; nvidia-nim is the
-              // same class but priced — so if switch_provider actually
-              // excluded groq after its cap breach, Policy Engine's only
-              // remaining candidate would be nvidia-nim.
-              adapters: [
-                fakeAdapter({ id: "groq", costUsd: 60 }),
-                fakeAdapter({ id: "nvidia-nim", costUsd: 60 }),
-              ],
-              modelRegistrySeed: TEST_MODEL_SEED,
+      it("R-23 routes the next request away from a provider whose recorded spend exceeds its configured cap", async () => {
+        const app = await bootstrap(
+          testRuntimeConfig({
+            enableStrategyLayer: true,
+            budgetEnforcementMode: "enforcing",
+            budgetPolicies: [
+              {
+                tenant: { organizationId: "org-1" },
+                dailyBudgetUsd: 100_000, // tenant-wide budget effectively unlimited
+                perProviderSpendCapUsd: { groq: 5 }, // groq specifically capped very low
+                thresholds: [{ atPercentOfBudget: 1, action: "switch_provider" }],
+              },
+            ],
+          }),
+          {
+            // groq is the only candidate for TEST_MODEL_SEED's
+            // "fast-extraction" class that is free; nvidia-nim is the
+            // same class but priced — so if switch_provider actually
+            // excluded groq after its cap breach, Policy Engine's only
+            // remaining candidate would be nvidia-nim.
+            adapters: [
+              fakeAdapter({ id: "groq", costUsd: 60 }),
+              fakeAdapter({ id: "nvidia-nim", costUsd: 60 }),
+            ],
+            modelRegistrySeed: TEST_MODEL_SEED,
+          },
+        );
+        const request = {
+          task: "summarization" as const,
+          input: { text: "summarize this" },
+          tenant: { organizationId: "org-1" },
+        };
+
+        // Request 1 records $60 real spend against groq — 12x its $5
+        // per-provider cap, which should (per the policy's own
+        // switch_provider threshold at 1%) trigger an exclusion of groq
+        // starting with the next request, if the mechanism worked.
+        const first = await app.orchestrator.execute(request, TEST_AUTHORIZATION);
+        expect(first.execution.providerId).toBe("groq");
+        expect(await app.budgetLedger?.getSpend({ organizationId: "org-1" }, "day", "groq")).toBe(
+          60,
+        );
+        const evaluatedBudget = await app.budgetEnforcer?.evaluate(
+          { organizationId: "org-1" },
+          0,
+          "*",
+        );
+        expect(evaluatedBudget?.forcedProviderExclusion).toEqual(["groq"]);
+
+        // Request 2 proves the decision crosses StrategyDecision into
+        // PolicyContext and filters the exhausted provider before ranking.
+        const strategyDecision = await app.strategyLayer?.buildStrategy(request, request.tenant);
+        expect(strategyDecision?.budgetDecision?.forcedProviderExclusion).toEqual(["groq"]);
+        const directPlan = await app.policyEngine.selectExecutionPlan(request, {
+          budgetDecision: strategyDecision?.budgetDecision,
+          authorization: TEST_AUTHORIZATION,
+        });
+        expect(directPlan.providerId).toBe("nvidia-nim");
+        await expect(
+          app.policyEngine.selectExecutionPlan(request, {
+            budgetDecision: {
+              allowed: true,
+              alertsTriggered: [],
+              forcedProviderExclusion: ["groq", "nvidia-nim"],
             },
-          );
-          const request = {
-            task: "summarization" as const,
-            input: { text: "summarize this" },
-            tenant: { organizationId: "org-1" },
-          };
+            authorization: TEST_AUTHORIZATION,
+          }),
+        ).rejects.toMatchObject({ code: "ALL_PROVIDERS_UNAVAILABLE" });
 
-          // Request 1 records $60 real spend against groq — 12x its $5
-          // per-provider cap, which should (per the policy's own
-          // switch_provider threshold at 1%) trigger an exclusion of groq
-          // starting with the next request, if the mechanism worked.
-          const first = await app.orchestrator.execute(request, TEST_AUTHORIZATION);
-          expect(first.execution.providerId).toBe("groq");
-
-          // Request 2: if switch_provider worked end-to-end, Policy Engine
-          // would never even consider groq as a candidate here, and this
-          // request would route to nvidia-nim instead. It does not: this
-          // assertion documents the real, current production behavior —
-          // groq is still selected, exactly as if no switch_provider
-          // threshold had ever been configured. This is the live-traffic
-          // confirmation of the gap ADR-0025 already discloses on paper;
-          // see that ADR and budget-governance's README for why (frozen
-          // StrategyDecision has no carrier field, and the only
-          // evaluate() call site always passes NO_PROVIDER_SELECTED_YET,
-          // which skips the per-provider check outright).
-          const second = await app.orchestrator.execute(request, TEST_AUTHORIZATION);
-          expect(second.execution.providerId).toBe("groq");
-        },
-      );
+        const second = await app.orchestrator.execute(
+          { ...request, input: { text: "a different request to bypass the cache" } },
+          TEST_AUTHORIZATION,
+        );
+        expect(second.execution.providerId).toBe("nvidia-nim");
+      });
     });
   });
 

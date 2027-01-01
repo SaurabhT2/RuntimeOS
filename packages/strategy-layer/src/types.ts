@@ -1,3 +1,4 @@
+import type { BudgetDecision } from "@ai-gateway/budget-governance";
 import type { CapabilitySet } from "@ai-gateway/capability-registry";
 import type { CostOptimizationResult, CachedResult } from "@ai-gateway/cost-optimizer";
 import type { ExecuteRequest } from "@ai-gateway/core-contracts";
@@ -43,6 +44,8 @@ export interface StrategyDecision {
    * without reaching into `optimizations.cost` first.
    */
   cacheHit?: CachedResult;
+  /** Authoritative budget decision forwarded to Policy Engine for provider exclusion. */
+  budgetDecision?: BudgetDecision;
 }
 
 /**
@@ -81,6 +84,7 @@ export interface StrategyContext {
   readonly runtimeProfile?: RuntimeProfile;
   readonly optimizedPrompt?: OptimizedPrompt;
   readonly costOptimization?: CostOptimizationResult;
+  readonly budgetDecision?: BudgetDecision;
 }
 
 /**
