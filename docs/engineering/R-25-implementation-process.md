@@ -1,7 +1,7 @@
 # R-25 — Usage and reporting APIs
 
 **Date:** 2027-01-02  
-**Status:** Implementation complete; hosted CI is the final verification gate.
+**Status:** VERIFIED — local validation and hosted GitHub Actions passed.
 
 ## Acceptance
 
@@ -43,3 +43,9 @@ The requested tenant is authenticated and authorized before query execution.
 All database values are parameterized. Tenant filters are mandatory; user
 scope is enforced in SQL as well as at the authorization boundary. No
 production usage data is exposed or queried by the test suite.
+
+## Hosted CI evidence
+
+- Commit: `210534cfbc47dc82fc593d950ead557c0ac2b855`
+- GitHub Actions: https://github.com/SaurabhT2/RuntimeOS/actions/runs/53192691174
+- CI applied the budget-usage migration before running the database-backed integration test.
