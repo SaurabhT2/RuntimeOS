@@ -22,7 +22,9 @@ function createStore(): PostgresIdentityStore {
   );
 }
 
-async function createApplication(options: { includeCredentialResolve?: boolean } = {}): Promise<{ principalId: string; organizationId: string }> {
+async function createApplication(
+  options: { includeCredentialResolve?: boolean } = {},
+): Promise<{ principalId: string; organizationId: string }> {
   const principalId = await storeA.createPrincipal({
     principalType: "application",
     displayName: `R-04 integration ${randomUUID()}`,
