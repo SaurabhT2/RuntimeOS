@@ -6,6 +6,7 @@ import {
   buildGatewayRouter,
   type GatewayApp,
   type Router,
+  PostgresBudgetLedger,
 } from "@ai-gateway/gateway-runtime";
 import { loadVercelConfigFromEnv } from "./vercel-config.js";
 
@@ -72,10 +73,32 @@ export async function getWarmInstance(): Promise<WarmInstance> {
       const runtimeConfig = loadVercelConfigFromEnv();
       const usePostgresIdentity = runtimeConfig.identityStore?.storage === "postgres";
       const usePostgresConfig = runtimeConfig.configStore?.storage === "postgres";
-      if (usePostgresIdentity || usePostgresConfig) {
+      const needsBudgetLedger =
+        Boolean(runtimeConfig.budgetPolicies?.length) ||
+        runtimeConfig.budgetEnforcementMode === "enforcing" ||
+        Boolean(process.env.DATABASE_URL);
+      let durableBudgetLedger: PostgresBudgetLedger | undefined;
+      const databaseUrl = runtimeConfig.identityStore?.databaseUrl ?? process.env.DATABASE_URL;
+      if (needsBudgetLedger && !databaseUrl) {
+        throw new Error(
+          "DATABASE_URL is required for durable budget accounting and usage reporting.",
+        );
+      }
+      if (usePostgresIdentity || usePostgresConfig || needsBudgetLedger) {
         identityPool = new Pool({
-          connectionString: runtimeConfig.identityStore?.databaseUrl,
+          connectionString: databaseUrl,
           max: runtimeConfig.identityStore?.poolMax ?? 10,
+        });
+        await identityPool.query("SELECT 1");
+        await identityPool.query("SELECT request_id FROM runtimeos_budget_usage LIMIT 0");
+        durableBudgetLedger = new PostgresBudgetLedger({
+          query: async <Row = Record<string, unknown>>(
+            text: string,
+            values?: readonly unknown[],
+          ) => {
+            const result = await identityPool!.query(text, values ? [...values] : []);
+            return { rows: result.rows as Row[], rowCount: result.rowCount };
+          },
         });
         if (usePostgresIdentity) {
           await identityPool.query("SELECT principal_id FROM runtimeos_principals LIMIT 0");
@@ -125,6 +148,7 @@ export async function getWarmInstance(): Promise<WarmInstance> {
         defaultActor: "vercel-adapter",
         identityStore,
         configSource,
+        durableBudgetLedger,
       });
     })().catch(async (error: unknown) => {
       await identityPool?.end();

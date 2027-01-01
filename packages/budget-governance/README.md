@@ -12,8 +12,8 @@ default (Blueprint §7 EM-10's explicit risk mitigation).
   the ordered (low-to-high) actions to take as spend approaches them
   (architecture §43.2, verbatim).
 - `BudgetLedger` — tracks spend over time; `InMemoryBudgetLedger` is the
-  reference implementation (see "Known gap," below, for why it isn't a
-  production-durable one).
+  test/development implementation and `PostgresBudgetLedger` is the
+  production-durable implementation.
 - `BudgetPolicyProvider` — where a `BudgetPolicy` comes from;
   `ConfigBackedBudgetPolicyProvider` (backed by `@ai-gateway/config`'s
   `ConfigSource`) and `StaticBudgetPolicyProvider` (a plain in-memory map,
@@ -21,9 +21,9 @@ default (Blueprint §7 EM-10's explicit risk mitigation).
 - `BudgetEnforcer` / `BudgetDecision` — `DefaultBudgetEnforcer.evaluate(tenant,
 plannedCostUsd, providerId)` is the one method this package's every other
   piece exists to support.
-- `budgetProviderExclusionRule` — a real, tested `policy-engine` `RoutingRule`
-  that is currently unregistered by necessity, not oversight (see "Known
-  gap," below).
+- `budgetProviderExclusionRule` — the tested `policy-engine` `RoutingRule`
+  registered by the Strategy Layer budget stage; R-23 proves the resulting
+  provider exclusion changes actual gateway dispatch.
 
 ## Design notes / Engineering Decisions
 
@@ -127,18 +127,27 @@ real spend is recorded against Groq, the next distinct request selects
 NVIDIA NIM. Cache-hit requests remain cache hits and do not incur new provider
 spend or provider selection.
 
-## Known gap: no durable `BudgetLedger` implementation
+## Durable ledger and production configuration
 
-`InMemoryBudgetLedger` is process-local and non-durable — a process
-restart loses all recorded spend. Architecture's own guidance (§45.2, ADR
-013 at architecture §46) is explicit that `BudgetLedger` writes are
-"financially-adjacent and durability-sensitive" and recommends a durable
-store (Postgres in the reference deployment) with Redis only as a
-read-through cache. This repository has no database available to it (the
-same constraint `credential-resolver`'s `InMemoryCredentialStore` and
-`DbScopeResolver`/`DbSecretSource` document for exactly the same reason) —
-a production deployment must supply its own durable `BudgetLedger`
-implementation of this package's plain interface.
+R-24 adds `PostgresBudgetLedger`, backed by the explicit migration
+`migrations/001_budget_usage_ledger.sql`. It records tenant/workspace/project,
+application, user, request, correlation, provider, model, cost, token counts
+and timestamp. A unique tenant/application/request key plus
+`ON CONFLICT DO NOTHING` makes retry writes idempotent.
+
+The durable ledger is injected by the Gateway Server and Vercel Adapter
+composition roots when PostgreSQL is configured. It is used for both
+budget spend reads and completed-execution usage accounting, independent
+of Strategy Layer enablement. Production hosts must apply the migration
+before startup. Enforcing mode rejects a missing durable ledger; it never
+silently uses process-local spend.
+
+R-25 exposes authenticated usage reports through `GET /v1/usage` and
+`GET /v1/usage/summary`. Both routes authenticate and authorize the
+requested tenant scope before reading the durable ledger. The list endpoint
+supports tenant/application/provider/model/time filters and bounded
+offset/limit pagination; the summary endpoint aggregates cost, token counts
+and provider/model breakdowns.
 
 ## Testing strategy
 
@@ -166,7 +175,7 @@ implementation of this package's plain interface.
 
 `core-contracts`, `config` (`ConfigSource`), `telemetry`, `policy-engine`
 (`RoutingRule`/`ScoredCandidate`/`PolicyContext` types, for
-`budgetProviderExclusionRule` — see "Known gap," above). Matches Blueprint
+`budgetProviderExclusionRule` — integrated by R-23). Matches Blueprint
 §4.1's table exactly.
 
 ## Architecture reference

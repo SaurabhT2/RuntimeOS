@@ -8,6 +8,7 @@ import {
   EnvelopeEncryptor,
   PostgresCredentialStore,
   VaultTransitKeyEncryptionProvider,
+  PostgresBudgetLedger,
   bootstrap,
 } from "@ai-gateway/gateway-runtime";
 import { createHttpServer } from "./http/server.js";
@@ -36,20 +37,35 @@ async function main(): Promise<void> {
     );
   }
 
+  const needsBudgetLedger =
+    Boolean(serverConfig.budgetPolicies?.length) ||
+    serverConfig.budgetEnforcementMode === "enforcing" ||
+    Boolean(process.env.DATABASE_URL);
+  const databaseUrl =
+    process.env.DATABASE_URL ??
+    serverConfig.identityStore?.databaseUrl ??
+    serverConfig.modelRegistry.databaseUrl;
+  if (needsBudgetLedger && !databaseUrl) {
+    throw new Error("DATABASE_URL is required for durable budget accounting and usage reporting.");
+  }
   const needsPostgres =
     serverConfig.modelRegistry.storage === "postgres" ||
     serverConfig.credentialStore.storage === "postgres" ||
     serverConfig.identityStore?.storage === "postgres" ||
-    serverConfig.configStore.storage === "postgres";
+    serverConfig.configStore.storage === "postgres" ||
+    needsBudgetLedger;
   const pool = needsPostgres
     ? new Pool({
-        connectionString:
-          serverConfig.identityStore?.databaseUrl ?? serverConfig.modelRegistry.databaseUrl,
+        connectionString: databaseUrl,
         max: Math.max(serverConfig.identityStore?.poolMax ?? 0, serverConfig.modelRegistry.poolMax),
       })
     : undefined;
   try {
-    if (pool) await pool.query("SELECT 1");
+    if (pool) {
+      await pool.query("SELECT 1");
+      await pool.query("SELECT request_id FROM runtimeos_budget_usage LIMIT 0");
+      // The table is migration-managed; startup verifies it but never mutates schema.
+    }
     if (pool && serverConfig.modelRegistry.storage === "postgres") {
       // Fail before listen if the explicit model-registry migration has not been applied.
       await pool.query(
@@ -145,12 +161,24 @@ async function main(): Promise<void> {
       await pool!.query("SELECT event_id FROM runtimeos_config_events LIMIT 0");
       await configSource.read();
     }
+    const durableBudgetLedger = pool
+      ? new PostgresBudgetLedger({
+          query: async <Row = Record<string, unknown>>(
+            text: string,
+            values?: readonly unknown[],
+          ) => {
+            const result = await pool!.query(text, values ? [...values] : []);
+            return { rows: result.rows as Row[], rowCount: result.rowCount };
+          },
+        })
+      : undefined;
     const app = await bootstrap(serverConfig, {
       modelStore,
       credentialStore,
       credentialEncryptor,
       identityStore,
       configSource,
+      durableBudgetLedger,
     });
     const server = createHttpServer(app);
 

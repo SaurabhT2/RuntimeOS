@@ -2,7 +2,7 @@
   "name": "@ai-gateway/gateway-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Deployable HTTP/streaming AI Gateway server \u2014 the EM-5 composition root wiring every platform package into a running v1.0 MVP. Since EM-5.5, the platform-package wiring itself (bootstrap()/GatewayApp) and the HTTP layer (router/handlers/parsing/validation/response-shaping) live in @ai-gateway/gateway-runtime, shared with apps/vercel-adapter; this app owns only its own env-var loading and its own createServer()/.listen()/signal-handling lifecycle.",
+  "description": "Deployable HTTP/streaming AI Gateway server — the EM-5 composition root wiring every platform package into a running v1.0 MVP. Since EM-5.5, the platform-package wiring itself (bootstrap()/GatewayApp) and the HTTP layer (router/handlers/parsing/validation/response-shaping) live in @ai-gateway/gateway-runtime, shared with apps/vercel-adapter; this app owns only its own env-var loading and its own createServer()/.listen()/signal-handling lifecycle.",
   "license": "UNLICENSED",
   "type": "module",
   "main": "./dist/index.js",
@@ -22,7 +22,8 @@
     "migrate:identities": "node dist/migrate-identities.js",
     "migrate:runtime-config": "node dist/migrate-runtime-config.js",
     "runtime-config:admin": "node dist/manage-runtime-config.js",
-    "identity:admin": "node dist/manage-identity.js"
+    "identity:admin": "node dist/manage-identity.js",
+    "migrate:budget-ledger": "node dist/migrate-budget-ledger.js"
   },
   "dependencies": {
     "@ai-gateway/gateway-runtime": "workspace:*",

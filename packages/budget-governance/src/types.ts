@@ -30,14 +30,75 @@ export interface BudgetThresholdAction {
  * on the return type but "day" | "month" windows are §43.2's own prose:
  * "tracks spend over time against tenant-configured limits").
  */
+export interface BudgetSpendMetadata {
+  /** Stable per-application idempotency key from the authenticated execution. */
+  requestId: string;
+  applicationId: string;
+  modelId: string;
+  correlationId?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  recordedAt?: string;
+}
+
+export interface BudgetUsageRecord {
+  organizationId: string;
+  workspaceId?: string;
+  projectId?: string;
+  userId?: string;
+  applicationId: string;
+  requestId: string;
+  correlationId?: string;
+  providerId: string;
+  modelId: string;
+  costUsd: number;
+  inputTokens: number;
+  outputTokens: number;
+  recordedAt: string;
+}
+
+export interface BudgetUsageQuery {
+  tenant: BudgetTenantRef;
+  applicationId?: string;
+  providerId?: string;
+  modelId?: string;
+  from?: string;
+  to?: string;
+  limit: number;
+  offset: number;
+}
+
+export interface BudgetUsageSummary {
+  requestCount: number;
+  totalCostUsd: number;
+  inputTokens: number;
+  outputTokens: number;
+  byProviderModel: Array<{
+    providerId: string;
+    modelId: string;
+    requestCount: number;
+    totalCostUsd: number;
+    inputTokens: number;
+    outputTokens: number;
+  }>;
+}
+
+/** Budget ledger interface; metadata is optional for legacy/in-memory callers. */
 export interface BudgetLedger {
-  recordSpend(tenant: BudgetTenantRef, providerId: string, costUsd: number): Promise<void>;
+  recordSpend(
+    tenant: BudgetTenantRef,
+    providerId: string,
+    costUsd: number,
+    metadata?: BudgetSpendMetadata,
+  ): Promise<void>;
   getSpend(tenant: BudgetTenantRef, window: "day" | "month", providerId?: string): Promise<number>;
 }
 
 /** A ledger whose persistence survives process restarts and whose writes are concurrency-safe. */
 export interface DurableBudgetLedger extends BudgetLedger {
   readonly durability: "durable";
+  listUsage(query: BudgetUsageQuery): Promise<{ items: BudgetUsageRecord[]; total: number }>;
+  getUsageSummary(query: Omit<BudgetUsageQuery, "limit" | "offset">): Promise<BudgetUsageSummary>;
 }
 
 /** architecture §43.2, verbatim. */

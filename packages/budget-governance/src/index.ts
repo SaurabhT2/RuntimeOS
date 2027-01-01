@@ -23,6 +23,10 @@ export type {
   BudgetThresholdAction,
   BudgetLedger,
   DurableBudgetLedger,
+  BudgetSpendMetadata,
+  BudgetUsageQuery,
+  BudgetUsageRecord,
+  BudgetUsageSummary,
   BudgetEnforcer,
   BudgetDecision,
   BudgetPolicyProvider,
@@ -41,3 +45,5 @@ export {
   type DefaultBudgetEnforcerOptions,
 } from "./budget-enforcer.js";
 export { budgetProviderExclusionRule } from "./budget-routing-rule.js";
+
+export { PostgresBudgetLedger, type BudgetSqlExecutor } from "./postgres-budget-ledger.js";

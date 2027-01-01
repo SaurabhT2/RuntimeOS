@@ -113,6 +113,9 @@ jobs:
       - name: Apply durable principal and gateway credential migration
         run: pnpm --filter @ai-gateway/gateway-server migrate:identities
 
+      - name: Apply durable budget usage ledger migration
+        run: pnpm --filter @ai-gateway/gateway-server migrate:budget-ledger
+
       - name: Start and configure Vault Transit integration service
         run: |
           set -euo pipefail

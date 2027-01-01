@@ -82,6 +82,8 @@ export interface ExecuteRequest {
     organizationId: string;
     workspaceId?: string;
     projectId?: string;
+    /** Authenticated application partition for usage accounting and reporting. */
+    applicationId?: string;
     userId?: string;
   };
 

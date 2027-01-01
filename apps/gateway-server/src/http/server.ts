@@ -9,10 +9,10 @@ import {
  * architecture §10.2's REST contract, narrowed to this milestone's own
  * named scope (Blueprint §7 EM-5's "Features delivered" line: `/v1/execute`,
  * `/v1/execute/stream`) plus `/v1/health` (this milestone's Health &
- * Operational Endpoints requirement). `/v1/tasks`, `/v1/usage`, and
- * `POST|DELETE /v1/credentials` (architecture §10.2) are deliberately not
- * wired here — see this package's README, Scope Verification, for why
- * each is out of this milestone's named scope rather than an oversight.
+ * Operational Endpoints requirement). R-25 adds authenticated usage
+ * reporting at `GET /v1/usage` and `GET /v1/usage/summary` through the
+ * shared Gateway Runtime router. Task catalogue and credential-management
+ * routes remain outside this app's current route surface.
  *
  * The route table (`buildGatewayRouter`) and per-request dispatch
  * (`dispatchGatewayRequest`) — matching, 404/405, and the error backstop —

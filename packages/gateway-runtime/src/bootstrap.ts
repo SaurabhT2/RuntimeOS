@@ -451,9 +451,8 @@ export async function bootstrap(
     );
   }
 
-  const budgetLedger: BudgetLedger | undefined = hasBudgetPolicies
-    ? (overrides.durableBudgetLedger ?? new InMemoryBudgetLedger())
-    : undefined;
+  const budgetLedger: BudgetLedger | undefined =
+    overrides.durableBudgetLedger ?? (hasBudgetPolicies ? new InMemoryBudgetLedger() : undefined);
   const budgetEnforcer: BudgetEnforcer | undefined =
     runtimeConfig.budgetPolicies && runtimeConfig.budgetPolicies.length > 0 && budgetLedger
       ? new DefaultBudgetEnforcer({
@@ -491,10 +490,10 @@ export async function bootstrap(
   // exposed on `GatewayApp` only when it was actually wired in, so a
   // caller can't be misled into thinking it's active when it isn't.
   const wiredBudgetEnforcer = enableStrategyLayer ? budgetEnforcer : undefined;
-  // Same gating as `wiredBudgetEnforcer`, for the same reason: a ledger
-  // with nothing ever consulting it (Strategy Layer disabled) shouldn't
-  // silently start accumulating spend records nobody reads.
-  const wiredBudgetLedger = enableStrategyLayer ? budgetLedger : undefined;
+  // Usage accounting is independent of the Strategy Layer feature flag:
+  // a durable ledger must record successful executions even when policy
+  // enforcement is disabled or running in shadow mode.
+  const wiredBudgetLedger = budgetLedger;
 
   /**
    * (v1.2, EM-10 Review Finding 1) The production wiring `BudgetLedger.recordSpend`
@@ -516,6 +515,19 @@ export async function bootstrap(
           req.tenant,
           response.execution.providerId,
           response.usage.estimatedCostUsd,
+          {
+            requestId: req.requestId ?? response.requestId,
+            applicationId:
+              req.tenant.applicationId ??
+              req.tenant.projectId ??
+              (req.tenant.userId
+                ? `user:${req.tenant.userId}`
+                : `org:${req.tenant.organizationId}`),
+            modelId: response.selection?.selectedModelId ?? response.execution.modelClass,
+            correlationId: req.correlationId,
+            inputTokens: response.usage.inputTokens,
+            outputTokens: response.usage.outputTokens,
+          },
         )
     : undefined;
 

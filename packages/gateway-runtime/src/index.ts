@@ -29,3 +29,5 @@ export {
   VaultTransitKeyEncryptionProvider,
   type KeyEncryptionProvider,
 } from "@ai-gateway/credential-resolver";
+
+export { PostgresBudgetLedger, type BudgetSqlExecutor } from "@ai-gateway/budget-governance";

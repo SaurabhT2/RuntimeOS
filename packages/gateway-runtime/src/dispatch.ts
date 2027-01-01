@@ -5,10 +5,11 @@ import { handleExecute } from "./http/routes/execute.js";
 import { handleExecuteStream } from "./http/routes/execute-stream.js";
 import { handleExecutePipeline } from "./http/routes/execute-pipeline.js";
 import { handleHealth } from "./http/routes/health.js";
+import { handleUsage, handleUsageSummary } from "./http/routes/usage.js";
 import { sendError } from "./http/respond.js";
 
 /**
- * Registers this gateway's four fixed routes (architecture §10.2, plus
+ * Registers this gateway's six fixed routes (architecture §10.2, plus
  * §41.3's additive `/v1/execute/pipeline`, EM-10) against one `GatewayApp`.
  * Call this **once** per running `GatewayApp` instance — a real
  * `http.Server` builds it once at process start
@@ -24,6 +25,8 @@ export function buildGatewayRouter(app: GatewayApp): Router {
     handleExecutePipeline(req, res, app),
   );
   router.register("GET", "/v1/health", (req, res) => handleHealth(req, res, app));
+  router.register("GET", "/v1/usage", (req, res) => handleUsage(req, res, app));
+  router.register("GET", "/v1/usage/summary", (req, res) => handleUsageSummary(req, res, app));
   return router;
 }
 

@@ -25,6 +25,7 @@ export default mergeConfig(
           // behavior is exercised by the PostgreSQL-backed CI integration tests.
           "src/manage-runtime-config.ts",
           "src/migrate-runtime-config.ts",
+          "src/migrate-budget-ledger.ts",
         ],
       },
     },

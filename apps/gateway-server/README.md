@@ -6,7 +6,24 @@ package built in EM-0–EM-4 exactly once and wires them into a running
 HTTP/SSE server (architecture §6.4, §9, §10; Engineering Blueprint §7
 EM-5).
 
-## Scope verification
+## Current route surface (R-25)
+
+The shared Gateway Runtime router currently exposes:
+
+- `POST /v1/execute` and `POST /v1/execute/stream`.
+- `POST /v1/execute/pipeline`.
+- `GET /v1/health`.
+- `GET /v1/usage` — authenticated, authorized, tenant-scoped usage events with pagination and filters.
+- `GET /v1/usage/summary` — authenticated, authorized aggregate cost/token reporting.
+
+Usage routes require the PostgreSQL budget-usage migration and a durable
+ledger. They use the existing AuthMiddleware authorization actions
+`usage.read_own`, `usage.read_workspace`, and `usage.read_organization`.
+Filters include application, provider, model and time range; page size is
+capped at 500. An absent durable ledger does not fall back to process-local
+usage reporting.
+
+## Original EM-5 scope baseline (historical)
 
 Blueprint §7 EM-5's own "Features delivered" line: a publicly-callable
 `POST /v1/execute` and `POST /v1/execute/stream`, "fully matching
@@ -329,3 +346,17 @@ Both hosting adapters accept an optional `CREDENTIAL_FALLBACK_POLICY_JSON` envir
 ```
 
 The `platform` scope must be listed explicitly for each owner that may use it, and `allowPlatformFallback` must be `true`; otherwise it is denied. Invalid, sibling, narrower, duplicate, or out-of-order transitions fail closed during bootstrap. If the environment variable is absent, the `GatewayConfig.credentialFallbackPolicy` value is used, defaulting to tenant-local transitions only. Resolution audit detail records the owner, attempted scopes, policy-blocked scopes, and selected scope; it never records a secret or credential reference.
+
+## Usage API examples
+
+`GET /v1/usage?organizationId=org-1&workspaceId=ws-1&applicationId=app-1&providerId=groq&from=2027-01-01T00:00:00Z&to=2027-02-01T00:00:00Z&limit=100&offset=0`
+
+Returns an `items` array and `page` metadata (`limit`, `offset`, `total`).
+Each event contains tenant/application/request attribution, provider/model,
+estimated cost, input/output token counts and the recorded timestamp.
+
+`GET /v1/usage/summary?organizationId=org-1&workspaceId=ws-1&applicationId=app-1`
+
+Returns request count, total estimated cost, input/output token totals and
+a provider/model breakdown. Both endpoints require a bearer API key and
+are authorized against the requested tenant scope before querying data.
