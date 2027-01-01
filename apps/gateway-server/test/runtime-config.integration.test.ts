@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
-import {
-  DEFAULT_GATEWAY_CONFIG,
-  PostgresVersionedConfigStore,
-} from "@ai-gateway/config";
+import { DEFAULT_GATEWAY_CONFIG, PostgresVersionedConfigStore } from "@ai-gateway/config";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describeIfDatabase = databaseUrl ? describe : describe.skip;
@@ -14,14 +11,8 @@ describeIfDatabase("PostgreSQL runtime configuration control", () => {
   const createStore = (configKey: string) =>
     new PostgresVersionedConfigStore(
       {
-        query: async <Row = Record<string, unknown>>(
-          text: string,
-          values?: readonly unknown[],
-        ) => {
-          const result = await pool.query(
-            text,
-            values ? [...values] : undefined,
-          );
+        query: async <Row = Record<string, unknown>>(text: string, values?: readonly unknown[]) => {
+          const result = await pool.query(text, values ? [...values] : undefined);
           return { rows: result.rows as Row[], rowCount: result.rowCount };
         },
       },
@@ -83,11 +74,7 @@ describeIfDatabase("PostgreSQL runtime configuration control", () => {
     expect(await reader.read()).toEqual(firstConfig);
 
     const events = await reader.listEvents();
-    expect(events.map((event) => event.event)).toEqual([
-      "rollback",
-      "activate",
-      "activate",
-    ]);
+    expect(events.map((event) => event.event)).toEqual(["rollback", "activate", "activate"]);
     expect(events[0]).toMatchObject({
       actor: "r08-ci",
       fromVersion: second,
@@ -100,10 +87,7 @@ describeIfDatabase("PostgreSQL runtime configuration control", () => {
       ),
     ).rejects.toThrow(/runtime configuration history is immutable/);
     await expect(
-      pool.query(
-        "DELETE FROM runtimeos_config_versions WHERE config_key = $1",
-        [configKey],
-      ),
+      pool.query("DELETE FROM runtimeos_config_versions WHERE config_key = $1", [configKey]),
     ).rejects.toThrow(/runtime configuration history is immutable/);
   });
 
