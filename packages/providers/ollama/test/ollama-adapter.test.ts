@@ -76,3 +76,105 @@ describe("OllamaAdapter", () => {
     expect(adapter.estimateCost(req).estimatedCostUsd).toBeGreaterThan(0);
   });
 });
+
+describe("OllamaAdapter edge cases", () => {
+  it("translates JSON mode and tool declarations and normalizes tool calls", async () => {
+    let body: Record<string, unknown> = {};
+    const adapter = new OllamaAdapter({
+      fetchImpl: (async (_url, init) => {
+        body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return json({
+          message: {
+            content: "",
+            tool_calls: [{ function: { name: "search", arguments: '{"q":"runtime"}' } }],
+          },
+          done: true,
+          done_reason: "length",
+        });
+      }) as typeof fetch,
+    });
+    const result = await adapter.invoke(
+      {
+        ...req,
+        responseFormat: { type: "json" },
+        tools: [{ name: "search", description: "Search", parameters: { type: "object" } }],
+      },
+      cred,
+    );
+    expect(body.format).toBe("json");
+    expect(body.tools).toMatchObject([{ function: { name: "search" } }]);
+    expect(result.finishReason).toBe("length");
+    expect(result.toolCalls?.[0]).toMatchObject({ name: "search", arguments: '{"q":"runtime"}' });
+  });
+
+  it("maps auth and rate-limit statuses and wraps non-Error transport failures", async () => {
+    for (const [status, code] of [
+      [401, "CREDENTIAL_INVALID"],
+      [429, "RATE_LIMITED"],
+      [400, "INVALID_SCHEMA"],
+    ] as const) {
+      const adapter = new OllamaAdapter({
+        fetchImpl: (async () => json({}, status)) as typeof fetch,
+      });
+      await expect(adapter.invoke(req, cred)).rejects.toSatisfy(
+        (e: unknown) => isGatewayError(e) && e.code === code,
+      );
+    }
+    const offline = new OllamaAdapter({
+      fetchImpl: (async () => {
+        throw "offline";
+      }) as typeof fetch,
+    });
+    await expect(offline.invoke(req, cred)).rejects.toSatisfy(
+      (e: unknown) => isGatewayError(e) && e.code === "INTERNAL_ERROR",
+    );
+    expect((await offline.healthCheck(cred)).message).toBe("offline");
+  });
+
+  it("maps stream tool calls and rejects malformed or truncated streams", async () => {
+    const tools = new OllamaAdapter({
+      fetchImpl: (async () =>
+        new Response(
+          '{"message":{"tool_calls":[{"function":{"name":"run","arguments":{"x":1}}}]},"done":false}\n{"done":true}\n',
+        )) as typeof fetch,
+    });
+    const chunks = [];
+    for await (const chunk of tools.invokeStream({ ...req, stream: true }, cred))
+      chunks.push(chunk);
+    expect(chunks[0]?.delta.toolCallDelta).toMatchObject([{ name: "run" }]);
+    const malformed = new OllamaAdapter({
+      fetchImpl: (async () => new Response("not-json\n")) as typeof fetch,
+    });
+    await expect(async () => {
+      for await (const _ of malformed.invokeStream({ ...req, stream: true }, cred)) {
+        /* consume */
+      }
+    }).rejects.toSatisfy((e: unknown) => isGatewayError(e) && e.code === "INTERNAL_ERROR");
+    const truncated = new OllamaAdapter({
+      fetchImpl: (async () =>
+        new Response('{"message":{"content":"partial"},"done":false}\n')) as typeof fetch,
+    });
+    await expect(async () => {
+      for await (const _ of truncated.invokeStream({ ...req, stream: true }, cred)) {
+        /* consume */
+      }
+    }).rejects.toSatisfy((e: unknown) => isGatewayError(e) && e.code === "INTERNAL_ERROR");
+  });
+
+  it("maps aborted invocation and stream requests to TIMEOUT", async () => {
+    const aborted = () => Object.assign(new Error("aborted"), { name: "AbortError" });
+    const adapter = new OllamaAdapter({
+      fetchImpl: (async () => {
+        throw aborted();
+      }) as typeof fetch,
+    });
+    await expect(adapter.invoke(req, cred)).rejects.toSatisfy(
+      (e: unknown) => isGatewayError(e) && e.code === "TIMEOUT",
+    );
+    await expect(async () => {
+      for await (const _ of adapter.invokeStream({ ...req, stream: true }, cred)) {
+        /* consume */
+      }
+    }).rejects.toSatisfy((e: unknown) => isGatewayError(e) && e.code === "TIMEOUT");
+  });
+});

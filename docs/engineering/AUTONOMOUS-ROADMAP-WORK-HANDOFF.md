@@ -253,6 +253,6 @@ execute (not skip) and the workflow passes on the exact published commit.
 - Added `packages/providers/ollama` (`@ai-gateway/ollama`) implementing the existing `ProviderAdapter` contract.
 - Native Ollama `/api/chat` request/response and NDJSON streaming; `/api/tags` health check; normalized usage, tool calls, finish reason and typed errors; timeout/early-stream cancellation; operator-configurable capabilities and local cost estimates.
 - Added ADR-0040 and `docs/engineering/R-11-implementation-process.md`.
-- Focused validation: 5 adapter unit tests passed; shared conformance suite 9 passed / 3 intentionally skipped (optional failure-injection hook scenarios); package lint, typecheck and build passed.
+- Focused validation: 9 adapter unit tests passed; shared conformance suite 9 passed / 3 intentionally skipped (optional failure-injection hook scenarios); package coverage 99.56% statements/lines, 87.62% branches and 100% functions; package lint, typecheck and build passed.
 - No live Ollama daemon/model or GPU deployment is claimed; fixtures are the CI provider contract test.
 - Full workspace CI, merge and main-branch verification are still required before marking R-11 VERIFIED.
