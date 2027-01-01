@@ -5,6 +5,9 @@ import { z } from "zod";
  * pair — the unit of data the registry stores, serves, and lets an
  * operator update without a redeploy (architecture §14.2).
  */
+export const MODEL_MODALITIES = ["text", "image", "audio", "video", "document"] as const;
+export type ModelModality = (typeof MODEL_MODALITIES)[number];
+
 export interface ModelDescriptor {
   /** e.g. "groq" */
   providerId: string;
@@ -37,6 +40,8 @@ export interface ModelDescriptor {
     structuredOutput: boolean;
     streaming: boolean;
     toolCalling: boolean;
+    modalities?: { input: ModelModality[]; output: ModelModality[] };
+    embeddings?: { supported: boolean; dimensions?: number };
     reasoningDepth: "shallow" | "moderate" | "deep";
     /** 0-1, curated/benchmarked. */
     creativityScore: number;
@@ -53,6 +58,7 @@ export interface ModelDescriptor {
   };
   availability: {
     enabled: boolean;
+    disabledReason?: string;
     regions?: string[];
     rateLimits: { requestsPerMinute?: number; tokensPerMinute?: number };
   };
@@ -99,6 +105,15 @@ export const modelDescriptorSchema: z.ZodType<ModelDescriptor> = z.object({
     structuredOutput: z.boolean(),
     streaming: z.boolean(),
     toolCalling: z.boolean(),
+    modalities: z
+      .object({
+        input: z.array(z.enum(MODEL_MODALITIES)).min(1),
+        output: z.array(z.enum(MODEL_MODALITIES)).min(1),
+      })
+      .default({ input: ["text"], output: ["text"] }),
+    embeddings: z
+      .object({ supported: z.boolean(), dimensions: z.number().int().positive().optional() })
+      .default({ supported: false }),
     reasoningDepth: z.enum(REASONING_DEPTHS),
     creativityScore: z.number().min(0).max(1),
   }),
@@ -155,6 +170,9 @@ export interface ModelQuery {
   requiresStructuredOutput?: boolean;
   /** Only return entries whose `capabilities.toolCalling` is `true`. */
   requiresToolCalling?: boolean;
+  inputModality?: ModelModality;
+  outputModality?: ModelModality;
+  requiresEmbeddings?: boolean;
   /** Only return entries whose `cost.tier` matches. */
   costTier?: ModelDescriptor["cost"]["tier"];
 }

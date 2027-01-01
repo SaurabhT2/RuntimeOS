@@ -127,6 +127,29 @@ describe("DefaultModelRegistry — cache invalidation (architecture §14.2)", ()
     expect(listCalls).toBe(1);
   });
 
+  it("filters model queries by input/output modality and embedding support", async () => {
+    const [base] = SEED_MODELS;
+    const multimodal: ModelDescriptor = {
+      ...base!,
+      providerId: "test",
+      modelId: "vision-embed",
+      capabilities: {
+        ...base!.capabilities,
+        modalities: { input: ["text", "image"], output: ["text"] },
+        embeddings: { supported: true, dimensions: 1024 },
+      },
+    };
+    const reg = registry([multimodal, base!]);
+    expect((await reg.queryModels({ inputModality: "image" })).map((m) => m.modelId)).toEqual([
+      "vision-embed",
+    ]);
+    expect((await reg.queryModels({ outputModality: "text" })).length).toBe(2);
+    expect((await reg.queryModels({ requiresEmbeddings: true })).map((m) => m.modelId)).toEqual([
+      "vision-embed",
+    ]);
+    expect(await reg.queryModels({ inputModality: "audio" })).toEqual([]);
+  });
+
   it("upsertModel invalidates the query cache so subsequent queries see the write", async () => {
     const reg = registry(SEED_MODELS, 30_000);
     const before = await reg.queryModels({ providerId: "groq" });

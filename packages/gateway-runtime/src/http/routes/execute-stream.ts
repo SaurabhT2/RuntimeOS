@@ -8,6 +8,7 @@ import { readJsonBody } from "../read-body.js";
 import { sendError, toErrorResponseBody } from "../respond.js";
 import { extractApiKey } from "../auth-header.js";
 import { validateExecuteRequest } from "../validate-request.js";
+import { toPolicyAuthorizationContext } from "../../policy-authorization.js";
 
 export async function handleExecuteStream(
   req: IncomingMessage,
@@ -54,7 +55,10 @@ export async function handleExecuteStream(
     req.on("error", onError);
 
     try {
-      for await (const chunk of app.orchestrator.executeStream(request)) {
+      for await (const chunk of app.orchestrator.executeStream(
+        request,
+        toPolicyAuthorizationContext(auth, tenant),
+      )) {
         res.write(encodeSseChunk(chunk));
         if (chunk.done) break;
       }

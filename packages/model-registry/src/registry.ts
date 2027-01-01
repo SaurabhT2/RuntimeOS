@@ -41,6 +41,17 @@ function matchesQuery(descriptor: ModelDescriptor, filter: ModelQuery): boolean 
   if (filter.requiresToolCalling && !descriptor.capabilities.toolCalling) {
     return false;
   }
+  if (
+    filter.inputModality &&
+    !descriptor.capabilities.modalities?.input.includes(filter.inputModality)
+  )
+    return false;
+  if (
+    filter.outputModality &&
+    !descriptor.capabilities.modalities?.output.includes(filter.outputModality)
+  )
+    return false;
+  if (filter.requiresEmbeddings && !descriptor.capabilities.embeddings?.supported) return false;
   if (filter.costTier !== undefined && descriptor.cost.tier !== filter.costTier) {
     return false;
   }

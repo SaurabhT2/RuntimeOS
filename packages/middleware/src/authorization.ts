@@ -136,12 +136,16 @@ const ACTION_SET = new Set<string>(AUTHORIZATION_ACTIONS);
 export class AuthorizationService {
   authorize(context: AuthContext, request: AuthorizationRequest): void {
     const { action, resourceType, tenant } = request;
-    if (!ACTION_SET.has(action) || !tenant?.organizationId) this.deny();
+    if (!ACTION_SET.has(action) || !tenant?.organizationId) this.deny("unknown_action_or_scope");
     const definition = DEFINITIONS[action as AuthorizationAction];
-    if (!definition || definition.resourceType !== resourceType) this.deny();
-    if (!validTenantHierarchy(context.tenant) || !validTenantHierarchy(tenant)) this.deny();
-    if (!validResourceScope(resourceType, tenant) || !validActionScope(action, tenant)) this.deny();
-    if (!scopeContains(context.tenant, tenant, definition.inheritable)) this.deny();
+    if (!definition || definition.resourceType !== resourceType)
+      this.deny("resource_type_mismatch");
+    if (!validTenantHierarchy(context.tenant) || !validTenantHierarchy(tenant))
+      this.deny("invalid_tenant_hierarchy");
+    if (!validResourceScope(resourceType, tenant)) this.deny("invalid_resource_scope");
+    if (!validActionScope(action, tenant)) this.deny("invalid_action_scope");
+    if (!scopeContains(context.tenant, tenant, definition.inheritable))
+      this.deny("scope_not_granted");
 
     if (action.endsWith("_own")) {
       if (
@@ -149,27 +153,32 @@ export class AuthorizationService {
         !context.principalType ||
         request.ownerPrincipalId !== context.principalId
       )
-        this.deny();
+        this.deny("owner_principal_mismatch");
     }
 
     if (context.principalType === "application") {
       // Applications never inherit human roles. Explicit grants are exact action
       // strings, and their authenticated scope is the maximum scope boundary.
-      if (!context.permissions?.includes(action) || !sameScope(context.tenant, tenant)) this.deny();
+      if (!context.permissions?.includes(action)) this.deny("principal_permission_missing");
+      if (!sameScope(context.tenant, tenant)) this.deny("principal_scope_mismatch");
       return;
     }
 
     if (context.permissions?.includes(action)) return;
-    if (!context.role) this.deny();
+    if (!context.role) this.deny("principal_role_missing");
     const requiredScope = definition.roles[context.role];
-    if (!requiredScope) this.deny();
-    if (!roleScopeAllows(requiredScope, context, tenant, request.ownerPrincipalId)) this.deny();
+    if (!requiredScope) this.deny("role_not_permitted");
+    if (!roleScopeAllows(requiredScope, context, tenant, request.ownerPrincipalId)) {
+      this.deny("role_scope_mismatch");
+    }
   }
 
-  private deny(): never {
-    // Deliberately non-enumerating: callers cannot distinguish unknown resources
-    // from resources that exist outside their grant.
-    throw new GatewayError("FORBIDDEN", "The requested action is not authorized.", false);
+  private deny(reason: string): never {
+    // The response remains non-enumerating; a stable, non-sensitive reason
+    // code is included for security audit telemetry and policy diagnostics.
+    throw new GatewayError("FORBIDDEN", "The requested action is not authorized.", false, {
+      reason,
+    });
   }
 }
 

@@ -31,6 +31,51 @@ describe("modelDescriptorSchema", () => {
     expect(() => modelDescriptorSchema.parse(withoutProviderId)).toThrow();
   });
 
+  it("defaults legacy descriptors to text-only generation and no embeddings", () => {
+    const {
+      modalities: _modalities,
+      embeddings: _embeddings,
+      ...legacyCapabilities
+    } = SEED_MODELS[0]!.capabilities;
+    const parsed = modelDescriptorSchema.parse({
+      ...SEED_MODELS[0]!,
+      capabilities: legacyCapabilities,
+    });
+    expect(parsed.capabilities.modalities).toEqual({ input: ["text"], output: ["text"] });
+    expect(parsed.capabilities.embeddings).toEqual({ supported: false });
+  });
+
+  it("validates explicit modality and embedding capability metadata", () => {
+    const multimodal = {
+      ...SEED_MODELS[0]!,
+      capabilities: {
+        ...SEED_MODELS[0]!.capabilities,
+        modalities: { input: ["text", "image"], output: ["text"] },
+        embeddings: { supported: true, dimensions: 1024 },
+      },
+    };
+    expect(modelDescriptorSchema.parse(multimodal).capabilities.embeddings?.dimensions).toBe(1024);
+  });
+
+  it("rejects invalid modality names and invalid embedding dimensions", () => {
+    const invalidModality = {
+      ...SEED_MODELS[0]!,
+      capabilities: {
+        ...SEED_MODELS[0]!.capabilities,
+        modalities: { input: ["audio/x"], output: ["text"] },
+      },
+    };
+    expect(() => modelDescriptorSchema.parse(invalidModality)).toThrow();
+    const invalidDimensions = {
+      ...SEED_MODELS[0]!,
+      capabilities: {
+        ...SEED_MODELS[0]!.capabilities,
+        embeddings: { supported: true, dimensions: 0 },
+      },
+    };
+    expect(() => modelDescriptorSchema.parse(invalidDimensions)).toThrow();
+  });
+
   it("accepts a descriptor without optional availability.regions", () => {
     const withoutRegions = { ...SEED_MODELS[0] };
     expect(() => modelDescriptorSchema.parse(withoutRegions)).not.toThrow();

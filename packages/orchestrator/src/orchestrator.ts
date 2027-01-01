@@ -8,7 +8,12 @@ import {
   type StreamChunk,
 } from "@ai-gateway/core-contracts";
 import type { CredentialResolver } from "@ai-gateway/credential-resolver";
-import type { ExecutionPlan, PolicyContext, PolicyEngine } from "@ai-gateway/policy-engine";
+import type {
+  PolicyAuthorizationContext,
+  ExecutionPlan,
+  PolicyContext,
+  PolicyEngine,
+} from "@ai-gateway/policy-engine";
 import {
   type CircuitBreaker,
   type HealthMonitor,
@@ -36,10 +41,16 @@ import type { NormalizedInvocation, ProviderAdapter, ProviderAdapterRegistry } f
  */
 export interface ExecutionOrchestrator {
   /** The full non-streaming lifecycle (architecture §17): resolves an `ExecutionPlan`, resolves credentials/an adapter, executes with retry, fails over across `plan.fallbackPlans` on retry-exhaustion, and returns a typed `ExecuteResponse`. Never rejects with anything but a `GatewayError`. */
-  execute(req: ExecuteRequest): Promise<ExecuteResponse>;
+  execute(
+    req: ExecuteRequest,
+    authorization?: PolicyAuthorizationContext,
+  ): Promise<ExecuteResponse>;
 
   /** The streaming variant of the same lifecycle (architecture §12.1, §17): yields `StreamChunk`s as they arrive, failing over to the next plan only if no chunk has yet been yielded for this request. Never rejects with anything but a `GatewayError`. */
-  executeStream(req: ExecuteRequest): AsyncGenerator<StreamChunk, void, void>;
+  executeStream(
+    req: ExecuteRequest,
+    authorization?: PolicyAuthorizationContext,
+  ): AsyncGenerator<StreamChunk, void, void>;
 
   /** Cancels an in-flight `executeStream` call for `requestId`. A no-op if `requestId` has no active stream (mirrors `StreamManager.cancel`'s own idempotent-no-op contract). */
   cancel(requestId: string): void;
@@ -186,7 +197,10 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     this.onExecutionCompleted = options.onExecutionCompleted;
   }
 
-  async execute(req: ExecuteRequest): Promise<ExecuteResponse> {
+  async execute(
+    req: ExecuteRequest,
+    authorization?: PolicyAuthorizationContext,
+  ): Promise<ExecuteResponse> {
     const requestId = req.requestId ?? this.generateRequestId();
     this.validate(req);
     const span = this.telemetry.startSpan("orchestrator.execute", {
@@ -207,7 +221,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
 
       const plan = await this.policyEngine.selectExecutionPlan(
         req,
-        this.policyContext(strategyDecision),
+        this.policyContext(strategyDecision, authorization),
       );
       const deadlineAt = this.deadlineAt(req);
       const candidates = [plan, ...plan.fallbackPlans];
@@ -264,7 +278,10 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     }
   }
 
-  async *executeStream(req: ExecuteRequest): AsyncGenerator<StreamChunk, void, void> {
+  async *executeStream(
+    req: ExecuteRequest,
+    authorization?: PolicyAuthorizationContext,
+  ): AsyncGenerator<StreamChunk, void, void> {
     const requestId = req.requestId ?? this.generateRequestId();
     this.validate(req);
     const span = this.telemetry.startSpan("orchestrator.executeStream", {
@@ -288,7 +305,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
 
       const plan = await this.policyEngine.selectExecutionPlan(
         req,
-        this.policyContext(strategyDecision),
+        this.policyContext(strategyDecision, authorization),
       );
       const deadlineAt = this.deadlineAt(req);
       const candidates = [plan, ...plan.fallbackPlans];
@@ -557,8 +574,11 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
    * true without `policy-engine`'s own scoring logic changing — see
    * ADR-0018.
    */
-  private policyContext(strategyDecision?: StrategyDecision): PolicyContext {
-    return { now: () => new Date(this.now()), strategyDecision };
+  private policyContext(
+    strategyDecision?: StrategyDecision,
+    authorization?: PolicyAuthorizationContext,
+  ): PolicyContext {
+    return { now: () => new Date(this.now()), strategyDecision, authorization };
   }
 
   /**

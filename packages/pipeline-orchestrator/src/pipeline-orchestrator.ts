@@ -2,6 +2,8 @@ import { GatewayError, isGatewayError, type ExecuteResponse } from "@ai-gateway/
 import type { ExecutionOrchestrator } from "@ai-gateway/orchestrator";
 import type { ExecutionPipeline, PipelineContext, PipelineResult, PipelineStep } from "./types.js";
 
+type ExecutionAuthorizationContext = NonNullable<Parameters<ExecutionOrchestrator["execute"]>[1]>;
+
 export interface PipelineOrchestratorOptions {
   /**
    * The *same*, unmodified `ExecutionOrchestrator` every other caller in
@@ -58,6 +60,7 @@ export class DefaultPipelineOrchestrator {
   async executePipeline(
     pipeline: ExecutionPipeline,
     signal?: AbortSignal,
+    authorization?: ExecutionAuthorizationContext,
   ): Promise<PipelineResult> {
     // ADR-014: enforced before any step executes — a pipeline that would
     // exceed the cap runs *zero* steps, not "runs until the cap is hit."
@@ -82,7 +85,7 @@ export class DefaultPipelineOrchestrator {
         break;
       }
 
-      const outcome = await this.runStep(pipeline, step, ctx);
+      const outcome = await this.runStep(pipeline, step, ctx, authorization);
       stepResults[step.id] = outcome;
 
       if (isGatewayError(outcome)) {
@@ -113,14 +116,18 @@ export class DefaultPipelineOrchestrator {
     pipeline: ExecutionPipeline,
     step: PipelineStep,
     ctx: PipelineContext,
+    authorization?: ExecutionAuthorizationContext,
   ): Promise<ExecuteResponse | GatewayError> {
     const input = step.buildInput(ctx);
     try {
-      return await this.orchestrator.execute({
-        ...input,
-        task: step.task,
-        tenant: pipeline.tenant,
-      });
+      return await this.orchestrator.execute(
+        {
+          ...input,
+          task: step.task,
+          tenant: pipeline.tenant,
+        },
+        authorization,
+      );
     } catch (error) {
       // `ExecutionOrchestrator.execute` never rejects with anything but a
       // `GatewayError` (its own doc comment, architecture §17) — this

@@ -3,6 +3,21 @@ import { capabilitySetSchema } from "../src/capability-set.js";
 import { SEED_CAPABILITIES } from "../src/seed-data.js";
 
 describe("capabilitySetSchema", () => {
+  it("accepts modality and embedding requirements", () => {
+    const parsed = capabilitySetSchema.parse({
+      structuredOutput: false,
+      toolCalling: false,
+      reasoningDepth: "moderate",
+      streamingPreferred: false,
+      minContextTokens: 2048,
+      inputModalities: ["text", "image"],
+      outputModalities: ["text"],
+      embeddings: true,
+    });
+    expect(parsed.inputModalities).toEqual(["text", "image"]);
+    expect(parsed.embeddings).toBe(true);
+  });
+
   it("accepts every seed capability set", () => {
     for (const [task, capabilities] of Object.entries(SEED_CAPABILITIES)) {
       const result = capabilitySetSchema.safeParse(capabilities);

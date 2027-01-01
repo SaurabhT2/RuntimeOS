@@ -15,6 +15,8 @@ import {
   type ExecutionPlan,
   type PolicyContext,
   type PolicyEngineConfig,
+  type PolicyAuthorizationContext,
+  type PolicyAuthorizationDecision,
   type RoutingRule,
   type ScoredCandidate,
   type ScoringWeights,
@@ -39,6 +41,10 @@ export interface DefaultPolicyEngineOptions {
   modelRegistry: ModelRegistry;
   healthMonitor: HealthMonitor;
   config?: PolicyEngineConfig;
+  /** Enforce trusted principal/scope authorization before any model selection. */
+  requireAuthorizationContext?: boolean;
+  /** Receives redacted allow/deny decisions for security audit telemetry. */
+  onAuthorizationDecision?: (decision: PolicyAuthorizationDecision) => void;
 }
 
 /**
@@ -70,6 +76,8 @@ export class DefaultPolicyEngine implements PolicyEngine {
   private readonly maxFallbacks: number;
   private readonly defaultMaxOutputTokens: number;
   private readonly defaultTimeoutMs: number;
+  private readonly requireAuthorizationContext: boolean;
+  private readonly onAuthorizationDecision?: (decision: PolicyAuthorizationDecision) => void;
 
   constructor(options: DefaultPolicyEngineOptions) {
     this.modelRegistry = options.modelRegistry;
@@ -83,9 +91,12 @@ export class DefaultPolicyEngine implements PolicyEngine {
     this.maxFallbacks = options.config?.maxFallbacks ?? 2;
     this.defaultMaxOutputTokens = options.config?.defaultMaxOutputTokens ?? 1024;
     this.defaultTimeoutMs = options.config?.defaultTimeoutMs ?? 15_000;
+    this.requireAuthorizationContext = options.requireAuthorizationContext ?? false;
+    this.onAuthorizationDecision = options.onAuthorizationDecision;
   }
 
   async selectExecutionPlan(req: ExecuteRequest, ctx: PolicyContext = {}): Promise<ExecutionPlan> {
+    this.enforceAuthorization(req, ctx.authorization);
     // Step 1: Task Classifier. EM-9: `ctx.strategyDecision.requiredCapabilities`,
     // when present and well-formed, supersedes this ad-hoc classification's
     // capability-shaped fields (architecture §32.2) — `creativityAffinity`
@@ -169,10 +180,37 @@ export class DefaultPolicyEngine implements PolicyEngine {
       ctx.strategyDecision?.executionProfile,
       ctx.strategyDecision?.optimizations?.cost,
     );
+    // Health is a hard eligibility input for automatic routing, not merely
+    // a score bonus. A provider already marked unhealthy is excluded whenever
+    // at least one healthy candidate exists; if every candidate is unhealthy,
+    // fail closed instead of selecting a known-bad target. Cache the snapshot
+    // for this decision so filtering and scoring use the same observation.
+    const healthByProvider = new Map<string, Awaited<ReturnType<HealthMonitor["getHealth"]>>>();
+    await Promise.all(
+      [...new Set(models.map((model) => model.providerId))].map(async (providerId) => {
+        healthByProvider.set(providerId, await this.healthMonitor.getHealth(providerId));
+      }),
+    );
+    if (selection.mode === "automatic") {
+      const healthyModels = models.filter(
+        (model) => healthByProvider.get(model.providerId)?.healthy === true,
+      );
+      if (healthyModels.length === 0) {
+        throw new GatewayError(
+          "ALL_PROVIDERS_UNAVAILABLE",
+          "No healthy provider satisfies the capability and request constraints.",
+          false,
+          { task: req.task, reason: "no_healthy_candidates" },
+        );
+      }
+      models = healthyModels;
+    }
+
     const scored = await scoreCandidates(
       models,
       requirement,
-      async (providerId) => await this.healthMonitor.getHealth(providerId),
+      async (providerId) =>
+        healthByProvider.get(providerId) ?? (await this.healthMonitor.getHealth(providerId)),
       this.weights,
       strategySignals,
     );
@@ -202,6 +240,61 @@ export class DefaultPolicyEngine implements PolicyEngine {
       ctx.strategyDecision?.optimizations?.cost,
     );
     return this.assemblePlan(req, ranked, overrides);
+  }
+
+  private enforceAuthorization(
+    req: ExecuteRequest,
+    authorization: PolicyAuthorizationContext | undefined,
+  ): void {
+    if (!authorization && !this.requireAuthorizationContext) return;
+
+    let reason: PolicyAuthorizationDecision["reason"] = "authorized";
+    if (!authorization) {
+      reason = "missing_authorization_context";
+    } else if (
+      !authorization.principalId.trim() ||
+      !authorization.keyId.trim() ||
+      !["user", "application"].includes(authorization.principalType)
+    ) {
+      reason = "invalid_principal";
+    } else if (!authorization.authorizedActions.includes("inference.execute")) {
+      reason = "missing_action_grant";
+    } else if (
+      authorization.principalType === "application" &&
+      !authorization.authorizedActions.includes("credential.resolve")
+    ) {
+      reason = "missing_credential_resolve_grant";
+    } else if (
+      authorization.tenant.organizationId !== req.tenant.organizationId ||
+      authorization.tenant.workspaceId !== req.tenant.workspaceId ||
+      authorization.tenant.projectId !== req.tenant.projectId
+    ) {
+      reason = "tenant_scope_mismatch";
+    } else if (
+      authorization.principalType === "user" &&
+      req.tenant.userId !== undefined &&
+      req.tenant.userId !== authorization.principalId
+    ) {
+      reason = "principal_scope_mismatch";
+    }
+
+    const decision: PolicyAuthorizationDecision = {
+      decision: reason === "authorized" ? "allow" : "deny",
+      action: "inference.execute",
+      resourceType: "inference",
+      reason,
+      ...(authorization
+        ? { principalType: authorization.principalType, keyId: authorization.keyId }
+        : {}),
+    };
+    this.onAuthorizationDecision?.(decision);
+    if (decision.decision === "deny") {
+      throw new GatewayError("FORBIDDEN", `Execution denied by policy: ${reason}.`, false, {
+        action: decision.action,
+        resourceType: decision.resourceType,
+        reason,
+      });
+    }
   }
 
   private assemblePlan(

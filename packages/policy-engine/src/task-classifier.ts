@@ -60,6 +60,7 @@ export function classifyTask(req: ExecuteRequest): CapabilityRequirement {
     requiresStreaming: req.constraints?.streaming ?? false,
     minContextTokens: req.constraints?.minContextTokens,
     maxCostUsd: req.constraints?.maxCostUsd,
+    maxLatencyMs: req.constraints?.maxLatencyMs,
     creativityAffinity,
     reasoningAffinity,
   };

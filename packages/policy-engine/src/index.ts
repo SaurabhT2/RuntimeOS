@@ -15,6 +15,8 @@
 export type {
   ExecutionPlan,
   PolicyContext,
+  PolicyAuthorizationContext,
+  PolicyAuthorizationDecision,
   RoutingOverrideLike,
   StrategyDecisionLike,
   CapabilitySetLike,

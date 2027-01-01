@@ -59,6 +59,7 @@ import {
 } from "@ai-gateway/middleware";
 import { GroqAdapter } from "@ai-gateway/groq";
 import { NimAdapter } from "@ai-gateway/nvidia-nim";
+import { MistralAdapter } from "@ai-gateway/mistral";
 import { DefaultCapabilityRegistry, SEED_CAPABILITIES } from "@ai-gateway/capability-registry";
 import { createSeededExecutionProfileRegistry } from "@ai-gateway/execution-profile-registry";
 import { createSeededRuntimeProfileRegistry } from "@ai-gateway/runtime-profiles";
@@ -347,7 +348,29 @@ export async function bootstrap(
   const retryEngine = new DefaultRetryEngine();
 
   // --- Policy Engine ---------------------------------------------------------
-  const policyEngine = new DefaultPolicyEngine({ modelRegistry, healthMonitor });
+  const policyEngine = new DefaultPolicyEngine({
+    modelRegistry,
+    healthMonitor,
+    requireAuthorizationContext: true,
+    onAuthorizationDecision: (decision) => {
+      telemetry.log(
+        decision.decision === "deny" ? "warn" : "info",
+        "policy.authorization.decision",
+        {
+          action: decision.action,
+          resourceType: decision.resourceType,
+          decision: decision.decision,
+          reason: decision.reason,
+          ...(decision.principalType ? { principalType: decision.principalType } : {}),
+          ...(decision.keyId ? { keyId: decision.keyId } : {}),
+        },
+      );
+      telemetry.recordMetric(`policy.authorization.${decision.decision}`, 1, {
+        action: decision.action,
+        reason: decision.reason,
+      });
+    },
+  });
 
   // --- Budget Governance (v1.2, EM-10, architecture §43) --------------------
   // Constructed before `strategyLayer` below, since a non-empty
@@ -445,7 +468,11 @@ export async function bootstrap(
     : undefined;
 
   // --- Provider Adapters ---------------------------------------------------------
-  const adapters: ProviderAdapter[] = overrides.adapters ?? [new GroqAdapter(), new NimAdapter()];
+  const adapters: ProviderAdapter[] = overrides.adapters ?? [
+    new GroqAdapter(),
+    new NimAdapter(),
+    new MistralAdapter(),
+  ];
   const adapterRegistry = new InMemoryProviderAdapterRegistry(adapters);
 
   // --- Streaming ---------------------------------------------------------------

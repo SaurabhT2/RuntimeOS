@@ -160,16 +160,21 @@ export class AuthMiddleware {
     } catch (error) {
       // Redacted security audit signal: no resource IDs, user IDs, secrets or
       // caller-controlled tenant fields are written to telemetry.
+      const reason =
+        error instanceof GatewayError && typeof error.details?.reason === "string"
+          ? error.details.reason
+          : "policy_denied";
       this.telemetry.log("warn", "middleware.authorization.denied", {
         action: request.action,
         resourceType: request.resourceType,
         principalType: context.principalType ?? "legacy",
         keyId: context.keyId,
-        reason: "policy_denied",
+        reason,
       });
       this.telemetry.recordMetric("middleware.authorization.denied", 1, {
         action: request.action,
         resourceType: request.resourceType,
+        reason,
       });
       throw error;
     }

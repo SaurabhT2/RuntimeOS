@@ -19,6 +19,11 @@ export interface CapabilitySet {
   visionInput?: boolean;
   /** future — architecture §32.2, §42.2. */
   audioInput?: boolean;
+  /** Explicit input/output modality requirements for model matching. */
+  inputModalities?: ("text" | "image" | "audio" | "video" | "document")[];
+  outputModalities?: ("text" | "image" | "audio" | "video")[];
+  /** Whether the task requires vector embedding generation. */
+  embeddings?: boolean;
 }
 
 /**
@@ -41,4 +46,13 @@ export const capabilitySetSchema: z.ZodType<CapabilitySet> = z.object({
   minContextTokens: z.number().int().nonnegative(),
   visionInput: z.boolean().optional(),
   audioInput: z.boolean().optional(),
+  inputModalities: z
+    .array(z.enum(["text", "image", "audio", "video", "document"]))
+    .min(1)
+    .optional(),
+  outputModalities: z
+    .array(z.enum(["text", "image", "audio", "video"]))
+    .min(1)
+    .optional(),
+  embeddings: z.boolean().optional(),
 });

@@ -37,6 +37,8 @@ export const SEED_MODELS: ModelDescriptor[] = [
     modelId: "llama-3.1-8b-instant",
     modelClass: "fast-extraction",
     capabilities: {
+      modalities: { input: ["text" as const], output: ["text" as const] },
+      embeddings: { supported: false },
       contextWindow: 131_072,
       structuredOutput: true,
       streaming: true,
@@ -53,6 +55,8 @@ export const SEED_MODELS: ModelDescriptor[] = [
     modelId: "llama-3.3-70b-versatile",
     modelClass: "complex-reasoning",
     capabilities: {
+      modalities: { input: ["text" as const], output: ["text" as const] },
+      embeddings: { supported: false },
       contextWindow: 131_072,
       structuredOutput: true,
       streaming: true,
@@ -69,6 +73,8 @@ export const SEED_MODELS: ModelDescriptor[] = [
     modelId: "openai/gpt-oss-20b",
     modelClass: "creative",
     capabilities: {
+      modalities: { input: ["text" as const], output: ["text" as const] },
+      embeddings: { supported: false },
       contextWindow: 131_072,
       structuredOutput: false,
       streaming: true,
@@ -85,6 +91,8 @@ export const SEED_MODELS: ModelDescriptor[] = [
     modelId: "nim-fast-extraction-v1",
     modelClass: "fast-extraction",
     capabilities: {
+      modalities: { input: ["text" as const], output: ["text" as const] },
+      embeddings: { supported: false },
       contextWindow: 32_000,
       structuredOutput: true,
       streaming: true,
@@ -101,6 +109,8 @@ export const SEED_MODELS: ModelDescriptor[] = [
     modelId: "nim-complex-reasoning-v1",
     modelClass: "complex-reasoning",
     capabilities: {
+      modalities: { input: ["text" as const], output: ["text" as const] },
+      embeddings: { supported: false },
       contextWindow: 128_000,
       structuredOutput: true,
       streaming: true,
@@ -212,6 +222,8 @@ export const SEED_MODELS: ModelDescriptor[] = [
       modalities: ["text" as const],
     },
     capabilities: {
+      modalities: { input: ["text" as const], output: ["text" as const] },
+      embeddings: { supported: false },
       contextWindow: model.contextWindow,
       structuredOutput: true,
       streaming: true,
@@ -228,4 +240,32 @@ export const SEED_MODELS: ModelDescriptor[] = [
       rateLimits: {},
     },
   })),
+  {
+    providerId: "mistral",
+    modelId: "mistral-small-latest",
+    modelClass: "fast-extraction",
+    aliases: ["mistral-small"],
+    parameters: {
+      temperature: { min: 0, max: 1 },
+      maxOutputTokens: 32_768,
+    },
+    capabilities: {
+      modalities: { input: ["text" as const], output: ["text" as const] },
+      embeddings: { supported: false },
+      contextWindow: 262_144,
+      structuredOutput: true,
+      streaming: true,
+      toolCalling: true,
+      reasoningDepth: "moderate",
+      creativityScore: 0.6,
+    },
+    performance: { p50LatencyMs: 1200, p99LatencyMs: 5000, tokensPerSecond: 80 },
+    cost: { inputPer1kTokensUsd: 0.00015, outputPer1kTokensUsd: 0.0006, tier: "paid" },
+    availability: {
+      enabled: false,
+      disabledReason:
+        "Enable only after a Mistral credential is provisioned and model access is verified.",
+      rateLimits: {},
+    },
+  },
 ];

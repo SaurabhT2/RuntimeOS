@@ -42,6 +42,7 @@
     "@ai-gateway/middleware": "workspace:*",
     "@ai-gateway/groq": "workspace:*",
     "@ai-gateway/nvidia-nim": "workspace:*",
+    "@ai-gateway/mistral": "workspace:*",
     "@ai-gateway/strategy-layer": "workspace:*",
     "@ai-gateway/budget-governance": "workspace:*",
     "@ai-gateway/pipeline-orchestrator": "workspace:*",

@@ -24,6 +24,119 @@ describe("DefaultPolicyEngine", () => {
     engine = new DefaultPolicyEngine({ modelRegistry: registry, healthMonitor });
   });
 
+  describe("principal-aware policy enforcement (R-18)", () => {
+    const authorization = {
+      principalId: "principal-1",
+      principalType: "application" as const,
+      keyId: "key-1",
+      tenant: { organizationId: "org-1" },
+      authorizedActions: ["inference.execute", "credential.resolve"],
+    };
+
+    it("defaults to deny when production policy enforcement has no trusted authorization context", async () => {
+      const decisions: Array<{ decision: string; reason: string }> = [];
+      const strictEngine = new DefaultPolicyEngine({
+        modelRegistry: registry,
+        healthMonitor,
+        requireAuthorizationContext: true,
+        onAuthorizationDecision: (decision) => decisions.push(decision),
+      });
+      await expect(strictEngine.selectExecutionPlan(baseRequest(), {})).rejects.toSatisfy(
+        (error: unknown) =>
+          isGatewayError(error) &&
+          error.code === "FORBIDDEN" &&
+          error.details?.reason === "missing_authorization_context",
+      );
+      expect(decisions).toEqual([
+        expect.objectContaining({ decision: "deny", reason: "missing_authorization_context" }),
+      ]);
+    });
+
+    it("requires credential-resolution permission for application principals", async () => {
+      const strictEngine = new DefaultPolicyEngine({
+        modelRegistry: registry,
+        healthMonitor,
+        requireAuthorizationContext: true,
+      });
+      await expect(
+        strictEngine.selectExecutionPlan(baseRequest(), {
+          authorization: { ...authorization, authorizedActions: ["inference.execute"] },
+        }),
+      ).rejects.toSatisfy(
+        (error: unknown) =>
+          isGatewayError(error) &&
+          error.code === "FORBIDDEN" &&
+          error.details?.reason === "missing_credential_resolve_grant",
+      );
+    });
+
+    it("rejects authorization contexts whose tenant scope differs from the request", async () => {
+      const strictEngine = new DefaultPolicyEngine({
+        modelRegistry: registry,
+        healthMonitor,
+        requireAuthorizationContext: true,
+      });
+      await expect(
+        strictEngine.selectExecutionPlan(baseRequest(), {
+          authorization: { ...authorization, tenant: { organizationId: "org-other" } },
+        }),
+      ).rejects.toSatisfy(
+        (error: unknown) =>
+          isGatewayError(error) &&
+          error.code === "FORBIDDEN" &&
+          error.details?.reason === "tenant_scope_mismatch",
+      );
+    });
+
+    it("allows a scoped principal only after the middleware's action grants are present", async () => {
+      const strictEngine = new DefaultPolicyEngine({
+        modelRegistry: registry,
+        healthMonitor,
+        requireAuthorizationContext: true,
+      });
+      const plan = await strictEngine.selectExecutionPlan(baseRequest(), { authorization });
+      expect(plan.providerId).toBeTruthy();
+    });
+  });
+
+  describe("automatic routing acceptance (R-14)", () => {
+    it("excludes unhealthy providers whenever a healthy eligible provider exists", async () => {
+      const monitor = new DefaultHealthMonitor({ unhealthyAfterConsecutiveFailures: 1 });
+      monitor.reportFailure("groq", { code: "INTERNAL_ERROR", message: "probe failed" });
+      const routingEngine = new DefaultPolicyEngine({
+        modelRegistry: registry,
+        healthMonitor: monitor,
+      });
+      const plan = await routingEngine.selectExecutionPlan(baseRequest(), {});
+      expect(plan.providerId).not.toBe("groq");
+      expect(plan.fallbackPlans.every((fallback) => fallback.providerId !== "groq")).toBe(true);
+    });
+
+    it("fails closed when every eligible provider is unhealthy", async () => {
+      const monitor = new DefaultHealthMonitor({ unhealthyAfterConsecutiveFailures: 1 });
+      for (const providerId of new Set(
+        SEED_MODELS.filter((m) => m.availability.enabled).map((m) => m.providerId),
+      )) {
+        monitor.reportFailure(providerId, { code: "INTERNAL_ERROR", message: "probe failed" });
+      }
+      const routingEngine = new DefaultPolicyEngine({
+        modelRegistry: registry,
+        healthMonitor: monitor,
+      });
+      await expect(routingEngine.selectExecutionPlan(baseRequest(), {})).rejects.toSatisfy(
+        (error: unknown) => isGatewayError(error) && error.code === "ALL_PROVIDERS_UNAVAILABLE",
+      );
+    });
+
+    it("treats maxLatencyMs as a hard p99 candidate constraint, not only an execution timeout", async () => {
+      await expect(
+        engine.selectExecutionPlan(baseRequest({ constraints: { maxLatencyMs: 1 } }), {}),
+      ).rejects.toSatisfy(
+        (error: unknown) => isGatewayError(error) && error.code === "ALL_PROVIDERS_UNAVAILABLE",
+      );
+    });
+  });
+
   describe("explicit provider/model selection (R-13)", () => {
     const enabledCatalogue = SEED_MODELS.map((model) =>
       model.providerId === "ollama"

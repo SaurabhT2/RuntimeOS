@@ -125,7 +125,7 @@ describe("AuthMiddleware.authorize", () => {
       resourceType: "principal",
       principalType: "legacy",
       keyId: context.keyId,
-      reason: "policy_denied",
+      reason: "scope_not_granted",
     });
     const fields = vi.mocked(telemetry.log).mock.calls[0]?.[2];
     expect(JSON.stringify(fields)).not.toContain("org-1");

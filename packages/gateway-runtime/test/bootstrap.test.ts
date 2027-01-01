@@ -14,6 +14,14 @@ import { fakeAdapter, TEST_MODEL_SEED, testRuntimeConfig } from "../src/testing/
 process.env.TEST_GROQ_PLATFORM_API_KEY ??= "test-platform-key-groq";
 process.env.TEST_NIM_PLATFORM_API_KEY ??= "test-platform-key-nim";
 
+const TEST_AUTHORIZATION = {
+  principalId: "test-principal",
+  principalType: "application" as const,
+  keyId: "test-key-id",
+  tenant: { organizationId: "org-1" },
+  authorizedActions: ["inference.execute", "credential.resolve"],
+};
+
 // Use an explicitly marked in-memory test double for enforcing-mode tests.
 // This is test-only and does not imply production durability.
 function bootstrap(
@@ -69,9 +77,9 @@ describe("bootstrap", () => {
     ).toEqual(TEST_MODEL_SEED[0]);
   });
 
-  it("uses the real GroqAdapter/NimAdapter when no adapter override is supplied", async () => {
+  it("uses the real GroqAdapter/NimAdapter/MistralAdapter when no adapter override is supplied", async () => {
     const app = await bootstrap(testRuntimeConfig());
-    expect(app.adapters.map((a) => a.id).sort()).toEqual(["groq", "nvidia-nim"]);
+    expect(app.adapters.map((a) => a.id).sort()).toEqual(["groq", "mistral", "nvidia-nim"]);
   });
 
   it("falls back to DEFAULT_GATEWAY_CONFIG when no gatewayConfigPath is set", async () => {
@@ -259,11 +267,14 @@ describe("bootstrap", () => {
           modelRegistrySeed: TEST_MODEL_SEED,
         },
       );
-      const response = await app.orchestrator.execute({
-        task: "summarization",
-        input: { text: "summarize this" },
-        tenant: { organizationId: "org-1" },
-      });
+      const response = await app.orchestrator.execute(
+        {
+          task: "summarization",
+          input: { text: "summarize this" },
+          tenant: { organizationId: "org-1" },
+        },
+        TEST_AUTHORIZATION,
+      );
       expect(response.execution.providerId).toBeDefined(); // succeeded, not BUDGET_EXCEEDED
     });
 
@@ -282,11 +293,14 @@ describe("bootstrap", () => {
         }),
       );
       await expect(
-        app.orchestrator.execute({
-          task: "summarization",
-          input: { text: "summarize this" },
-          tenant: { organizationId: "org-1" },
-        }),
+        app.orchestrator.execute(
+          {
+            task: "summarization",
+            input: { text: "summarize this" },
+            tenant: { organizationId: "org-1" },
+          },
+          TEST_AUTHORIZATION,
+        ),
       ).rejects.toMatchObject({ code: "BUDGET_EXCEEDED" });
     });
 
@@ -331,7 +345,7 @@ describe("bootstrap", () => {
         // enforcement check. It succeeds, and its *real* $60 cost is
         // recorded into the ledger by the production `onExecutionCompleted`
         // wiring — this is the exact gap Finding 1 identified.
-        const first = await app.orchestrator.execute(request);
+        const first = await app.orchestrator.execute(request, TEST_AUTHORIZATION);
         expect(first.execution.providerId).toBeDefined();
         expect(await app.budgetLedger?.getSpend({ organizationId: "org-1" }, "day")).toBe(60);
 
@@ -340,7 +354,7 @@ describe("bootstrap", () => {
         // Request 1 (120% of the $50 daily budget) is what the enforcement
         // check reads. Before this rework, `getSpend` would still have
         // returned 0 here and this request would have succeeded too.
-        await expect(app.orchestrator.execute(request)).rejects.toMatchObject({
+        await expect(app.orchestrator.execute(request, TEST_AUTHORIZATION)).rejects.toMatchObject({
           code: "BUDGET_EXCEEDED",
         });
       },
@@ -376,7 +390,7 @@ describe("bootstrap", () => {
           tenant: { organizationId: "org-1" },
         };
 
-        const first = await app.orchestrator.execute(request);
+        const first = await app.orchestrator.execute(request, TEST_AUTHORIZATION);
         expect(first.execution.providerId).toBeDefined(); // shadow mode: never blocks
         expect(await app.budgetLedger?.getSpend({ organizationId: "org-1" }, "day")).toBe(60);
 
@@ -386,7 +400,7 @@ describe("bootstrap", () => {
         // ... against real traffic for at least one full billing cycle")
         // is actually observing real, cumulative traffic now, not a
         // permanently-empty ledger.
-        const second = await app.orchestrator.execute(request);
+        const second = await app.orchestrator.execute(request, TEST_AUTHORIZATION);
         expect(second.execution.providerId).toBeDefined();
         expect(await app.budgetLedger?.getSpend({ organizationId: "org-1" }, "day")).toBe(120);
       },
@@ -431,9 +445,9 @@ describe("bootstrap", () => {
         // configured without an accompanying 'block' threshold, never
         // degrades into blocking behavior once real enforcement is turned
         // on tenant-wide, not just for this one policy.
-        const first = await app.orchestrator.execute(request);
+        const first = await app.orchestrator.execute(request, TEST_AUTHORIZATION);
         expect(first.execution.providerId).toBeDefined();
-        const second = await app.orchestrator.execute(request);
+        const second = await app.orchestrator.execute(request, TEST_AUTHORIZATION);
         expect(second.execution.providerId).toBeDefined();
         expect(await app.budgetLedger?.getSpend({ organizationId: "org-1" }, "day")).toBe(400);
       });
@@ -482,7 +496,7 @@ describe("bootstrap", () => {
           // per-provider cap, which should (per the policy's own
           // switch_provider threshold at 1%) trigger an exclusion of groq
           // starting with the next request, if the mechanism worked.
-          const first = await app.orchestrator.execute(request);
+          const first = await app.orchestrator.execute(request, TEST_AUTHORIZATION);
           expect(first.execution.providerId).toBe("groq");
 
           // Request 2: if switch_provider worked end-to-end, Policy Engine
@@ -496,7 +510,7 @@ describe("bootstrap", () => {
           // StrategyDecision has no carrier field, and the only
           // evaluate() call site always passes NO_PROVIDER_SELECTED_YET,
           // which skips the per-provider check outright).
-          const second = await app.orchestrator.execute(request);
+          const second = await app.orchestrator.execute(request, TEST_AUTHORIZATION);
           expect(second.execution.providerId).toBe("groq");
         },
       );
@@ -514,17 +528,21 @@ describe("bootstrap", () => {
         adapters: [fakeAdapter({ id: "groq" }), fakeAdapter({ id: "nvidia-nim" })],
         modelRegistrySeed: TEST_MODEL_SEED,
       });
-      const result = await app.pipelineOrchestrator.executePipeline({
-        id: "pipeline-1",
-        tenant: { organizationId: "org-1" },
-        steps: [
-          {
-            id: "s1",
-            task: "summarization",
-            buildInput: () => ({ input: { text: "summarize this" } }),
-          },
-        ],
-      });
+      const result = await app.pipelineOrchestrator.executePipeline(
+        {
+          id: "pipeline-1",
+          tenant: { organizationId: "org-1" },
+          steps: [
+            {
+              id: "s1",
+              task: "summarization",
+              buildInput: () => ({ input: { text: "summarize this" } }),
+            },
+          ],
+        },
+        undefined,
+        TEST_AUTHORIZATION,
+      );
       expect(result.completed).toBe(true);
       expect(result.stepResults.s1).toBeDefined();
     });
@@ -532,14 +550,18 @@ describe("bootstrap", () => {
     it("respects a configured maxPipelineSteps", async () => {
       const app = await bootstrap(testRuntimeConfig({ maxPipelineSteps: 1 }));
       await expect(
-        app.pipelineOrchestrator.executePipeline({
-          id: "pipeline-1",
-          tenant: { organizationId: "org-1" },
-          steps: [
-            { id: "s1", task: "summarization", buildInput: () => ({ input: { text: "x" } }) },
-            { id: "s2", task: "summarization", buildInput: () => ({ input: { text: "x" } }) },
-          ],
-        }),
+        app.pipelineOrchestrator.executePipeline(
+          {
+            id: "pipeline-1",
+            tenant: { organizationId: "org-1" },
+            steps: [
+              { id: "s1", task: "summarization", buildInput: () => ({ input: { text: "x" } }) },
+              { id: "s2", task: "summarization", buildInput: () => ({ input: { text: "x" } }) },
+            ],
+          },
+          undefined,
+          TEST_AUTHORIZATION,
+        ),
       ).rejects.toThrow();
     });
 
@@ -569,22 +591,26 @@ describe("bootstrap", () => {
           },
         );
 
-        const result = await app.pipelineOrchestrator.executePipeline({
-          id: "pipeline-1",
-          tenant: { organizationId: "org-1" },
-          steps: [
-            {
-              id: "s1",
-              task: "summarization",
-              buildInput: () => ({ input: { text: "step one" } }),
-            },
-            {
-              id: "s2",
-              task: "summarization",
-              buildInput: () => ({ input: { text: "step two" } }),
-            },
-          ],
-        });
+        const result = await app.pipelineOrchestrator.executePipeline(
+          {
+            id: "pipeline-1",
+            tenant: { organizationId: "org-1" },
+            steps: [
+              {
+                id: "s1",
+                task: "summarization",
+                buildInput: () => ({ input: { text: "step one" } }),
+              },
+              {
+                id: "s2",
+                task: "summarization",
+                buildInput: () => ({ input: { text: "step two" } }),
+              },
+            ],
+          },
+          undefined,
+          TEST_AUTHORIZATION,
+        );
 
         // Step 1 succeeds (ledger starts empty) and its real $60 cost is
         // recorded; step 2, evaluated against the now-accumulated $60 of

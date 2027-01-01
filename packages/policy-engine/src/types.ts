@@ -102,7 +102,34 @@ export interface StrategyDecisionLike {
  * call — seeAgentDecisions / ADR candidate in this milestone's README for
  * why that wiring is deliberately not built yet.
  */
+export interface PolicyAuthorizationContext {
+  principalId: string;
+  principalType: "user" | "application";
+  keyId: string;
+  tenant: { organizationId: string; workspaceId?: string; projectId?: string };
+  /** Actions already authorized by the trusted gateway middleware for this exact scope. */
+  authorizedActions: string[];
+}
+
+export interface PolicyAuthorizationDecision {
+  decision: "allow" | "deny";
+  action: "inference.execute";
+  resourceType: "inference";
+  reason:
+    | "authorized"
+    | "missing_authorization_context"
+    | "invalid_principal"
+    | "missing_action_grant"
+    | "missing_credential_resolve_grant"
+    | "tenant_scope_mismatch"
+    | "principal_scope_mismatch";
+  principalType?: "user" | "application";
+  keyId?: string;
+}
+
 export interface PolicyContext {
+  /** Trusted result context from AuthMiddleware; required by the production composition root. */
+  authorization?: PolicyAuthorizationContext;
   /**
    * Mirrors `@ai-gateway/config`'s `RoutingOverride` shape field-for-field
    * (same duplication rationale as `provider-sdk`'s `CredentialScope` /
@@ -188,6 +215,8 @@ export interface CapabilityRequirement {
   requiresStreaming: boolean;
   minContextTokens?: number;
   maxCostUsd?: number;
+  /** Hard upper bound for the candidate's observed p99 latency, in milliseconds. */
+  maxLatencyMs?: number;
   /** Soft signal (0-1) for how much the task rewards a high `creativityScore`, used by the scorer, not the candidate filter. */
   creativityAffinity: number;
   /** Soft signal for how much the task rewards deep `reasoningDepth`, used by the scorer, not the candidate filter. */

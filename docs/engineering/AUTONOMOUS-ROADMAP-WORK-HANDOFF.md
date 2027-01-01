@@ -263,3 +263,12 @@ execute (not skip) and the workflow passes on the exact published commit.
 - Qwen local catalogue entries are disabled by default until the operator verifies the exact Ollama tag and host capacity. Never enable them merely because the adapter package exists.
 - Explicit provider/model selection is a hard candidate filter, not a soft preference. Provider-only pins retain same-provider fallback; provider+model/alias pins must not fall back to another model/provider.
 - Automatic routing remains the default. All pinned requests still pass through existing authz, credential, budget, rate and adapter controls.
+
+## R-14 through R-18 — routing, registry, providers and policy (2027-01-01)
+
+- R-14 automatic model selection: hard p99 latency eligibility, shared per-decision health snapshots, unhealthy-provider exclusion and fail-closed no-healthy-candidate behaviour. See docs/engineering/R-14-implementation-process.md.
+- R-15 capability/model registry: explicit modality and embedding metadata, backward-compatible defaults, registry modality/embedding filters and task capability declarations. See docs/engineering/R-15-implementation-process.md.
+- R-16 provider discovery/conformance: credential-injected health discovery reports into the shared health monitor; Groq, NVIDIA NIM, Ollama and Mistral all run the shared conformance suite. Fixture CI does not assert live provider reachability. See docs/engineering/R-16-implementation-process.md.
+- R-17 additional provider: Mistral adapter is packaged, tested and registered in gateway bootstrap. The Mistral Small 4 model entry remains disabled until a deployment provisions and verifies a Mistral credential. See docs/engineering/R-17-implementation-process.md.
+- R-18 policy enforcement: production gateway requires trusted principal/scope context for single, streaming and pipeline inference; default-deny and stable audit reasons are enabled. R-19 model allowlists and R-20 capability access grants remain separate.
+- All local workspace gates passed on the implementation worktree: format, dependency graph, build, lint, typecheck and test coverage. Publish to main and verify the resulting GitHub Actions run before treating the release as remotely validated.
