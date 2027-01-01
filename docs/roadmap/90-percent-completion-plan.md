@@ -67,7 +67,7 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | ID   | Item                                   | Acceptance criteria                                                                                                                                              | Initial status |
 | ---- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | R-09 | Canonical execution contract           | Versioned request/response/error schema supports task/capability, context, constraints, explicit model request, automatic selection, tenant and caller identity. | AUDIT_REQUIRED |
-| R-10 | RuntimeOS client SDK                   | Typed client with auth, timeout, streaming, cancellation, error mapping, request IDs and telemetry; documented app integration.                                  | IMPLEMENTED_UNVERIFIED |
+| R-10 | RuntimeOS client SDK                   | Typed client with auth, timeout, streaming, cancellation, error mapping, request IDs and telemetry; documented app integration.                                  | VERIFIED        |
 | R-11 | Ollama provider adapter                | Implements ProviderAdapter, health check, generation/chat and streaming as supported; adapter conformance passes.                                                | NOT_STARTED    |
 | R-12 | Qwen model registration                | Qwen variants registered with capabilities, limits, parameters, local runtime constraints and availability; no Qwen-specific app plumbing.                       | NOT_STARTED    |
 | R-13 | Explicit model selection               | Caller can request an approved model/model alias; policy validates entitlement, availability and constraints before execution.                                   | NOT_STARTED    |
@@ -465,6 +465,6 @@ Detailed execution strategies and cross-window autonomous operating rules are ma
 
 | Requirement | Implementation | Validation | Evidence |
 |---|---:|---:|---|
-| R-10 RuntimeOS client SDK | 100% | Focused package checks passed; full CI pending | `packages/client-sdk`, ADR-0039, `docs/engineering/R-10-implementation-process.md`; 7 unit tests passed, lint/typecheck/build passed |
+| R-10 RuntimeOS client SDK | 100% | Full CI passed; merged to main | `packages/client-sdk`, ADR-0039, `docs/engineering/R-10-implementation-process.md`; 7 unit tests passed, lint/typecheck/build passed |
 
-The SDK supports canonical typed execution, dynamic/static bearer auth, request IDs, telemetry callbacks, timeout/cancellation, SSE streaming and normalized gateway/network errors. No automatic retries are performed. Status remains `IMPLEMENTED_UNVERIFIED` until full CI and merged-main evidence are recorded.
+The SDK supports canonical typed execution, dynamic/static bearer auth, request IDs, telemetry callbacks, timeout/cancellation, SSE streaming and normalized gateway/network errors. No automatic retries are performed. Status: `VERIFIED`. GitHub Actions run #382 passed on the exact PR head, including full build, migrations, Vault Transit integration, dependency graph, lint, typecheck and test coverage with service-backed dependencies. PR #14 was squash-merged to `main` as `0c97f72dedf12e3d669c5a770f297842ec56ff30`.
