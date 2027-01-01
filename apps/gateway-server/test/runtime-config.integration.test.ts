@@ -8,8 +8,7 @@ const describeIfDatabase = databaseUrl ? describe : describe.skip;
 
 describeIfDatabase("PostgreSQL runtime configuration control", () => {
   const pool = new Pool({ connectionString: databaseUrl, max: 2 });
-  const configKey = `r08-integration-${randomUUID()}`;
-  const createStore = () =>
+  const createStore = (configKey: string) =>
     new PostgresVersionedConfigStore(
       {
         query: async <Row = Record<string, unknown>>(text: string, values?: readonly unknown[]) => {
@@ -26,8 +25,9 @@ describeIfDatabase("PostgreSQL runtime configuration control", () => {
   });
 
   it("persists validated versions across store instances and audits activation and rollback", async () => {
-    const writer = createStore();
-    const reader = createStore();
+    const configKey = `r08-integration-${randomUUID()}`;
+    const writer = createStore(configKey);
+    const reader = createStore(configKey);
     const firstConfig = {
       ...DEFAULT_GATEWAY_CONFIG,
       routing: { ...DEFAULT_GATEWAY_CONFIG.routing, defaultStrategy: "cost_optimized" as const },
@@ -37,53 +37,34 @@ describeIfDatabase("PostgreSQL runtime configuration control", () => {
       routing: { ...DEFAULT_GATEWAY_CONFIG.routing, defaultStrategy: "latency_optimized" as const },
     };
 
-    const first = await writer.createVersion({
-      payload: firstConfig,
-      actor: "r08-ci",
-      changeSummary: "initial safe configuration",
-    });
+    const first = await writer.createVersion({ payload: firstConfig, actor: "r08-ci", changeSummary: "initial safe configuration" });
     await writer.activate(first, { actor: "r08-ci", changeSummary: "activate baseline" });
     expect(await reader.currentVersion()).toBe(first);
     expect(await reader.read()).toEqual(firstConfig);
 
-    const second = await writer.createVersion({
-      payload: secondConfig,
-      actor: "r08-ci",
-      changeSummary: "candidate routing change",
-    });
+    const second = await writer.createVersion({ payload: secondConfig, actor: "r08-ci", changeSummary: "candidate routing change" });
     await writer.activate(second, { actor: "r08-ci", changeSummary: "activate candidate" });
     expect(await reader.read()).toEqual(secondConfig);
 
-    await writer.rollback(first, {
-      actor: "r08-ci",
-      changeSummary: "rollback candidate after observation",
-    });
+    await writer.rollback(first, { actor: "r08-ci", changeSummary: "rollback candidate after observation" });
     expect(await reader.currentVersion()).toBe(first);
     expect(await reader.read()).toEqual(firstConfig);
 
     const events = await reader.listEvents();
     expect(events.map((event) => event.event)).toEqual(["rollback", "activate", "activate"]);
     expect(events[0]).toMatchObject({ actor: "r08-ci", fromVersion: second, toVersion: first });
-    await expect(
-      pool.query(
-        "UPDATE runtimeos_config_events SET change_summary = 'tampered' WHERE config_key = $1",
-        [configKey],
-      ),
-    ).rejects.toThrow(/runtime configuration history is immutable/);
-    await expect(
-      pool.query("DELETE FROM runtimeos_config_versions WHERE config_key = $1", [configKey]),
-    ).rejects.toThrow(/runtime configuration history is immutable/);
+    await expect(pool.query("UPDATE runtimeos_config_events SET change_summary = 'tampered' WHERE config_key = $1", [configKey])).rejects.toThrow(/runtime configuration history is immutable/);
+    await expect(pool.query("DELETE FROM runtimeos_config_versions WHERE config_key = $1", [configKey])).rejects.toThrow(/runtime configuration history is immutable/);
   });
 
   it("rejects invalid configuration before persisting a version", async () => {
-    const store = createStore();
-    await expect(
-      store.createVersion({
-        payload: { routing: { defaultStrategy: "unknown" } },
-        actor: "r08-ci",
-        changeSummary: "invalid",
-      }),
-    ).rejects.toThrow(/failed validation/);
+    const configKey = `r08-invalid-integration-${randomUUID()}`;
+    const store = createStore(configKey);
+    await expect(store.createVersion({
+      payload: { routing: { defaultStrategy: "unknown" } },
+      actor: "r08-ci",
+      changeSummary: "invalid",
+    })).rejects.toThrow(/failed validation/);
     expect(await store.listVersions()).toEqual([]);
   });
 });
