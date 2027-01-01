@@ -62,7 +62,6 @@ configuration.
 | `NVIDIA_NIM_PLATFORM_API_KEY_ENV_VAR` | No                                                | `NVIDIA_NIM_PLATFORM_API_KEY`                                               | Same, for NVIDIA NIM.                                                                                                                                                                                                                                                        |
 | `CREDENTIAL_PRIORITY`                 | No                                                | `DEFAULT_GATEWAY_CONFIG.credentialPriority`                                 | Comma-separated resolution order, e.g. `workspace,organization,platform`.                                                                                                                                                                                                    |
 | `GATEWAY_API_KEYS_JSON`               | **Yes**, unless `GATEWAY_ALLOW_DEV_DEFAULTS=true` | —                                                                           | JSON array of `{ apiKey, tenant: { organizationId, workspaceId?, projectId?, userId? }, role }` records — the gateway's own caller authentication.                                                                                                                           |
-| `MODEL_ACCESS_POLICIES_JSON` | Required for production model access | — | JSON array of tenant-scoped model allowlists. Each rule specifies `organizationId`, `principalType` (`user` or `application`), `allowedModels` (`providerId`, `modelId`, optional explicitly granted `aliases`), and optionally `workspaceId`, `projectId`, `role` or `principalId`. Applicable tenant, role and principal rules are intersected; missing tenant baseline denies all models. |
 | `GATEWAY_ALLOW_DEV_DEFAULTS`          | No                                                | unset                                                                       | Set to `"true"` to fall back to a single, explicitly insecure development API key (`dev-local-only-insecure-key`) when `GATEWAY_API_KEYS_JSON` is unset. **Never set this in a reachable or production deployment** — the process logs a loud warning if it starts this way. |
 | `RATE_LIMIT_REQUESTS_PER_WINDOW`      | No                                                | package default                                                             | Token-bucket size for the rate limiter.                                                                                                                                                                                                                                      |
 | `RATE_LIMIT_WINDOW_MS`                | No                                                | package default                                                             | Rate-limit window, in milliseconds.                                                                                                                                                                                                                                          |
@@ -111,41 +110,6 @@ You must also set whichever environment variable
 point to (by default, `GROQ_PLATFORM_API_KEY` and
 `NVIDIA_NIM_PLATFORM_API_KEY`) if you want platform-managed (non-BYOK)
 credentials for that provider.
-
-### Model access policy example
-
-The following example grants an application tenant baseline and narrows a human member role. A role or principal rule can never widen the tenant baseline.
-
-```json
-[
-  {
-    "organizationId": "org-acme",
-    "principalType": "application",
-    "allowedModels": [
-      { "providerId": "ollama", "modelId": "qwen2.5:7b", "aliases": ["qwen-7b"] }
-    ]
-  },
-  {
-    "organizationId": "org-acme",
-    "principalType": "user",
-    "allowedModels": [
-      { "providerId": "groq", "modelId": "llama-3.3-70b-versatile" },
-      { "providerId": "ollama", "modelId": "qwen2.5:7b", "aliases": ["qwen-7b"] }
-    ]
-  },
-  {
-    "organizationId": "org-acme",
-    "principalType": "user",
-    "role": "member",
-    "allowedModels": [
-      { "providerId": "ollama", "modelId": "qwen2.5:7b", "aliases": ["qwen-7b"] }
-    ]
-  }
-]
-```
-
-A model ID and its aliases are separate grants. Explicit model requests and automatic routing are both filtered by the effective allowlist. In production, absent policy entries do not fall back to unrestricted model access. Policy changes take effect after gateway restart; a dynamic policy-management API is not part of R-19.
-
 
 ## Strategy Layer (EM-8, v1.1/v1.2)
 

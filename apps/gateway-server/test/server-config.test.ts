@@ -346,7 +346,6 @@ describe("loadServerConfigFromEnv", () => {
   });
 });
 
-
 describe("R-19 model access policy configuration", () => {
   it("parses tenant, role and application model allowlists from JSON", () => {
     const policies = [
@@ -377,7 +376,9 @@ describe("R-19 model access policy configuration", () => {
     expect(() =>
       loadServerConfigFromEnv({
         ...VALID_ENV,
-        MODEL_ACCESS_POLICIES_JSON: JSON.stringify([{ principalType: "application", allowedModels: [] }]),
+        MODEL_ACCESS_POLICIES_JSON: JSON.stringify([
+          { principalType: "application", allowedModels: [] },
+        ]),
       }),
     ).toThrow(/MODEL_ACCESS_POLICIES_JSON is invalid/);
   });

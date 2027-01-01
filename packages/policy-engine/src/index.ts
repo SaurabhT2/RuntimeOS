@@ -57,4 +57,9 @@ export {
   type DefaultPolicyEngineOptions,
 } from "./policy-engine.js";
 
-export { StaticModelAccessPolicyProvider, type ModelAccessRule, type ModelAccessPrincipal, type ModelAccessPolicyProvider } from "./model-access-policy.js";
+export {
+  StaticModelAccessPolicyProvider,
+  type ModelAccessRule,
+  type ModelAccessPrincipal,
+  type ModelAccessPolicyProvider,
+} from "./model-access-policy.js";

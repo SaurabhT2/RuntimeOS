@@ -37,3 +37,15 @@ See docs/release/DEPLOYMENT.md for the JSON contract and example.
 ## Publication gate
 
 Do not mark R-19 verified until the implementation is committed to main and the full GitHub Actions workflow passes on that exact main commit.
+
+### Example policy configuration
+
+Set MODEL_ACCESS_POLICIES_JSON to a JSON array. A tenant baseline is mandatory; role and principal-specific entries only narrow it.
+
+```json
+[
+  { "organizationId": "org-acme", "principalType": "application", "allowedModels": [{ "providerId": "ollama", "modelId": "qwen2.5:7b", "aliases": ["qwen-7b"] }] },
+  { "organizationId": "org-acme", "principalType": "user", "allowedModels": [{ "providerId": "groq", "modelId": "llama-3.3-70b-versatile" }] },
+  { "organizationId": "org-acme", "principalType": "user", "role": "member", "allowedModels": [{ "providerId": "ollama", "modelId": "qwen2.5:7b", "aliases": ["qwen-7b"] }] }
+]
+```

@@ -132,11 +132,19 @@ export class DefaultPolicyEngine implements PolicyEngine {
           tenant: ctx.authorization.tenant,
         }
       : undefined;
-    if (this.requireModelAccessPolicy && (!modelAccessPrincipal || !this.modelAccessPolicyProvider)) {
-      throw new GatewayError("FORBIDDEN", "No model access policy is configured for this principal.", false, {
-        action: "model.use",
-        reason: "model_access_policy_missing",
-      });
+    if (
+      this.requireModelAccessPolicy &&
+      (!modelAccessPrincipal || !this.modelAccessPolicyProvider)
+    ) {
+      throw new GatewayError(
+        "FORBIDDEN",
+        "No model access policy is configured for this principal.",
+        false,
+        {
+          action: "model.use",
+          reason: "model_access_policy_missing",
+        },
+      );
     }
     if (modelAccessPrincipal && this.modelAccessPolicyProvider) {
       models = models.filter((model) =>
