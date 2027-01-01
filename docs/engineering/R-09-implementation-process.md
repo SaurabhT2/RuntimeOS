@@ -1,7 +1,7 @@
 # R-09 — Canonical execution contract
 
 **Updated:** 2027-01-01  
-**Status:** IMPLEMENTED — focused contract validation passed; full repository CI and publication evidence pending.
+**Status:** VERIFIED — full repository CI passed on the published commit.
 
 ## Requirement and boundary
 
@@ -33,6 +33,11 @@ Responses may carry normalized selection metadata: requested and selected provid
 - `pnpm --filter @ai-gateway/core-contracts build` — passed.
 - Formatting applied with Prettier.
 
-## Remaining closure gates
+## Closure evidence
 
-The focused package checks are not the final acceptance evidence. Full repository format, graph (460 modules / 931 dependencies), build, lint and typecheck passed. Full `pnpm test:coverage` reaches the existing `@ai-gateway/reliability` threshold failure locally: 44 passed / 2 Redis-backed tests skipped, 86.36% function coverage versus the 90% threshold. Do not weaken the threshold; CI must provision Redis and execute those tests. Confirm CI test execution and no regressions in downstream packages on the exact publication commit. R-09 defines the canonical contract; actual hard-pin candidate filtering/fallback enforcement remains a routing implementation concern and must not be claimed from schema validation alone. Do not mark R-09 VERIFIED until full CI passes on the published commit.
+- **Status: VERIFIED** for repository-level canonical contract acceptance.
+- GitHub Actions run #366 (ID `53120663016`) passed on commit `4ebc4764802d9b953efc1f8fcf711c0a4d31ef90`; [run details](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53120663016).
+- CI passed format, build, model-registry and runtime-configuration migrations, durable credential and principal migrations, dependency graph, lint, typecheck and the full coverage test task with service dependencies provisioned.
+- The later R-13 acceptance and current-main CI run #392 also passed, providing subsequent regression evidence for the extended contract and explicit selection path.
+- R-09 owns the versioned request/response/error and trusted execution-context contract. Enforcement of explicit model/provider pins is separately recorded under R-13 and is not inferred solely from schema validation.
+- This is repository-level CI acceptance, not production deployment evidence.

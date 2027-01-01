@@ -63,11 +63,12 @@ The following local checks passed on the R-08 working tree:
 - `@ai-gateway/gateway-server` tests — 43 passed, 7 PostgreSQL-dependent tests skipped locally
 - `@ai-gateway/vercel-adapter` tests — 26 passed
 
-The local environment has no `DATABASE_URL`, PostgreSQL client/server, or Redis server. Therefore the PostgreSQL migration and `runtime-config.integration.test.ts` were not executed locally. The root `pnpm test:coverage` command also encountered the existing reliability package's 90% function-coverage threshold while its Redis-backed tests were skipped locally (86.36% functions). CI has PostgreSQL and Redis services and must execute the service-backed R-08 integration tests before the requirement is marked `VERIFIED`.
+The local environment has no `DATABASE_URL`, PostgreSQL client/server, or Redis server, so the PostgreSQL integration tests were not executed locally. This local limitation was closed by service-backed GitHub Actions run #364 (ID `53115470110`) on commit `13ba6eddb592e27504b9f557b129421c675605bd`. CI successfully applied both versioned runtime-configuration migrations and passed the full format, build, dependency-graph, lint, typecheck and coverage test gates. The job also completed the Vault Transit integration check. See [Actions run #364](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53115470110).
 
-## Remaining verification gate
+## Closure evidence
 
-- Confirm CI applies migrations `001_versioned_runtime_config` and `002_runtime_config_events` successfully.
-- Confirm the PostgreSQL integration test executes (not skips) and verifies cross-instance reads, activation, rollback, actor-attributed audit history, and immutable history triggers.
-- Confirm the full CI workflow passes on the exact commit intended for `main`.
-- Only then mark R-08 `VERIFIED`.
+- **Status: VERIFIED** for repository-level acceptance.
+- GitHub Actions run #364 (ID `53115470110`) passed on commit `13ba6eddb592e27504b9f557b129421c675605bd`.
+- CI successfully applied the versioned runtime-configuration migrations and passed format, build, dependency graph, lint, typecheck and coverage tests with PostgreSQL/Redis services provisioned.
+- The production composition roots require PostgreSQL-backed configuration and fail closed when the migration/event schema or an approved active version is absent; no file/default fallback is permitted in production.
+- This is repository-level CI acceptance, not evidence that a production database or deployment has been provisioned.
