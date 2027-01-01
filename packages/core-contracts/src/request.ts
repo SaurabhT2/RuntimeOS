@@ -19,8 +19,10 @@ export const chatMessageSchema: z.ZodType<ChatMessage> = z.object({
 
 /**
  * What the caller wants done, the content it operates on, and everything the
- * gateway needs to route, execute, and attribute the request — without ever
- * letting the caller name a provider or model directly (architecture §10.1).
+ * gateway needs to route, execute, and attribute the request. Optional
+ * provider/model selection is a hard constraint only: policy still validates
+ * the registered identity, operator availability, capabilities and execution
+ * controls before any provider call (ADR-0036).
  *
  * This is one of the interfaces named in Blueprint §6.1 as "must be frozen
  * before implementation": changes after EM-0's acceptance require the same
@@ -71,7 +73,9 @@ export interface ExecuteRequest {
    * Optional hard provider/model constraint. Omission preserves automatic
    * task/capability routing for existing v1 callers. A model pin is provider-scoped.
    */
-  selection?: { mode: "automatic" } | { mode: "pinned"; providerId: string; modelId?: string };
+  selection?:
+    | { mode: "automatic" }
+    | { mode: "pinned"; providerId: string; modelId?: string; modelAlias?: string };
 
   /** Multi-tenant scoping — used for credential resolution, rate limits, telemetry. */
   tenant: {
@@ -117,9 +121,19 @@ export const executeRequestSchema: z.ZodType<ExecuteRequest> = z.object({
         mode: z.literal("pinned"),
         providerId: z.string().min(1),
         modelId: z.string().min(1).optional(),
+        modelAlias: z.string().min(1).max(128).optional(),
       }),
     ])
-    .optional(),
+    .optional()
+    .superRefine((selection, ctx) => {
+      if (selection?.mode === "pinned" && selection.modelId && selection.modelAlias) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Specify either modelId or modelAlias, not both.",
+          path: ["modelAlias"],
+        });
+      }
+    }),
   tenant: z.object({
     organizationId: z.string().min(1),
     workspaceId: z.string().optional(),

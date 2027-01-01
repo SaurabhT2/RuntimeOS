@@ -6,6 +6,12 @@ function meta(overrides: Partial<ExecutionMeta> = {}): ExecutionMeta {
   return {
     requestId: "req-1",
     providerId: "groq",
+    selection: {
+      mode: "automatic",
+      selectedProviderId: "groq",
+      selectedModelId: "llama-3.1-8b-instant",
+      decisionReason: "automatic_policy_routing",
+    },
     modelClass: "fast-extraction",
     latencyMs: 120,
     retries: 0,
@@ -37,6 +43,12 @@ describe("buildExecuteResponse", () => {
         latencyMs: 120,
         retries: 0,
         failedOver: false,
+      },
+      selection: {
+        mode: "automatic",
+        selectedProviderId: "groq",
+        selectedModelId: "llama-3.1-8b-instant",
+        decisionReason: "automatic_policy_routing",
       },
       finishReason: "stop",
     });

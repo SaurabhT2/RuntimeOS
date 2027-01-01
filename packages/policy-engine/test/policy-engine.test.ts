@@ -24,6 +24,124 @@ describe("DefaultPolicyEngine", () => {
     engine = new DefaultPolicyEngine({ modelRegistry: registry, healthMonitor });
   });
 
+  describe("explicit provider/model selection (R-13)", () => {
+    const enabledCatalogue = SEED_MODELS.map((model) =>
+      model.providerId === "ollama"
+        ? { ...model, availability: { ...model.availability, enabled: true } }
+        : model,
+    );
+
+    it("hard-pins a provider and restricts every fallback to that provider", async () => {
+      const pinnedEngine = new DefaultPolicyEngine({
+        modelRegistry: new DefaultModelRegistry({ seed: enabledCatalogue }),
+        healthMonitor: new DefaultHealthMonitor(),
+      });
+      const plan = await pinnedEngine.selectExecutionPlan(
+        baseRequest({ selection: { mode: "pinned", providerId: "groq" } }),
+        {},
+      );
+      expect(plan.providerId).toBe("groq");
+      expect(plan.fallbackPlans.every((fallback) => fallback.providerId === "groq")).toBe(true);
+    });
+
+    it("hard-pins one exact model and never creates a cross-model fallback", async () => {
+      const pinnedEngine = new DefaultPolicyEngine({
+        modelRegistry: new DefaultModelRegistry({ seed: enabledCatalogue }),
+        healthMonitor: new DefaultHealthMonitor(),
+      });
+      const plan = await pinnedEngine.selectExecutionPlan(
+        baseRequest({
+          selection: { mode: "pinned", providerId: "ollama", modelId: "qwen2.5:7b" },
+        }),
+        {},
+      );
+      expect(plan.providerId).toBe("ollama");
+      expect(plan.modelId).toBe("qwen2.5:7b");
+      expect(plan.fallbackPlans).toEqual([]);
+    });
+
+    it("resolves an approved provider-scoped alias to its registered model identity", async () => {
+      const pinnedEngine = new DefaultPolicyEngine({
+        modelRegistry: new DefaultModelRegistry({ seed: enabledCatalogue }),
+        healthMonitor: new DefaultHealthMonitor(),
+      });
+      const plan = await pinnedEngine.selectExecutionPlan(
+        baseRequest({
+          selection: { mode: "pinned", providerId: "ollama", modelAlias: "qwen-7b" },
+        }),
+        {},
+      );
+      expect(plan.modelId).toBe("qwen2.5:7b");
+      expect(plan.providerId).toBe("ollama");
+      expect(plan.fallbackPlans).toEqual([]);
+    });
+
+    it("rejects an unknown, disabled or capability-incompatible model without falling back", async () => {
+      const pinnedEngine = new DefaultPolicyEngine({
+        modelRegistry: new DefaultModelRegistry({ seed: SEED_MODELS }),
+        healthMonitor: new DefaultHealthMonitor(),
+      });
+      await expect(
+        pinnedEngine.selectExecutionPlan(
+          baseRequest({
+            selection: { mode: "pinned", providerId: "ollama", modelAlias: "qwen-7b" },
+          }),
+          {},
+        ),
+      ).rejects.toSatisfy(
+        (error: unknown) =>
+          isGatewayError(error) && error.code === "MODEL_SELECTION_REJECTED" && !error.retryable,
+      );
+      await expect(
+        pinnedEngine.selectExecutionPlan(
+          baseRequest({
+            selection: { mode: "pinned", providerId: "ollama", modelId: "missing:latest" },
+          }),
+          {},
+        ),
+      ).rejects.toSatisfy(
+        (error: unknown) => isGatewayError(error) && error.code === "MODEL_SELECTION_REJECTED",
+      );
+    });
+
+    it("rejects a pinned provider whose health state is unhealthy", async () => {
+      const pinnedHealth = new DefaultHealthMonitor();
+      for (let i = 0; i < 5; i++) {
+        pinnedHealth.reportFailure("groq", { code: "TIMEOUT", message: "provider down" });
+      }
+      const pinnedEngine = new DefaultPolicyEngine({
+        modelRegistry: new DefaultModelRegistry({ seed: enabledCatalogue }),
+        healthMonitor: pinnedHealth,
+      });
+      await expect(
+        pinnedEngine.selectExecutionPlan(
+          baseRequest({ selection: { mode: "pinned", providerId: "groq" } }),
+          {},
+        ),
+      ).rejects.toSatisfy(
+        (error: unknown) => isGatewayError(error) && error.code === "MODEL_SELECTION_REJECTED",
+      );
+    });
+
+    it("rejects a provider pin when no enabled candidate satisfies request capabilities", async () => {
+      const pinnedEngine = new DefaultPolicyEngine({
+        modelRegistry: new DefaultModelRegistry({ seed: enabledCatalogue }),
+        healthMonitor: new DefaultHealthMonitor(),
+      });
+      await expect(
+        pinnedEngine.selectExecutionPlan(
+          baseRequest({
+            constraints: { minContextTokens: 1_000_000 },
+            selection: { mode: "pinned", providerId: "ollama", modelId: "qwen2.5-coder:7b" },
+          }),
+          {},
+        ),
+      ).rejects.toSatisfy(
+        (error: unknown) => isGatewayError(error) && error.code === "MODEL_SELECTION_REJECTED",
+      );
+    });
+  });
+
   it("selects a primary plan and a non-empty, bounded fallback chain from seed data", async () => {
     const plan = await engine.selectExecutionPlan(baseRequest(), {});
     expect(plan.providerId).toBeTruthy();

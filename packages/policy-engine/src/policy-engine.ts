@@ -99,10 +99,58 @@ export class DefaultPolicyEngine implements PolicyEngine {
       ctx.strategyDecision?.requiredCapabilities,
     );
 
-    // Step 2: Candidate Query.
-    const models = await queryCandidates(this.modelRegistry, requirement);
+    // Step 2: Candidate Query. A caller pin is a hard candidate-set
+    // restriction, never a ranking bonus. The registry's enabled filter,
+    // task capabilities and request constraints still apply after the pin.
+    const selection = req.selection ?? { mode: "automatic" as const };
+    const pinnedProviderId = selection.mode === "pinned" ? selection.providerId : undefined;
+    let models = await queryCandidates(this.modelRegistry, requirement, pinnedProviderId);
 
-    if (models.length === 0) {
+    if (selection.mode === "pinned") {
+      const providerHealth = await this.healthMonitor.getHealth(selection.providerId);
+      if (!providerHealth.healthy) {
+        throw new GatewayError(
+          "MODEL_SELECTION_REJECTED",
+          "The requested provider/model selection is unavailable or incompatible with this request.",
+          false,
+        );
+      }
+
+      if (selection.modelId || selection.modelAlias) {
+        // Resolve aliases within the pinned provider only. Query disabled
+        // records as well so unavailable and unknown selections share one
+        // non-enumerating failure response.
+        const catalogue = await this.modelRegistry.queryModels({
+          providerId: selection.providerId,
+          enabledOnly: false,
+        });
+        const matches = catalogue.filter((model) =>
+          selection.modelId
+            ? model.modelId === selection.modelId
+            : model.aliases?.includes(selection.modelAlias ?? "") === true,
+        );
+        if (
+          matches.length !== 1 ||
+          !matches[0]?.availability.enabled ||
+          !models.some((model) => model.modelId === matches[0]?.modelId)
+        ) {
+          throw new GatewayError(
+            "MODEL_SELECTION_REJECTED",
+            "The requested provider/model selection is unavailable or incompatible with this request.",
+            false,
+          );
+        }
+        models = models.filter((model) => model.modelId === matches[0]!.modelId);
+      }
+
+      if (models.length === 0) {
+        throw new GatewayError(
+          "MODEL_SELECTION_REJECTED",
+          "The requested provider/model selection is unavailable or incompatible with this request.",
+          false,
+        );
+      }
+    } else if (models.length === 0) {
       throw new GatewayError(
         "ALL_PROVIDERS_UNAVAILABLE",
         `No model in the registry satisfies the capability requirements for task "${req.task}".`,

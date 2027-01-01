@@ -255,3 +255,11 @@ execute (not skip) and the workflow passes on the exact published commit.
 - Focused validation: 9 adapter unit tests passed; shared conformance suite 9 passed / 3 intentionally skipped (optional failure-injection hook scenarios); package coverage 99.56% statements/lines, 87.62% branches, 100% functions; package lint, typecheck and build passed.
 - No live Ollama daemon/model or GPU deployment is claimed; fixtures are the CI provider contract test.
 - Full GitHub Actions CI run #389 passed on the exact main commit `4578dcc4f6df2124e360b733c974e3db3ee66512`, including format, full workspace build, database migrations, Vault Transit integration, dependency graph, lint, typecheck and full coverage suite with Redis/PostgreSQL services. Main-branch source and lockfile were fetched and verified.
+
+## R-12 / R-13 — Qwen catalogue and explicit model selection (2027-01-01)
+
+- R-12 Qwen catalogue implementation is in the current main workstream; details and acceptance evidence are maintained in `docs/engineering/R-12-implementation-process.md`.
+- R-13 explicit selection implementation is maintained in `docs/engineering/R-13-implementation-process.md` and follows accepted ADR-0036 section 6.
+- Qwen local catalogue entries are disabled by default until the operator verifies the exact Ollama tag and host capacity. Never enable them merely because the adapter package exists.
+- Explicit provider/model selection is a hard candidate filter, not a soft preference. Provider-only pins retain same-provider fallback; provider+model/alias pins must not fall back to another model/provider.
+- Automatic routing remains the default. All pinned requests still pass through existing authz, credential, budget, rate and adapter controls.

@@ -84,6 +84,7 @@ Task/capability-based automatic routing remains the default. Optional explicit h
 - Provider pin fallback may only select another eligible model at the same provider. Provider+model pin may retry only that model; no cross-model/provider fallback.
 - All pins remain subject to principal authorization, tenant allowlists, capabilities, health, residency, credential policy, rate and budget checks.
 - Until the additive contract and implementation are shipped, v1 callers continue to use automatic routing; do not infer a pin from soft preferences.
+- **R-13 contract clarification (2027-01-01):** a provider-scoped `modelAlias` is accepted as an alternative to `modelId`, never alongside it. Aliases are operator-registered on a `ModelDescriptor`, resolved only within the caller-pinned provider, and rejected if unknown or ambiguous. The policy engine resolves an alias to the canonical provider/model pair before capability filtering and plan assembly; the response records both the requested alias and selected canonical model ID. Alias resolution does not weaken any authorization, availability, capability, health, credential, rate or budget control.
 
 ### 7. Secret management and encryption (R-07)
 

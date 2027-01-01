@@ -197,7 +197,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     const attempts: Array<{ providerId: string; code: GatewayErrorCode; message: string }> = [];
     try {
       const strategyDecision = await this.buildStrategyDecision(req);
-      if (strategyDecision?.cacheHit) {
+      if (strategyDecision?.cacheHit && req.selection?.mode !== "pinned") {
         const response = buildCacheHitResponse(requestId, strategyDecision.cacheHit);
         this.telemetry.recordMetric("orchestrator.execute.cacheHit", 1, {});
         this.telemetry.log("info", "execute served from Strategy Layer cache hit", { requestId });
@@ -276,7 +276,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     let yieldedAny = false;
     try {
       const strategyDecision = await this.buildStrategyDecision(req);
-      if (strategyDecision?.cacheHit) {
+      if (strategyDecision?.cacheHit && req.selection?.mode !== "pinned") {
         this.telemetry.recordMetric("orchestrator.executeStream.cacheHit", 1, {});
         this.telemetry.log("info", "executeStream served from Strategy Layer cache hit", {
           requestId,
@@ -486,6 +486,27 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
         meta: {
           requestId,
           providerId: candidate.providerId,
+          selection: {
+            mode: req.selection?.mode === "pinned" ? "pinned" : "automatic",
+            ...(req.selection?.mode === "pinned"
+              ? {
+                  requestedProviderId: req.selection.providerId,
+                  ...(req.selection.modelId
+                    ? { requestedModelId: req.selection.modelId }
+                    : req.selection.modelAlias
+                      ? { requestedModelAlias: req.selection.modelAlias }
+                      : {}),
+                }
+              : {}),
+            selectedProviderId: candidate.providerId,
+            selectedModelId: candidate.modelId,
+            decisionReason:
+              req.selection?.mode === "pinned"
+                ? req.selection.modelId || req.selection.modelAlias
+                  ? "approved_provider_model_pin"
+                  : "approved_provider_pin"
+                : "automatic_policy_routing",
+          },
           modelClass: candidate.modelClass,
           latencyMs,
           retries: attemptCount - 1,

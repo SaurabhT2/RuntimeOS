@@ -113,6 +113,29 @@ describe("explicit model selection", () => {
     ).toBe(false);
   });
 
+  it("accepts a provider-scoped approved model alias", () => {
+    expect(
+      executeRequestSchema.safeParse({
+        ...base,
+        selection: { mode: "pinned", providerId: "ollama", modelAlias: "qwen-7b" },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects specifying both modelId and modelAlias", () => {
+    expect(
+      executeRequestSchema.safeParse({
+        ...base,
+        selection: {
+          mode: "pinned",
+          providerId: "ollama",
+          modelId: "qwen2.5:7b",
+          modelAlias: "qwen-7b",
+        },
+      }).success,
+    ).toBe(false);
+  });
+
   it("rejects empty provider and model identifiers", () => {
     expect(
       executeRequestSchema.safeParse({ ...base, selection: { mode: "pinned", providerId: "" } })

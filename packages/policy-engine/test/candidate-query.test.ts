@@ -18,7 +18,9 @@ describe("queryCandidates", () => {
   it("returns every enabled seed model when the requirement is unconstrained", async () => {
     const registry = new DefaultModelRegistry({ seed: SEED_MODELS });
     const candidates = await queryCandidates(registry, requirement());
-    expect(candidates).toHaveLength(SEED_MODELS.length);
+    expect(candidates).toHaveLength(
+      SEED_MODELS.filter((model) => model.availability.enabled).length,
+    );
   });
 
   it("filters out models lacking structured output when JSON mode is required", async () => {

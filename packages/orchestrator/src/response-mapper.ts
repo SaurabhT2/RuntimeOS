@@ -5,6 +5,7 @@ import type { NormalizedResult } from "./types.js";
 export interface ExecutionMeta {
   requestId: string;
   providerId: string;
+  selection: NonNullable<ExecuteResponse["selection"]>;
   modelClass: string;
   latencyMs: number;
   retries: number;
@@ -42,6 +43,7 @@ export function buildExecuteResponse(
       retries: meta.retries,
       failedOver: meta.failedOver,
     },
+    selection: meta.selection,
     finishReason: result.finishReason,
   };
 }

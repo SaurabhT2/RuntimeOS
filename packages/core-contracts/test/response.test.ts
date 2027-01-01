@@ -94,3 +94,30 @@ describe("versioned route-selection response metadata", () => {
     ).toBe(false);
   });
 });
+
+describe("explicit model selection response metadata", () => {
+  it("accepts distinct requested model ID and model alias metadata", () => {
+    const response = {
+      requestId: "req-selection",
+      output: { text: "ok" },
+      usage: { inputTokens: 1, outputTokens: 1, estimatedCostUsd: 0 },
+      execution: {
+        providerId: "ollama",
+        modelClass: "fast-extraction",
+        latencyMs: 1,
+        retries: 0,
+        failedOver: false,
+      },
+      selection: {
+        mode: "pinned",
+        requestedProviderId: "ollama",
+        requestedModelAlias: "qwen-7b",
+        selectedProviderId: "ollama",
+        selectedModelId: "qwen2.5:7b",
+        decisionReason: "approved_provider_model_pin",
+      },
+      finishReason: "stop",
+    };
+    expect(executeResponseSchema.safeParse(response).success).toBe(true);
+  });
+});

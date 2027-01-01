@@ -66,6 +66,7 @@ export interface ExecuteResponse {
     mode: "automatic" | "pinned";
     requestedProviderId?: string;
     requestedModelId?: string;
+    requestedModelAlias?: string;
     selectedProviderId: string;
     selectedModelId: string;
     decisionReason: string;
@@ -98,6 +99,7 @@ export const executeResponseSchema: z.ZodType<ExecuteResponse> = z.object({
       mode: z.enum(["automatic", "pinned"]),
       requestedProviderId: z.string().min(1).optional(),
       requestedModelId: z.string().min(1).optional(),
+      requestedModelAlias: z.string().min(1).optional(),
       selectedProviderId: z.string().min(1),
       selectedModelId: z.string().min(1),
       decisionReason: z.string().min(1),

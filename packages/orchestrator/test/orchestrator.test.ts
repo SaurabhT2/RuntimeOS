@@ -49,6 +49,12 @@ describe("DefaultExecutionOrchestrator.execute — happy path", () => {
     const orchestrator = buildOrchestrator();
     const response = await orchestrator.execute(baseRequest());
     expect(response.execution.providerId).toBe("groq");
+    expect(response.selection).toEqual({
+      mode: "automatic",
+      selectedProviderId: "groq",
+      selectedModelId: "groq-fast-extraction-v1",
+      decisionReason: "automatic_policy_routing",
+    });
     expect(response.execution.retries).toBe(0);
     expect(response.execution.failedOver).toBe(false);
     expect(response.finishReason).toBe("stop");
@@ -64,6 +70,46 @@ describe("DefaultExecutionOrchestrator.execute — happy path", () => {
     const orchestrator = buildOrchestrator();
     const response = await orchestrator.execute(baseRequest());
     expect(response.requestId).toBe("gen-id");
+  });
+
+  it("reports the requested alias separately from the selected canonical model ID", async () => {
+    const orchestrator = buildOrchestrator({
+      policyEngine: fakePolicyEngine(
+        plan({ providerId: "ollama", modelId: "qwen2.5:7b", modelClass: "fast-extraction" }),
+      ),
+      credentialResolver: fakeCredentialResolver({ ollama: "local-runtime-token" }),
+      adapterRegistry: new InMemoryProviderAdapterRegistry([fakeAdapter("ollama")]),
+    });
+    const response = await orchestrator.execute(
+      baseRequest({ selection: { mode: "pinned", providerId: "ollama", modelAlias: "qwen-7b" } }),
+    );
+    expect(response.selection).toMatchObject({
+      mode: "pinned",
+      requestedProviderId: "ollama",
+      requestedModelAlias: "qwen-7b",
+      selectedProviderId: "ollama",
+      selectedModelId: "qwen2.5:7b",
+    });
+  });
+
+  it("does not let a Strategy Layer cache hit bypass a hard model pin", async () => {
+    const strategyLayer = {
+      buildStrategy: async () => ({ cacheHit: { content: "cached from another model" } }),
+    } as unknown as NonNullable<ExecutionOrchestratorOptions["strategyLayer"]>;
+    const orchestrator = buildOrchestrator({ strategyLayer });
+    const response = await orchestrator.execute(
+      baseRequest({
+        selection: { mode: "pinned", providerId: "groq", modelId: "groq-fast-extraction-v1" },
+      }),
+    );
+    expect(response.output.text).toBe("canned response from groq");
+    expect(response.selection).toMatchObject({
+      mode: "pinned",
+      requestedProviderId: "groq",
+      requestedModelId: "groq-fast-extraction-v1",
+      selectedProviderId: "groq",
+      selectedModelId: "groq-fast-extraction-v1",
+    });
   });
 });
 

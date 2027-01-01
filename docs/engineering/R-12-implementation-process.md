@@ -20,6 +20,7 @@
 - `corepack pnpm --filter @ai-gateway/model-registry build`: passed.
 - Tests prove all six entries, provider-scoped aliases, runtime constraints, parameter limits, and disabled-by-default availability; existing enabled-model filtering remains intact.
 - No live Ollama daemon, downloaded model, GPU or host-memory acceptance is claimed. Those are host-specific operational checks, not model-catalogue unit-test evidence.
+- Final repository gates also passed: format check, dependency graph, build, lint, typecheck and full test coverage.
 
 ## Completion boundary
 
