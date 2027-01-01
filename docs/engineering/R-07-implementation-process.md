@@ -3,7 +3,7 @@
 **Updated:** 2027-01-01  
 **Repository:** SaurabhT2/RuntimeOS  
 **Requirement:** Wire a managed secret/key service into production credential encryption and fail startup when it cannot be used.  
-**Status:** IMPLEMENTED_UNVERIFIED — implementation and focused local tests pass; final service-backed GitHub Actions evidence is pending.
+**Status:** VERIFIED — production composition root is fail-closed; Vault Transit live integration, least-privilege policy, key rotation/rewrap and full repository CI passed.
 
 ## 1. Initial audit and actual gap
 
@@ -41,7 +41,7 @@ The existing KeyEncryptionProvider contract remains the abstraction boundary. En
 
 1. Unit tests prove wrap/unwrap, namespace propagation, HTTPS enforcement, key-name/version binding, malformed responses, transport failures, HTTP errors and token redaction.
 2. Readiness tests prove a successful real wrap/unwrap path and fail-closed behavior on transport/key-service failure.
-3. A service-backed Vault Transit integration test runs in CI against a disposable Vault dev server. The test uses a generated least-privilege token restricted to encrypt/decrypt for the configured key; it verifies that this token cannot rotate the key, then uses a separate CI admin token for rotation. It also verifies readiness, envelope encryption/decryption, decryption of an envelope created before rotation, rewrapping under the new version and decryption after rewrap.
+3. A service-backed Vault Transit integration test runs in CI against a disposable Vault dev server. The dedicated workflow step runs Vitest directly after the coverage pipeline so Turbo's strict environment filtering cannot silently skip the integration. The test uses a generated least-privilege token restricted to encrypt/decrypt for the configured key; it verifies that this token cannot rotate the key, then uses a separate CI admin token for rotation. It also verifies readiness, envelope encryption/decryption, decryption of an envelope created before rotation, rewrapping under the new version and decryption after rewrap. Both temporary tokens are masked before being propagated to subsequent steps.
 4. Server configuration tests prove production requires Vault, rejects static AES, rejects partial/invalid Vault configuration and disallows HTTP in production.
 5. The full repository format, graph, build, lint, typecheck and coverage workflow must pass. The Vault integration test must execute in CI, not be skipped.
 
@@ -61,10 +61,13 @@ The local Vercel sandbox does not expose Docker, so the live Vault service test 
 
 R-07 supplies a production-wired Vault Transit adapter and a generic key-encryption-provider extension point. It does not claim concrete AWS KMS, Azure Key Vault or GCP KMS adapters. It does not claim a production Vault endpoint was configured or smoke-tested; CI uses an isolated disposable Vault dev server and proves the real Transit API contract. A production deployment must still provide its own Vault endpoint, narrowly scoped token, Transit key and retained key-version policy. No production secrets, infrastructure or deployments are changed by this requirement.
 
-## 6. Local evidence before final CI
+## 6. Final validation and publication evidence
 
-- Credential resolver focused tests: 188 passed, 1 live-Vault integration test skipped because the local sandbox has no Vault service.
-- Gateway server focused tests passed.
-- Full workspace build, lint, typecheck, formatting and dependency graph checks passed (455 modules / 921 dependencies, no violations). The full local test suite passed with its service-dependent integration skips. The local full coverage command remains blocked by the two Redis-backed reliability tests being skipped (44 passed / 2 skipped; 86.36% function coverage against the 90% threshold); GitHub Actions supplies Redis and is the authoritative coverage run.
-- Prettier check and git diff --check passed.
-- GitHub Actions service-backed Vault Transit validation remains pending; do not mark VERIFIED until it executes and passes.
+- **Implementation commit:** a1fca6807825b65c684d79061599893353c3c306.
+- **GitHub Actions:** [run #353](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53102126994) passed end-to-end. Formatting, build, all migrations, dependency graph, lint, typecheck, full test-with-coverage, dedicated live Vault Transit integration and coverage upload all succeeded.
+- **Live Vault evidence:** the dedicated integration test executed 1 test and passed. It used a generated least-privilege token; encrypt/decrypt succeeded, key rotation with that token was denied, admin rotation succeeded, the old envelope remained decryptable, and rewrap/decrypt under the new key version succeeded.
+- **Coverage nuance:** the regular Turbo coverage task reports the one environment-gated live Vault test as skipped because strict environment filtering excludes the dynamically generated token. The dedicated direct-Vitest workflow step then executes that exact live test with the generated credentials; its result is a separate required CI step, not inferred from the coverage run.
+- **Credential handling:** CI generates both Vault tokens per run, masks them before propagation, and uses an isolated disposable Vault dev server. No production Vault endpoint, production secret or production infrastructure was changed.
+- **Local evidence:** credential-resolver focused tests 188 passed / 1 live-service skip; gateway-server focused tests passed; workspace format, graph (455 modules / 921 dependencies), build, lint, typecheck and full tests passed. Local coverage alone is not authoritative because the sandbox has no Redis service.
+- **Vercel checks:** runtime-os-gateway and runtime-os-runtime-studio both SUCCESS for the implementation commit.
+- R-07 is VERIFIED at the repository and CI acceptance level. Production deployment still requires an operator-provided Vault endpoint, narrowly scoped token, Transit key and historical key-version retention policy. AWS KMS, Azure Key Vault and GCP KMS adapters are not shipped; the provider-neutral adapter interface is the extension seam.

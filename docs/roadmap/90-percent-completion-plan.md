@@ -59,7 +59,7 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | R-04 | Application/service identity  | Service principals with immutable IDs, lifecycle and scoped credentials; PostgreSQL-backed authentication and provisioning are wired and CI-tested. | VERIFIED |
 | R-05 | RBAC and authorization        | Enforced role/scope/resource checks on every protected route and operation; deny-by-default tests; service-backed integration verified in CI.         | VERIFIED       |
 | R-06 | Tenant/application isolation  | Organization/workspace/project/application/user scope binding; cross-tenant negative tests for execute, stream, pipeline, credentials and usage. | VERIFIED |
-| R-07 | Secret manager integrations   | Pluggable Vault/cloud KMS/secret-manager implementation selected for deployment; no plaintext secrets in app config/logs.                        | IMPLEMENTED_UNVERIFIED |
+| R-07 | Secret manager integrations   | Vault Transit production wiring, fail-closed readiness, envelope lifecycle, least-privilege policy and live service-backed CI; no plaintext secret logging. | VERIFIED |
 | R-08 | Runtime configuration control | Validated, versioned, auditable configuration with safe rollout/rollback and no insecure fallback in production profile.                         | AUDIT_REQUIRED |
 
 ### Wave 2 — Common application contract and universal inference
