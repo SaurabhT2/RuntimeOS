@@ -24,6 +24,12 @@ A trusted principal and tenant scope must be checked at the execution boundary. 
 - Pipeline Orchestrator: 15/15 tests passed.
 - Full workspace build, lint, typecheck, format check, dependency graph and test-coverage gates passed.
 
+## Remote verification (2027-01-01)
+
+- Published main implementation commit: `03b9b080276bcf433257c771ca812c8cb2d751dc`.
+- GitHub Actions CI run [#399 / ID 53149655100](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53149655100) passed on that exact commit.
+- The workflow completed format check, workspace build, PostgreSQL migrations, dependency-graph check, lint, typecheck, full coverage suite, live Vault Transit R-07 verification and coverage artifact upload.
+
 ## Boundary
 
 R-18 establishes the principal-aware inference execution boundary. Model allowlists and capability-level access grants remain separate R-19 and R-20 requirements.

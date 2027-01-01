@@ -23,6 +23,12 @@ The model and task capability registries must describe modality support, context
 - Tests cover schema defaults, valid/invalid modality metadata, embedding dimensions and query filtering.
 - Full workspace build, lint, typecheck, format check, dependency graph and test-coverage gates passed.
 
+## Remote verification (2027-01-01)
+
+- Published main implementation commit: `03b9b080276bcf433257c771ca812c8cb2d751dc`.
+- GitHub Actions CI run [#399 / ID 53149655100](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53149655100) passed on that exact commit.
+- The workflow completed format check, workspace build, PostgreSQL migrations, dependency-graph check, lint, typecheck, full coverage suite, live Vault Transit R-07 verification and coverage artifact upload.
+
 ## Boundary
 
 The registry can represent multimodal and embedding capability, but a registry declaration does not itself add image/audio/video payload support to the normalized inference request contract. Models are only marked for modalities the execution path can actually invoke.
