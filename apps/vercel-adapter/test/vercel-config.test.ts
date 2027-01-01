@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  VercelAdapterConfigError,
-  loadVercelConfigFromEnv,
-} from "../src/vercel-config.js";
+import { VercelAdapterConfigError, loadVercelConfigFromEnv } from "../src/vercel-config.js";
 
 const VALID_ENV: NodeJS.ProcessEnv = {
   GATEWAY_API_KEYS_JSON: JSON.stringify([
@@ -12,9 +9,9 @@ const VALID_ENV: NodeJS.ProcessEnv = {
 
 describe("loadVercelConfigFromEnv", () => {
   it("requires Redis in production", () => {
-    expect(() =>
-      loadVercelConfigFromEnv({ NODE_ENV: "production" }),
-    ).toThrow(/REDIS_URL is required/);
+    expect(() => loadVercelConfigFromEnv({ NODE_ENV: "production" })).toThrow(
+      /REDIS_URL is required/,
+    );
   });
 
   it("requires durable PostgreSQL identity and a managed HMAC pepper in production", () => {
@@ -69,8 +66,7 @@ describe("loadVercelConfigFromEnv", () => {
         NODE_ENV: "production",
         REDIS_URL: "redis://localhost:6379",
         DATABASE_URL: "postgres://localhost/runtimeos",
-        GATEWAY_IDENTITY_PEPPER:
-          "runtimeos-test-pepper-with-at-least-32-bytes",
+        GATEWAY_IDENTITY_PEPPER: "runtimeos-test-pepper-with-at-least-32-bytes",
         GATEWAY_CONFIG_STORAGE: "file",
         GATEWAY_CONFIG_PATH: "/tmp/runtimeos-config.json",
       }),
@@ -180,8 +176,7 @@ describe("loadVercelConfigFromEnv", () => {
       NODE_ENV: "production",
       REDIS_URL: "redis://localhost:6379",
       DATABASE_URL: "postgres://localhost/runtimeos",
-      GATEWAY_IDENTITY_PEPPER:
-        "runtimeos-test-pepper-with-at-least-32-bytes",
+      GATEWAY_IDENTITY_PEPPER: "runtimeos-test-pepper-with-at-least-32-bytes",
     });
     expect(config.identityStore?.storage).toBe("postgres");
     expect(config.configStore?.storage).toBe("postgres");
@@ -202,12 +197,11 @@ describe("loadVercelConfigFromEnv", () => {
         GATEWAY_API_KEYS_JSON: JSON.stringify([{ apiKey: "k1" }]),
       }),
     ).toThrow(/does not match/);
-    expect(() =>
-      loadVercelConfigFromEnv({ GATEWAY_API_KEYS_JSON: "[]" }),
-    ).toThrow(/at least one API key/);
+    expect(() => loadVercelConfigFromEnv({ GATEWAY_API_KEYS_JSON: "[]" })).toThrow(
+      /at least one API key/,
+    );
     expect(
-      loadVercelConfigFromEnv({ GATEWAY_ALLOW_DEV_DEFAULTS: "true" }).apiKeys[0]
-        ?.apiKey,
+      loadVercelConfigFromEnv({ GATEWAY_ALLOW_DEV_DEFAULTS: "true" }).apiKeys[0]?.apiKey,
     ).toBe("dev-local-only-insecure-key");
   });
 
