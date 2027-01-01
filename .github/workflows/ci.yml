@@ -23,6 +23,9 @@ jobs:
     env:
       DATABASE_URL: postgres://runtimeos:runtimeos@localhost:5432/runtimeos_test
       REDIS_URL: redis://localhost:6379
+      R07_VAULT_ADDR: http://127.0.0.1:8200
+      R07_VAULT_ADMIN_TOKEN: r07-ci-admin-token
+      R07_VAULT_TRANSIT_KEY_NAME: runtimeos-r07-ci
     services:
       postgres:
         image: postgres:16
@@ -107,6 +110,59 @@ jobs:
 
       - name: Apply durable principal and gateway credential migration
         run: pnpm --filter @ai-gateway/gateway-server migrate:identities
+
+      - name: Start and configure Vault Transit integration service
+        run: |
+          set -euo pipefail
+          docker run --detach --name runtimeos-r07-vault \
+            --publish 8200:8200 \
+            --env VAULT_DEV_ROOT_TOKEN_ID="$R07_VAULT_ADMIN_TOKEN" \
+            --env VAULT_DEV_LISTEN_ADDRESS=0.0.0.0:8200 \
+            hashicorp/vault:1.18 server -dev \
+              -dev-root-token-id="$R07_VAULT_ADMIN_TOKEN" \
+              -dev-listen-address=0.0.0.0:8200
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent "$R07_VAULT_ADDR/v1/sys/health" >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl --fail --silent --show-error \
+            -H "X-Vault-Token: $R07_VAULT_ADMIN_TOKEN" \
+            -H "Content-Type: application/json" \
+            -X POST \
+            --data '{"type":"transit"}' \
+            "$R07_VAULT_ADDR/v1/sys/mounts/transit"
+          curl --fail --silent --show-error \
+            -H "X-Vault-Token: $R07_VAULT_ADMIN_TOKEN" \
+            -H "Content-Type: application/json" \
+            -X POST \
+            --data '{"type":"aes256-gcm96"}' \
+            "$R07_VAULT_ADDR/v1/transit/keys/$R07_VAULT_TRANSIT_KEY_NAME"
+          policy=$(cat <<POLICY
+          path "transit/encrypt/$R07_VAULT_TRANSIT_KEY_NAME" {
+            capabilities = ["update"]
+          }
+          path "transit/decrypt/$R07_VAULT_TRANSIT_KEY_NAME" {
+            capabilities = ["update"]
+          }
+          POLICY
+          )
+          curl --fail --silent --show-error \
+            -H "X-Vault-Token: $R07_VAULT_ADMIN_TOKEN" \
+            -H "Content-Type: application/json" \
+            -X PUT \
+            --data "$(jq -n --arg policy "$policy" '{policy:$policy}')" \
+            "$R07_VAULT_ADDR/v1/sys/policies/acl/runtimeos-r07"
+          token_response=$(curl --fail --silent --show-error \
+            -H "X-Vault-Token: $R07_VAULT_ADMIN_TOKEN" \
+            -H "Content-Type: application/json" \
+            -X POST \
+            --data '{"policies":["runtimeos-r07"],"ttl":"1h"}' \
+            "$R07_VAULT_ADDR/v1/auth/token/create")
+          transit_token=$(printf '%s' "$token_response" | jq -er '.auth.client_token')
+          echo "R07_VAULT_TOKEN=$transit_token" >> "$GITHUB_ENV"
+          echo "Vault Transit configured with a least-privilege test token."
 
       - name: Dependency graph check (no cycles, boundaries respected)
         run: pnpm graph:check:ci

@@ -103,20 +103,24 @@ async function main(): Promise<void> {
             serverConfig.identityStore.pepper!,
           )
         : undefined;
-    const credentialEncryptor =
-      serverConfig.credentialEncryption.provider === "vault-transit"
-        ? new EnvelopeEncryptor(
-            new VaultTransitKeyEncryptionProvider({
-              address: serverConfig.credentialEncryption.address,
-              token: serverConfig.credentialEncryption.token,
-              keyName: serverConfig.credentialEncryption.keyName,
-              namespace: serverConfig.credentialEncryption.namespace,
-              allowInsecureHttp: serverConfig.credentialEncryption.allowInsecureHttp,
-            }),
-          )
-        : serverConfig.credentialEncryption.provider === "static-aes"
-          ? new AesGcmEncryptor(Buffer.from(serverConfig.credentialEncryption.keyBase64, "base64"))
-          : undefined;
+    let credentialEncryptor: EnvelopeEncryptor | AesGcmEncryptor | undefined;
+    if (serverConfig.credentialEncryption.provider === "vault-transit") {
+      const vaultKeyProvider = new VaultTransitKeyEncryptionProvider({
+        address: serverConfig.credentialEncryption.address,
+        token: serverConfig.credentialEncryption.token,
+        keyName: serverConfig.credentialEncryption.keyName,
+        namespace: serverConfig.credentialEncryption.namespace,
+        allowInsecureHttp: serverConfig.credentialEncryption.allowInsecureHttp,
+      });
+      // Validate real encrypt/decrypt permissions before bootstrap or listen.
+      // Configuration presence alone is not proof that Vault is usable.
+      await vaultKeyProvider.verifyAvailability();
+      credentialEncryptor = new EnvelopeEncryptor(vaultKeyProvider);
+    } else if (serverConfig.credentialEncryption.provider === "static-aes") {
+      credentialEncryptor = new AesGcmEncryptor(
+        Buffer.from(serverConfig.credentialEncryption.keyBase64, "base64"),
+      );
+    }
     const app = await bootstrap(serverConfig, {
       modelStore,
       credentialStore,

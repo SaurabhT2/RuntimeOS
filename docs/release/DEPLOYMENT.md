@@ -69,6 +69,37 @@ configuration.
 | `CACHE_INCLUDE_TENANT`                | No                                                | `true`                                                                      | Whether the cache key includes tenant scope. Only relax this for genuinely tenant-independent, non-sensitive task types.                                                                                                                                                     |
 | `ENABLE_STRATEGY_LAYER`               | No                                                | unset (`GatewayConfig.enableStrategyLayer`'s own default, `false`, governs) | `"true"` or `"false"`. Overrides `GatewayConfig.enableStrategyLayer` when set. See ["Strategy Layer"](#strategy-layer-em-8-v11v12) below before enabling in production.                                                                                                      |
 
+### Managed credential encryption (R-07)
+
+A production gateway uses PostgreSQL for durable credentials and Vault
+Transit for envelope-key wrapping. Configure these values as deployment
+secrets (never commit them to a config file or print them in logs):
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `CREDENTIAL_STORE_STORAGE` | Production default is `postgres` | Durable encrypted credential storage. |
+| `VAULT_ADDR` | Yes for PostgreSQL credential storage | HTTPS Vault address. |
+| `VAULT_TOKEN` | Yes for PostgreSQL credential storage | A narrowly scoped Vault token with encrypt/decrypt permissions for the configured Transit key. |
+| `VAULT_TRANSIT_KEY_NAME` | Yes for PostgreSQL credential storage | Existing Vault Transit key name. |
+| `VAULT_NAMESPACE` | No | Vault Enterprise namespace, when applicable. |
+| `VAULT_ALLOW_INSECURE_HTTP` | No; default false | Local non-production only. Production always rejects HTTP. |
+
+Enable the Transit secrets engine and create the configured key before
+starting the gateway. Grant the gateway identity only the required
+`update` capability on `transit/encrypt/<key>` and
+`transit/decrypt/<key>`; do not use a root token in production. Vault
+Transit key versions are stored with each envelope. Retain historical
+versions until all envelopes using them have been rewrapped. RuntimeOS
+startup performs a real wrap/unwrap probe and exits non-zero before opening
+the listener if the Vault endpoint, token or key is unusable.
+
+`CREDENTIAL_ENCRYPTION_KEY_BASE64` is a non-production-only compatibility
+option for PostgreSQL-backed local development. Static AES and ephemeral
+encryption are rejected as production credential-store configurations.
+Cloud KMS providers can be added through the provider-neutral
+`KeyEncryptionProvider` adapter contract; Vault Transit is the currently
+shipped managed-key provider.
+
 There is deliberately no environment variable in this table for Budget
 Governance (`budgetPolicies`/`budgetEnforcementMode`) — see
 ["Budget Governance"](#budget-governance-em-10-v12) below for why, and

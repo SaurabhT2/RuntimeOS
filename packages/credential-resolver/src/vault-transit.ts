@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { KeyEncryptionProvider } from "./envelope-encryption.js";
 
 export interface VaultTransitOptions {
@@ -25,6 +26,26 @@ export class VaultTransitKeyEncryptionProvider implements KeyEncryptionProvider 
       throw new Error("Vault Transit token and key name are required.");
     }
     this.fetcher = options.fetcher ?? fetch;
+  }
+
+  /**
+   * Proves that the configured Vault endpoint, token and Transit key can
+   * actually encrypt and decrypt a 256-bit DEK. Production composition roots
+   * must call this before opening their network listener.
+   */
+  async verifyAvailability(): Promise<void> {
+    const probe = randomBytes(32);
+    let unwrapped: Uint8Array | undefined;
+    try {
+      const wrapped = await this.wrapKey(probe);
+      unwrapped = await this.unwrapKey(wrapped);
+      if (unwrapped.length !== probe.length || !timingSafeEqual(probe, unwrapped)) {
+        throw new Error("Vault Transit readiness check returned a mismatched key.");
+      }
+    } finally {
+      probe.fill(0);
+      unwrapped?.fill(0);
+    }
   }
 
   async wrapKey(dataEncryptionKey: Uint8Array): Promise<{

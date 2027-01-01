@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { EnvelopeEncryptor } from "../src/envelope-encryption.js";
 import { VaultTransitKeyEncryptionProvider } from "../src/vault-transit.js";
 
 const baseOptions = {
@@ -8,6 +9,53 @@ const baseOptions = {
 };
 
 describe("VaultTransitKeyEncryptionProvider", () => {
+  it("verifies actual encrypt/decrypt access", async () => {
+    const fetcher = vi.fn(async (_input: URL | RequestInfo, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { plaintext?: string; ciphertext?: string };
+      if (body.plaintext) {
+        return new Response(
+          JSON.stringify({ data: { ciphertext: "vault:v1:" + body.plaintext } }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({ data: { plaintext: body.ciphertext?.slice("vault:v1:".length) } }),
+        { status: 200 },
+      );
+    });
+    const provider = new VaultTransitKeyEncryptionProvider({ ...baseOptions, fetcher });
+    await expect(provider.verifyAvailability()).resolves.toBeUndefined();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails readiness when Vault returns a different unwrapped probe key", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: { ciphertext: "vault:v1:wrapped-probe" } }), {
+          status: 200,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ data: { plaintext: Buffer.alloc(32, 9).toString("base64") } }),
+          { status: 200 },
+        ),
+      );
+    const provider = new VaultTransitKeyEncryptionProvider({ ...baseOptions, fetcher });
+    await expect(provider.verifyAvailability()).rejects.toThrow(/mismatched key/);
+  });
+
+  it("fails readiness when Vault cannot be reached or the key cannot be used", async () => {
+    const provider = new VaultTransitKeyEncryptionProvider({
+      ...baseOptions,
+      fetcher: vi.fn().mockRejectedValue(new Error("private transport detail")),
+    });
+    await expect(provider.verifyAvailability()).rejects.toThrow(
+      "Vault Transit request failed before a response was received.",
+    );
+  });
+
   it("wraps and unwraps a DEK with the configured key and version", async () => {
     const fetcher = vi
       .fn()

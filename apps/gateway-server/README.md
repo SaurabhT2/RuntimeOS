@@ -176,7 +176,18 @@ the shared package never does.
    local addition, `http: { host, port }` — `bootstrap()` never reads it
    (see `gateway-runtime`'s README).
 
-2. **`http/server.ts` is a thin wrapper, not a second implementation of
+2. **Production credential encryption is Vault Transit-backed and
+   fail-closed.** When PostgreSQL credential storage is selected (the
+   production default), `server-config.ts` requires `VAULT_ADDR`,
+   `VAULT_TOKEN` and `VAULT_TRANSIT_KEY_NAME`; static AES and ephemeral
+   encryption are not production fallbacks. `src/index.ts` performs a
+   real Transit wrap/unwrap readiness probe before calling `bootstrap()`
+   or opening the HTTP listener. A missing key, insufficient Vault policy,
+   network failure or invalid response aborts startup. The generic
+   `KeyEncryptionProvider` interface in `credential-resolver` remains the
+   adapter seam for other approved KMS providers.
+
+3. **`http/server.ts` is a thin wrapper, not a second implementation of
    routing.** It builds the shared router once at server-construction
    time (not per-request) and delegates every request to
    `dispatchGatewayRequest` — the exact same function

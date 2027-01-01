@@ -36,8 +36,17 @@ see Deferred Work below.
   types (`register`, `resolve`, `rotate`, `revoke`), forwarded to
   `@ai-gateway/telemetry`'s `Telemetry.log`.
 - `CredentialStore` / `InMemoryCredentialStore` — the BYOK storage seam.
-- `AesGcmEncryptor` / `generateEncryptionKey` — the data half of
-  architecture §20.1's envelope encryption (AES-256-GCM via `node:crypto`).
+- `EnvelopeEncryptor` / `KeyEncryptionProvider` — provider-neutral
+  AES-256-GCM envelope encryption. A fresh DEK encrypts each credential;
+  the selected KMS wraps the DEK. The provider contract supports Vault
+  Transit and future cloud-KMS adapters without changing stored envelope
+  format.
+- `VaultTransitKeyEncryptionProvider` — the shipped managed-key adapter.
+  It wraps/unwraps DEKs using Vault Transit, validates key-version metadata,
+  requires HTTPS outside explicitly opted-in local development, redacts
+  transport errors, and exposes `verifyAvailability()` for startup preflight.
+- `AesGcmEncryptor` / `generateEncryptionKey` — synchronous local
+  encryption for tests and non-production development only.
 
 ## Design notes
 
@@ -91,12 +100,15 @@ see Deferred Work below.
   step is necessarily a higher-level caller's job — `orchestrator` (EM-4)
   is the natural place, once it exists. `registerCredential` accepts a key
   its caller has already decided to accept.
-- **No real database or KMS exists in this repo.** `InMemoryCredentialStore`
-  simulates "the DB" (encrypted-at-rest, per §20.1) and `AesGcmEncryptor`
-  is constructed with a key the caller supplies directly — real KMS
-  envelope-unwrapping is `apps/gateway-server`'s composition-root job
-  (Blueprint §6.4, EM-5 scope), matching `@ai-gateway/config` and
-  `@ai-gateway/model-registry`'s own equivalent deferrals.
+- **Managed key wrapping is now wired at the production composition root.**
+  `apps/gateway-server` uses PostgreSQL credential persistence and
+  `EnvelopeEncryptor(VaultTransitKeyEncryptionProvider)` in production.
+  Startup performs a real wrap/unwrap probe before opening the HTTP listener;
+  missing, invalid, unreachable or unauthorized Vault Transit configuration
+  fails closed. The generic `KeyEncryptionProvider` contract is the adapter
+  seam for AWS KMS, Azure Key Vault, GCP KMS or another approved provider.
+  Those cloud-specific adapters are not currently shipped; Vault Transit is
+  the selected production implementation.
 
 ## Usage example
 
@@ -182,15 +194,13 @@ never including a secret value).
 
 ## Deferred Work
 
-- **Vault / AWS Secrets Manager / Azure Key Vault / GCP Secret Manager**
-  `SecretSource` implementations (architecture §15.3 lists these as
-  first-class alongside `env`/`db`) — Blueprint §7 scopes EM-2 to env + DB
-  only. `SecretSource`'s interface already accommodates them additively;
-  no interface change would be needed to add one.
-- **Real DB-backed `CredentialStore`** (a real database, not
-  `InMemoryCredentialStore`) and **real KMS-backed `Encryptor`** key
-  management — both `apps/gateway-server`'s composition-root concern,
-  EM-5.
+- **AWS Secrets Manager / Azure Key Vault / GCP Secret Manager
+  `SecretSource` adapters** — separate from Transit key wrapping; these
+  integrations can be added through the existing `SecretSource` contract.
+- **Additional cloud KMS adapters** — the provider-neutral
+  `KeyEncryptionProvider` contract is ready, but Vault Transit is the only
+  managed key-wrapping adapter currently shipped.
+
 - **`ProviderAdapter.healthCheck` live-validation during BYOK
   registration** (architecture §16.2's full flow) — needs a caller with
   access to both this package and `provider-sdk`; naturally `orchestrator`,
