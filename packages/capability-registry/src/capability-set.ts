@@ -19,6 +19,11 @@ export interface CapabilitySet {
   visionInput?: boolean;
   /** future â€” architecture Â§32.2, Â§42.2. */
   audioInput?: boolean;
+  /** Explicit input/output modality requirements for model matching. */
+  inputModalities?: ("text" | "image" | "audio" | "video" | "document")[];
+  outputModalities?: ("text" | "image" | "audio" | "video")[];
+  /** Whether the task requires vector embedding generation. */
+  embeddings?: boolean;
 }
 
 /**
@@ -26,19 +31,4 @@ export interface CapabilitySet {
  * constant (rather than redeclaring `["shallow", "moderate", "deep"]` here)
  * so the two registries can never drift onto incompatible vocabularies â€”
  * this is the concrete, minimal expression of Blueprint Â§8.14's "read-only,
- * for cross-checking capability vocabulary" dependency on `model-registry`.
- * `capability-registry` does not otherwise query `model-registry` at
- * runtime: matching a `CapabilitySet` against real `ModelDescriptor`s stays
- * the Policy Engine's job (architecture Â§13.2, ADR-009) so that a new
- * generation of models never requires a `capability-registry` change and
- * vice versa.
- */
-export const capabilitySetSchema: z.ZodType<CapabilitySet> = z.object({
-  structuredOutput: z.boolean(),
-  toolCalling: z.boolean(),
-  reasoningDepth: z.enum(REASONING_DEPTHS),
-  streamingPreferred: z.boolean(),
-  minContextTokens: z.number().int().nonnegative(),
-  visionInput: z.boolean().optional(),
-  audioInput: z.boolean().optional(),
-});
+ * for cross-checking capabil¶»§q«^

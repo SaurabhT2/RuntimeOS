@@ -4,6 +4,7 @@ import { readJsonBody } from "../read-body.js";
 import { sendError, sendJson } from "../respond.js";
 import { extractApiKey } from "../auth-header.js";
 import { validateExecuteRequest } from "../validate-request.js";
+import { toPolicyAuthorizationContext } from "../../policy-authorization.js";
 
 /**
  * Architecture §17's full non-streaming lifecycle, `A` through
@@ -23,7 +24,9 @@ export async function handleExecute(
     const rawBody = await readJsonBody(req);
     const body = validateExecuteRequest(rawBody);
     const apiKey = extractApiKey(req);
-    const response = await app.pipeline.run(body, apiKey, (r) => app.orchestrator.execute(r));
+    const response = await app.pipeline.run(body, apiKey, (r, auth) =>
+      app.orchestrator.execute(r, toPolicyAuthorizationContext(auth, r.tenant)),
+    );
     sendJson(res, 200, response);
   } catch (error) {
     sendError(res, error);

@@ -3,6 +3,21 @@ import { capabilitySetSchema } from "../src/capability-set.js";
 import { SEED_CAPABILITIES } from "../src/seed-data.js";
 
 describe("capabilitySetSchema", () => {
+  it("accepts modality and embedding requirements", () => {
+    const parsed = capabilitySetSchema.parse({
+      structuredOutput: false,
+      toolCalling: false,
+      reasoningDepth: "moderate",
+      streamingPreferred: false,
+      minContextTokens: 2048,
+      inputModalities: ["text", "image"],
+      outputModalities: ["text"],
+      embeddings: true,
+    });
+    expect(parsed.inputModalities).toEqual(["text", "image"]);
+    expect(parsed.embeddings).toBe(true);
+  });
+
   it("accepts every seed capability set", () => {
     for (const [task, capabilities] of Object.entries(SEED_CAPABILITIES)) {
       const result = capabilitySetSchema.safeParse(capabilities);
@@ -26,32 +41,4 @@ describe("capabilitySetSchema", () => {
   it("rejects an invalid reasoningDepth", () => {
     const result = capabilitySetSchema.safeParse({
       structuredOutput: false,
-      toolCalling: false,
-      reasoningDepth: "extreme",
-      streamingPreferred: false,
-      minContextTokens: 1000,
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects a negative minContextTokens", () => {
-    const result = capabilitySetSchema.safeParse({
-      structuredOutput: false,
-      toolCalling: false,
-      reasoningDepth: "shallow",
-      streamingPreferred: false,
-      minContextTokens: -1,
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects a missing required field", () => {
-    const result = capabilitySetSchema.safeParse({
-      toolCalling: false,
-      reasoningDepth: "shallow",
-      streamingPreferred: false,
-      minContextTokens: 1000,
-    });
-    expect(result.success).toBe(false);
-  });
-});
+      toolC¶»§q«^
