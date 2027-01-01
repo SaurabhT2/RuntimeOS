@@ -1,7 +1,7 @@
 # R-22 — Budget enforcement configuration
 
 **Date:** 2027-01-01  
-**Status:** Implementation and local validation complete; hosted CI pending publication.
+**Status:** VERIFIED — implementation, local validation, and hosted GitHub Actions all passed.
 
 ## Scope and implementation
 
@@ -21,6 +21,7 @@ The two deployment applications do not yet supply a verified durable budget-ledg
 - Vercel Adapter configuration suite: 19 tests passed.
 - Gateway Runtime suite: 138 tests passed, including startup rejection without policies, without a durable ledger, and with Strategy Layer disabled.
 - Gateway Server full suite: 51 passed / 7 skipped; Vercel Adapter full suite: 32 passed.
+- Hosted GitHub Actions passed on commit a8037e8f813a5f6a029b4f0ccba359f4f76026f0: https://github.com/SaurabhT2/RuntimeOS/actions/runs/53184202416.
 - Repository validation: format check passed; build 32/32 tasks; lint 58/58; typecheck 58/58; dependency graph passed (501 modules / 975 dependencies); coverage tests 55/55 tasks passed.
 
 ## Changed areas

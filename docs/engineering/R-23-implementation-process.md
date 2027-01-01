@@ -1,7 +1,7 @@
 # R-23 — Budget action routing
 
 **Date:** 2027-01-01  
-**Status:** Implementation and local validation complete; hosted CI pending publication.
+**Status:** VERIFIED — implementation, local validation, and hosted GitHub Actions all passed.
 
 ## Architecture decision
 
@@ -26,6 +26,7 @@ The gateway-runtime bootstrap integration test records actual spend from a Groq 
 - Strategy Layer: 57 tests passed.
 - Gateway Runtime: 138 tests passed, including the real provider-switch dispatch and all-candidates-excluded tests.
 - Budget Governance: 44 passed; Strategy Layer: 57 passed; Gateway Server: 51 passed / 7 skipped; Vercel Adapter: 32 passed.
+- Hosted GitHub Actions passed on commit a8037e8f813a5f6a029b4f0ccba359f4f76026f0: https://github.com/SaurabhT2/RuntimeOS/actions/runs/53184202416.
 - Repository validation: format check passed; build 32/32 tasks; lint 58/58; typecheck 58/58; dependency graph passed (501 modules / 975 dependencies); coverage tests 55/55 tasks passed.
 
 ## Changed areas

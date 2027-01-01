@@ -314,5 +314,7 @@ format check; build (32/32 tasks); lint (58/58); typecheck (58/58);
 dependency graph (501 modules / 975 dependencies); and coverage tests
 (55/55 tasks). Focused suites passed: Budget Governance 44, Strategy Layer
 57, Gateway Runtime 138, Gateway Server 51 passed / 7 skipped, and Vercel
-Adapter 32. Hosted GitHub Actions on the published main commit remains the
-final acceptance gate.
+Adapter 32. Hosted GitHub Actions passed on commit
+a8037e8f813a5f6a029b4f0ccba359f4f76026f0:
+https://github.com/SaurabhT2/RuntimeOS/actions/runs/53184202416.
+R-22 and R-23 are now verified and closed.

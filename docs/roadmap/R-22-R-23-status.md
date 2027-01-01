@@ -1,7 +1,7 @@
 # RuntimeOS roadmap addendum — R-22 and R-23
 
 **Date:** 2027-01-01  
-**Status:** Both requirements implemented and locally validated; hosted CI is the publication gate.
+**Status:** Both requirements implemented, locally validated, published to main, and verified by hosted GitHub Actions.
 
 | Requirement                             | Implementation | Validation | Result   |
 | --------------------------------------- | -------------: | ---------: | -------- |
@@ -45,7 +45,10 @@ docs/adr/0025-budget-enforcer-provider-id-and-exclusion-gap.md.
 - Gateway Server: 51 passed / 7 skipped.
 - Vercel Adapter: 32 tests passed.
 
+Hosted GitHub Actions passed on commit
+a8037e8f813a5f6a029b4f0ccba359f4f76026f0:
+https://github.com/SaurabhT2/RuntimeOS/actions/runs/53184202416
+
 This is a dated addendum to the 90-percent completion plan. It records the
 verified R-22/R-23 outcomes and does not imply that RuntimeOS as a whole has
-reached its 90-percent programme target. Hosted GitHub CI must pass on the
-published main commit before the requirements are considered fully closed.
+reached its 90-percent programme target.
