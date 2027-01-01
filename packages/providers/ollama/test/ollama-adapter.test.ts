@@ -1,70 +1,78 @@
-²×hº×.¶Ø^•«-ãM4¡þ6÷fòµëÛÛœÝNÂ˜ÛÛœÝ™\HHÂˆ[Ù[Yˆœ]Ù[Œ‹NØˆ‹ˆY\ÜØYÙ\ÎˆÞÈ›ÛNˆ\Ù\ˆˆ\ÈÛÛœÝÛÛ[ˆš[ÈˆWKˆ[\\˜]\™NˆŒ‹ˆX^Ý]]ÚÙ[œÎˆˆÝ™X[Nˆ˜[ÙKˆ[Y[Ý]\ÎˆLŸNÂ˜ÛÛœÝœÛÛˆH
-›ÙNˆ[šÛ›ÝÛ‹Ý]\ÈHŒ
-HOˆ™]È™\ÜÛœÙJ”ÓÓ‹œÝš[™ÚYžJ›ÙJKÈÝ]\ÈJNÂ‚™\ØÜšX™J“Û[XPY\\ˆ‹
+import { describe, expect, it } from "vitest";
+import { isGatewayError } from "@ai-gateway/core-contracts";
+import { OllamaAdapter } from "../src/ollama-adapter.js";
+const cred = { key: "test-key", scope: "workspace" as const };
+const req = {
+  modelId: "qwen2.5:7b",
+  messages: [{ role: "user" as const, content: "hello" }],
+  temperature: 0.2,
+  maxOutputTokens: 64,
+  stream: false,
+  timeoutMs: 1000,
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
-HOˆÂˆ]
-›X\È˜]]™HÚ]™\ÜÛœÙK\ØYÙH[™™\]Y\ÝÜ[ÛœÈ‹\Þ[˜È
-
-HOˆÂˆ]›ÙNˆ™XÛÜ™Ýš[™Ë[šÛ›ÝÛˆHßNÂˆÛÛœÝY\\ˆH™]ÈÛ[XPY\\ŠÂˆ™]Ú[\ˆ
-\Þ[˜È
-Ý\›[š]
-HOˆÂˆ›ÙHH”ÓÓ‹œ\œÙJÝš[™Ê[š]Ë˜›ÙJJH\È™XÛÜ™Ýš[™Ë[šÛ›ÝÛŽÂˆ™]\›ˆœÛÛŠÂˆY\ÜØYÙNˆÈÛÛ[ˆ˜[œÝÙ\ˆˆKˆÛ™NˆYKˆÛ™WÜ™X\ÛÛŽˆœÝÜ‹ˆ›Û\Ù]˜[ØÛÝ[ˆKˆ]˜[ØÛÝ[ˆËˆJNÂˆJH\È\[Ùˆ™]ÚˆJNÂˆÛÛœÝ™\Ý[H]ØZ]Y\\‹š[›ÚÙJ™\KÜ™Y
-NÂˆ^XÝ
-›ÙJKÓX]ÚØš™XÝ
-Âˆ[Ù[ˆœ]Ù[Œ‹NØˆ‹ˆÝ™X[Nˆ˜[ÙKˆÜ[ÛœÎˆÈ[WÜ™YXÝˆKˆJNÂˆ^XÝ
-™\Ý[
-KÓX]ÚØš™XÝ
-Âˆ^ˆ˜[œÝÙ\ˆ‹ˆ\ØYÙNˆÈ[œ]ÚÙ[œÎˆKÝ]]ÚÙ[œÎˆÈKˆš[š\Ú™X\ÛÛŽˆœÝÜ‹ˆJNÂˆJNÂˆ]
-œ\œÙ\ÈÝ™X[YY‘”ÓÓˆ[™\›Z[˜[\ØYÙH‹\Þ[˜È
-
-HOˆÂˆÛÛœÝY\\ˆH™]ÈÛ[XPY\\ŠÂˆ™]Ú[\ˆ
-\Þ[˜È
-
-HO‚ˆ™]È™\ÜÛœÙJˆ	ÞÈ›Y\ÜØYÙHŽžÈ˜ÛÛ[Žˆ›Û™HŸK™Û™HŽ™˜[Ù_WžÈ›Y\ÜØYÙHŽžÈ˜ÛÛ[ŽˆÛÈŸK™Û™HŽ™˜[Ù_WžÈ™Û™HŽYK™Û™WÜ™X\ÛÛˆŽˆœÝÜ‹œ›Û\Ù]˜[ØÛÝ[Ž™]˜[ØÛÝ[ŽŒŸW‰Ëˆ
-JH\È\[Ùˆ™]ÚˆJNÂˆÛÛœÝÚ[šÜÈH×NÂˆ›Üˆ]ØZ]
-ÛÛœÝÚ[šÈÙˆY\\‹š[›ÚÙTÝ™X[JÈ‹‹œ™\KÝ™X[NˆYHKÜ™Y
-JBˆÚ[šÜËœ\Ú
-Ú[šÊNÂˆ^XÝ
-Ú[šÜË›X\
-
-ÊHOˆË™[K^
-Kš›Ú[ŠˆŠJKÐ™J›Û™]ÛÈŠNÂˆ^XÝ
-Ú[šÜË˜]
-LJJKÓX]ÚØš™XÝ
-ÈÛ™NˆYK\ØYÙNˆÈ[œ]ÚÙ[œÎˆÝ]]ÚÙ[œÎˆˆHJNÂˆJNÂˆ]
-˜ÚXÚÜÈØ\KÝYÜÈ[™™\ÜÈ[šX[HÝ]\È‹\Þ[˜È
-
-HOˆÂˆÛÛœÝÚÈH™]ÈÛ[XPY\\ŠÈ™]Ú[\ˆ
-\Þ[˜È
-
-HOˆœÛÛŠÈ[Ù[Îˆ×HJJH\È\[Ùˆ™]ÚJNÂˆ^XÝ
-
-]ØZ]ÚËšX[ÚXÚÊÜ™Y
-JKšX[JKÐ™JYJNÂˆÛÛœÝÝÛˆH™]ÈÛ[XPY\\ŠÈ™]Ú[\ˆ
-\Þ[˜È
-
-HOˆœÛÛŠßKLÊJH\È\[Ùˆ™]ÚJNÂˆ^XÝ
-
-]ØZ]ÝÛ‹šX[ÚXÚÊÜ™Y
-JKšX[JKÐ™J˜[ÙJNÂˆJNÂˆ]
-››Ü›X[^™\È›ÝšY\ˆ\œ›ÜœÈ[™™Z™XÝÈ[\HÜ™Y[X[È‹\Þ[˜È
-
-HOˆÂˆÛÛœÝY\\ˆH™]ÈÛ[XPY\\ŠÂˆ™]Ú[\ˆ
-\Þ[˜È
-
-HOˆœÛÛŠÈ\œ›ÜŽˆ›[Ù[Z\ÜÚ[™ÈˆK
-JH\È\[Ùˆ™]ÚˆJNÂˆ]ØZ]^XÝ
-Y\\‹š[›ÚÙJ™\KÜ™Y
-JKœ™Z™XÝËÔØ]\ÙžJˆ
-Nˆ[šÛ›ÝÛŠHOˆ\ÑØ]]Ø^Q\œ›ÜŠJH	‰ˆK˜ÛÙHOOH’S•SQÔÐÒSPH‹ˆ
-NÂˆ]ØZ]^XÝ
-Y\\‹š[›ÚÙJ™\KÈ‹‹˜Ü™YÙ^NˆˆˆJJKœ™Z™XÝËÔØ]\ÙžJˆ
-Nˆ[šÛ›ÝÛŠHOˆ\ÑØ]]Ø^Q\œ›ÜŠJH	‰ˆK˜ÛÙHOOHÔ‘QS•PSÒS•SQ‹ˆ
-NÂˆJNÂˆ]
-œÝ\ÜÈÛÛ™šYÝ\™YØØ[ÛÜÝ\Ý[X]\È‹
-
-HOˆÂˆÛÛœÝY\\ˆH™]ÈÛ[XPY\\ŠÂˆšXÚ[™ÎˆÈ[œ]\ŒZÕÚÙ[œÕ\ÙˆKÝ]]\ŒZÕÚÙ[œÕ\ÙˆˆKˆJNÂˆ^XÝ
-Y\\‹™\Ý[X]PÛÜÝ
-™\JK™\Ý[X]YÛÜÝ\Ù
-KÐ™QÜ™X]\•[Š
-NÂˆJNÂŸJNÂ
+describe("OllamaAdapter", () => {
+  it("maps native chat response, usage and request options", async () => {
+    let body: Record<string, unknown> = {};
+    const adapter = new OllamaAdapter({
+      fetchImpl: (async (_url, init) => {
+        body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return json({
+          message: { content: "answer" },
+          done: true,
+          done_reason: "stop",
+          prompt_eval_count: 9,
+          eval_count: 3,
+        });
+      }) as typeof fetch,
+    });
+    const result = await adapter.invoke(req, cred);
+    expect(body).toMatchObject({
+      model: "qwen2.5:7b",
+      stream: false,
+      options: { num_predict: 64 },
+    });
+    expect(result).toMatchObject({
+      text: "answer",
+      usage: { inputTokens: 9, outputTokens: 3 },
+      finishReason: "stop",
+    });
+  });
+  it("parses streamed NDJSON and terminal usage", async () => {
+    const adapter = new OllamaAdapter({
+      fetchImpl: (async () =>
+        new Response(
+          '{"message":{"content":"one"},"done":false}\n{"message":{"content":"two"},"done":false}\n{"done":true,"done_reason":"stop","prompt_eval_count":4,"eval_count":2}\n',
+        )) as typeof fetch,
+    });
+    const chunks = [];
+    for await (const chunk of adapter.invokeStream({ ...req, stream: true }, cred))
+      chunks.push(chunk);
+    expect(chunks.map((c) => c.delta.text).join("")).toBe("onetwo");
+    expect(chunks.at(-1)).toMatchObject({ done: true, usage: { inputTokens: 4, outputTokens: 2 } });
+  });
+  it("checks /api/tags and reports unhealthy HTTP status", async () => {
+    const ok = new OllamaAdapter({ fetchImpl: (async () => json({ models: [] })) as typeof fetch });
+    expect((await ok.healthCheck(cred)).healthy).toBe(true);
+    const down = new OllamaAdapter({ fetchImpl: (async () => json({}, 503)) as typeof fetch });
+    expect((await down.healthCheck(cred)).healthy).toBe(false);
+  });
+  it("normalizes provider errors and rejects empty credentials", async () => {
+    const adapter = new OllamaAdapter({
+      fetchImpl: (async () => json({ error: "model missing" }, 404)) as typeof fetch,
+    });
+    await expect(adapter.invoke(req, cred)).rejects.toSatisfy(
+      (e: unknown) => isGatewayError(e) && e.code === "INVALID_SCHEMA",
+    );
+    await expect(adapter.invoke(req, { ...cred, key: "" })).rejects.toSatisfy(
+      (e: unknown) => isGatewayError(e) && e.code === "CREDENTIAL_INVALID",
+    );
+  });
+  it("supports configured local cost estimates", () => {
+    const adapter = new OllamaAdapter({
+      pricing: { inputPer1kTokensUsd: 1, outputPer1kTokensUsd: 2 },
+    });
+    expect(adapter.estimateCost(req).estimatedCostUsd).toBeGreaterThan(0);
+  });
+});
