@@ -95,22 +95,32 @@ describe("POST /v1/execute/pipeline", () => {
 
   it.each([
     ["workspace", { organizationId: "org-1", workspaceId: "workspace-ungranted" }],
-    ["project", { organizationId: "org-1", workspaceId: "workspace-ungranted", projectId: "project-ungranted" }],
+    [
+      "project",
+      {
+        organizationId: "org-1",
+        workspaceId: "workspace-ungranted",
+        projectId: "project-ungranted",
+      },
+    ],
     ["user", { organizationId: "org-1", userId: "user-ungranted" }],
-  ])("rejects an authenticated key's ungranted %s scope before pipeline execution", async (_scope, tenant) => {
-    server = await startTestDispatchServer();
-    const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer test-key-org-1" },
-      body: JSON.stringify({
-        id: "cross-scope-pipeline",
-        tenant,
-        steps: [{ id: "s1", task: "summarization", input: { text: "must not execute" } }],
-      }),
-    });
-    expect(res.status).toBe(403);
-    expect((await res.json()).error.code).toBe("FORBIDDEN");
-  });
+  ])(
+    "rejects an authenticated key's ungranted %s scope before pipeline execution",
+    async (_scope, tenant) => {
+      server = await startTestDispatchServer();
+      const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer test-key-org-1" },
+        body: JSON.stringify({
+          id: "cross-scope-pipeline",
+          tenant,
+          steps: [{ id: "s1", task: "summarization", input: { text: "must not execute" } }],
+        }),
+      });
+      expect(res.status).toBe(403);
+      expect((await res.json()).error.code).toBe("FORBIDDEN");
+    },
+  );
 
   it("returns 401 for a missing API key", async () => {
     server = await startTestDispatchServer();

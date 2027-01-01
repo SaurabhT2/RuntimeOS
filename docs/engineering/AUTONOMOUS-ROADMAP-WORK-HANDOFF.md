@@ -211,10 +211,10 @@ after every meaningful completion.
 
 ## R-06 — Tenant/application isolation (IN_PROGRESS)
 
-- R-05's AuthorizationService remains the single authorization authority. Execute, stream and pipeline bind body tenant assertions to the authenticated tenant and authorize before provider execution.
-- Audit found a real application isolation defect: response cache keys omitted principal identity. R-06 passes AuthContext into cache get/set and keys on stable principal identity in addition to tenant scope and request content. Tenant-independent cache mode still preserves principal isolation. Tenant/principal tuple encoding is structured to avoid delimiter collisions.
+- R-05's `AuthorizationService` remains the single authorization authority. Execute, stream and pipeline bind body tenant assertions to the authenticated tenant and authorize before provider execution.
+- Audit found a real application isolation defect: response cache keys omitted principal identity. R-06 passes `AuthContext` into cache get/set and keys on stable principal identity in addition to tenant scope and request content. Tenant-independent cache mode still preserves principal isolation. Tenant/principal tuple encoding is structured to avoid delimiter collisions.
 - Negative tests cover ungranted workspace/project/user assertions on execute, stream and pipeline; direct organization/workspace/project/user binding; application grant separation; cache principal separation and API-key rotation; credential isolation across all four tenant credential scopes; usage owner/scope authorization.
-- Local full validation passed: format, graph (455 modules / 919 dependencies), build, lint, typecheck and pnpm test. Middleware 122 passed / 2 Redis skips; gateway-runtime 129 passed; credential-resolver 185 passed; gateway-server 42 passed / 5 PostgreSQL skips.
-- Local pnpm test:coverage remains blocked by the reliability package's two skipped Redis-backed tests (44 passed / 2 skipped; 86.36% function coverage vs 90% threshold). Do not close R-06 until GitHub Actions runs those service-backed tests and passes the coverage gate.
-- Current process note: docs/engineering/R-06-implementation-process.md. Current main baseline before R-06: 016a2bfd815ce983a1a948033aaaa8043bdc1c2f.
-- Usage authorization is present in the policy matrix, but there is no public usage HTTP route in the current route table. Future usage endpoints must call authorizeResource before data access.
+- Local full validation passed: format, graph (455 modules / 919 dependencies), build, lint, typecheck and `pnpm test`. Middleware 122 passed / 2 Redis skips; gateway-runtime 129 passed; credential-resolver 185 passed; gateway-server 42 passed / 5 PostgreSQL skips.
+- Local `pnpm test:coverage` remains blocked by the reliability package's two skipped Redis-backed tests (44 passed / 2 skipped; 86.36% function coverage vs 90% threshold). Do not close R-06 until GitHub Actions runs those service-backed tests and passes the coverage gate.
+- Current process note: `docs/engineering/R-06-implementation-process.md`. Current main baseline before R-06: `016a2bfd815ce983a1a948033aaaa8043bdc1c2f`.
+- Usage authorization is present in the policy matrix, but there is no public usage HTTP route in the current route table. Future usage endpoints must call `authorizeResource` before data access.

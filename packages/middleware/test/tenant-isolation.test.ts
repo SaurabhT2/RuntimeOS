@@ -19,7 +19,15 @@ describe("authenticated tenant binding", () => {
     ["organization", { organizationId: "org-b" }],
     ["workspace", { organizationId: "org-a", workspaceId: "workspace-b" }],
     ["project", { organizationId: "org-a", workspaceId: "workspace-a", projectId: "project-b" }],
-    ["user", { organizationId: "org-a", workspaceId: "workspace-a", projectId: "project-a", userId: "user-b" }],
+    [
+      "user",
+      {
+        organizationId: "org-a",
+        workspaceId: "workspace-a",
+        projectId: "project-a",
+        userId: "user-b",
+      },
+    ],
   ])("rejects a caller assertion that changes the authenticated %s", (_scope, requested) => {
     expect(() => resolveAuthenticatedTenant(requested, authenticated)).toThrowError(
       expect.objectContaining({ code: "FORBIDDEN" }),
