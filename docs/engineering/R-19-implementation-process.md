@@ -44,8 +44,21 @@ Set MODEL_ACCESS_POLICIES_JSON to a JSON array. A tenant baseline is mandatory; 
 
 ```json
 [
-  { "organizationId": "org-acme", "principalType": "application", "allowedModels": [{ "providerId": "ollama", "modelId": "qwen2.5:7b", "aliases": ["qwen-7b"] }] },
-  { "organizationId": "org-acme", "principalType": "user", "allowedModels": [{ "providerId": "groq", "modelId": "llama-3.3-70b-versatile" }] },
-  { "organizationId": "org-acme", "principalType": "user", "role": "member", "allowedModels": [{ "providerId": "ollama", "modelId": "qwen2.5:7b", "aliases": ["qwen-7b"] }] }
+  {
+    "organizationId": "org-acme",
+    "principalType": "application",
+    "allowedModels": [{ "providerId": "ollama", "modelId": "qwen2.5:7b", "aliases": ["qwen-7b"] }]
+  },
+  {
+    "organizationId": "org-acme",
+    "principalType": "user",
+    "allowedModels": [{ "providerId": "groq", "modelId": "llama-3.3-70b-versatile" }]
+  },
+  {
+    "organizationId": "org-acme",
+    "principalType": "user",
+    "role": "member",
+    "allowedModels": [{ "providerId": "ollama", "modelId": "qwen2.5:7b", "aliases": ["qwen-7b"] }]
+  }
 ]
 ```
