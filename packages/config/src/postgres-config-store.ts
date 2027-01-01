@@ -9,6 +9,16 @@ export interface ConfigSqlExecutor {
   ): Promise<{ rows: Row[]; rowCount?: number | null }>;
 }
 
+export interface ConfigEvent {
+  id: string;
+  event: "activate" | "rollback";
+  actor: string;
+  changeSummary: string;
+  fromVersion: string | null;
+  toVersion: string;
+  createdAt: string;
+}
+
 export interface ConfigVersion {
   version: string;
   config: unknown;
@@ -71,24 +81,63 @@ export class PostgresVersionedConfigStore implements ConfigSource {
     return version;
   }
 
-  async activate(version: string): Promise<void> {
-    const result = await this.db.query<{ version: string }>(
-      `INSERT INTO runtimeos_config_heads (config_key, active_version)
-       SELECT $1, $2::bigint
-       WHERE EXISTS (
-         SELECT 1 FROM runtimeos_config_versions
-         WHERE config_key = $1 AND version = $2::bigint
-       )
-       ON CONFLICT (config_key)
-       DO UPDATE SET active_version = EXCLUDED.active_version
-       RETURNING active_version::text AS version`,
-      [this.configKey, version],
+  async activate(version: string, input: { actor: string; changeSummary: string }): Promise<void> {
+    await this.setActiveVersion(version, input, "activate");
+  }
+
+  async rollback(version: string, input: { actor: string; changeSummary: string }): Promise<void> {
+    await this.setActiveVersion(version, input, "rollback");
+  }
+
+  private async setActiveVersion(
+    version: string,
+    input: { actor: string; changeSummary: string },
+    event: "activate" | "rollback",
+  ): Promise<void> {
+    if (!/^\d+$/.test(version))
+      throw new ConfigError("Configuration version must be a positive integer.");
+    if (!input.actor.trim() || !input.changeSummary.trim()) {
+      throw new ConfigError("Configuration activation actor and change summary are required.");
+    }
+    const result = await this.db.query<{ version: string | null }>(
+      "SELECT runtimeos_activate_config_version($1, $2::bigint, $3, $4, $5)::text AS version",
+      [this.configKey, version, input.actor, input.changeSummary, event],
     );
-    if (result.rows.length === 0) {
+    if (!result.rows[0]?.version) {
       throw new ConfigError(
         `Configuration version ${version} does not exist for ${this.configKey}.`,
       );
     }
+  }
+
+  async listEvents(limit = 50): Promise<ConfigEvent[]> {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+      throw new RangeError("Config event limit must be between 1 and 500.");
+    }
+    const result = await this.db.query<{
+      event_id: string;
+      event_type: "activate" | "rollback";
+      actor: string;
+      change_summary: string;
+      from_version: string | null;
+      to_version: string;
+      created_at: Date | string;
+    }>(
+      `SELECT event_id::text, event_type, actor, change_summary,
+              from_version::text, to_version::text, created_at
+       FROM runtimeos_config_events WHERE config_key = $1
+       ORDER BY event_id DESC LIMIT $2`,
+      [this.configKey, limit],
+    );
+    return result.rows.map((row) => ({
+      id: row.event_id,
+      event: row.event_type,
+      actor: row.actor,
+      changeSummary: row.change_summary,
+      fromVersion: row.from_version,
+      toVersion: row.to_version,
+      createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+    }));
   }
 
   async currentVersion(): Promise<string | null> {

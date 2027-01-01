@@ -16,8 +16,31 @@
 - `ConfigSource` implementations: `EnvConfigSource` (single JSON env var, no
   hot-reload — env vars are fixed for a process's lifetime), `FileConfigSource`
   (JSON file on disk, hot-reload via `fs.watch`), `InMemoryConfigSource`
-  (test/embedding helper, hot-reload via `.set()`).
+  (test/embedding helper, hot-reload via `.set()`), and
+  `PostgresVersionedConfigStore` (durable immutable versions, atomic active
+  pointer, cross-instance polling and actor-attributed activation history).
 - `ConfigError` — thrown for unreadable sources or schema-validation failures.
+
+## Durable versioned configuration (R-08)
+
+`PostgresVersionedConfigStore` validates each candidate against
+`gatewayConfigSchema` before inserting an immutable version. Activation and
+rollback atomically move the active pointer under a PostgreSQL advisory lock
+and append an immutable audit event with actor, summary, previous version and
+new version. The store rejects unknown versions and blank audit metadata.
+
+Apply the explicit migrations from `apps/gateway-server`:
+
+```sh
+pnpm --filter @ai-gateway/gateway-server migrate:runtime-config
+```
+
+Production composition roots require `GATEWAY_CONFIG_STORAGE=postgres`,
+`DATABASE_URL`, and an operator-created active configuration. They fail closed
+when the schema or active configuration is absent. Do not create or activate
+configuration implicitly during server startup. For operator operations, see
+`apps/gateway-server/README.md` and
+`docs/engineering/R-08-implementation-process.md`.
 
 ## `GatewayConfig.runtimeProfileId` (v1.1, EM-6, ADR-0013)
 

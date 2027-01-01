@@ -225,3 +225,15 @@ after every meaningful completion.
 - Both temporary CI Vault tokens are generated per run and masked in logs. CI uses a disposable Vault dev server; no production Vault endpoint, production secret or infrastructure was changed.
 - Vercel Gateway and Runtime Studio checks both report SUCCESS for implementation commit a1fca6807825b65c684d79061599893353c3c306.
 - Process note: docs/engineering/R-07-implementation-process.md. R-07 is VERIFIED for repository implementation and CI acceptance. Production still needs deployment-owned Vault configuration. AWS/Azure/GCP KMS adapters are not shipped; the provider-neutral interface is the extension seam.
+
+## R-08 — Runtime configuration control (IMPLEMENTED_UNVERIFIED)
+
+The R-08 implementation and operating procedure are recorded in
+`docs/engineering/R-08-implementation-process.md`. PostgreSQL-backed versioned
+configuration is now wired into both production gateway composition roots;
+configuration candidate validation, append-only version/audit history, atomic
+activation/rollback, explicit operator commands and fail-closed production
+startup are implemented. Local unit/build/lint/typecheck evidence is recorded
+in the process note. PostgreSQL service-backed integration and the full CI run
+remain the verification gate; do not mark R-08 `VERIFIED` until those tests
+execute (not skip) and the workflow passes on the exact published commit.

@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { PostgresModelStore } from "@ai-gateway/model-registry";
 import { PostgresIdentityStore } from "@ai-gateway/middleware";
+import { PostgresVersionedConfigStore } from "@ai-gateway/config";
 import {
   AesGcmEncryptor,
   EnvelopeEncryptor,
@@ -38,7 +39,8 @@ async function main(): Promise<void> {
   const needsPostgres =
     serverConfig.modelRegistry.storage === "postgres" ||
     serverConfig.credentialStore.storage === "postgres" ||
-    serverConfig.identityStore?.storage === "postgres";
+    serverConfig.identityStore?.storage === "postgres" ||
+    serverConfig.configStore.storage === "postgres";
   const pool = needsPostgres
     ? new Pool({
         connectionString:
@@ -121,11 +123,34 @@ async function main(): Promise<void> {
         Buffer.from(serverConfig.credentialEncryption.keyBase64, "base64"),
       );
     }
+    const configSource =
+      pool && serverConfig.configStore.storage === "postgres"
+        ? new PostgresVersionedConfigStore(
+            {
+              query: async <Row = Record<string, unknown>>(
+                text: string,
+                values?: readonly unknown[],
+              ) => {
+                const result = await pool.query(text, values ? [...values] : undefined);
+                return { rows: result.rows as Row[], rowCount: result.rowCount };
+              },
+            },
+            serverConfig.configStore.configKey,
+            serverConfig.configStore.pollIntervalMs,
+          )
+        : undefined;
+    if (configSource) {
+      // Fail before listen if the explicit versioned-config migrations or
+      // initial operator-approved active version are missing.
+      await pool!.query("SELECT event_id FROM runtimeos_config_events LIMIT 0");
+      await configSource.read();
+    }
     const app = await bootstrap(serverConfig, {
       modelStore,
       credentialStore,
       credentialEncryptor,
       identityStore,
+      configSource,
     });
     const server = createHttpServer(app);
 

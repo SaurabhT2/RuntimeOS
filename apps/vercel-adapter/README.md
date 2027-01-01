@@ -166,3 +166,14 @@ Same shape as `apps/gateway-server`'s (`apps/gateway-server/README.md`,
 - Revisiting the `createServer().listen()` auto-detection capability
   (Engineering decision 7 above) in a future architecture review, if
   desired.
+
+## Versioned runtime configuration (R-08)
+
+The Vercel production adapter requires `GATEWAY_CONFIG_STORAGE=postgres`
+(default in production), `DATABASE_URL`, and an operator-provisioned active
+configuration. It fails closed if the configuration schema or active version
+is missing; it never silently falls back to process defaults or a file. Use
+the `apps/gateway-server` `migrate:runtime-config` and `runtime-config:admin`
+commands against the same database to migrate, publish, activate and roll back
+versioned configuration. Redeploy the Vercel project after activation or
+rollback so cold and warm instances converge on the same active version.

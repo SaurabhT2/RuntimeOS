@@ -39,6 +39,25 @@ describe("loadServerConfigFromEnv", () => {
     ).toThrow(/GATEWAY_API_KEYS_JSON is bootstrap-only/);
   });
 
+  it("requires PostgreSQL-backed versioned configuration in production", () => {
+    expect(() =>
+      loadServerConfigFromEnv({ ...VALID_ENV, GATEWAY_CONFIG_STORAGE: "defaults" }),
+    ).not.toThrow();
+    expect(() =>
+      loadServerConfigFromEnv({
+        NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
+        DATABASE_URL: "postgres://localhost/runtimeos",
+        GATEWAY_IDENTITY_PEPPER: "runtimeos-test-pepper-with-at-least-32-bytes",
+        VAULT_ADDR: "https://vault.example.test",
+        VAULT_TOKEN: "r04-test-token",
+        VAULT_TRANSIT_KEY_NAME: "runtimeos",
+        GATEWAY_CONFIG_STORAGE: "file",
+        GATEWAY_CONFIG_PATH: "/tmp/runtimeos-config.json",
+      }),
+    ).toThrow(/Production requires GATEWAY_CONFIG_STORAGE=postgres/);
+  });
+
   it("requires Redis in production to prevent process-local distributed-state fallback", () => {
     expect(() => loadServerConfigFromEnv({ ...VALID_ENV, NODE_ENV: "production" })).toThrow(
       /REDIS_URL is required in production/,
@@ -47,6 +66,11 @@ describe("loadServerConfigFromEnv", () => {
 
   it("applies documented defaults when only the required fields are set", () => {
     const config = loadServerConfigFromEnv(VALID_ENV);
+    expect(config.configStore).toEqual({
+      storage: "defaults",
+      configKey: "gateway",
+      pollIntervalMs: 1_000,
+    });
     expect(config.http).toEqual({ host: "0.0.0.0", port: 3000 });
     expect(config.providerPlatformKeyEnvVars).toEqual({
       groq: "GROQ_PLATFORM_API_KEY",

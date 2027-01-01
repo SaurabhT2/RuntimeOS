@@ -20,6 +20,8 @@
     "test:coverage": "vitest run --coverage",
     "clean": "rm -rf dist coverage *.tsbuildinfo",
     "migrate:identities": "node dist/migrate-identities.js",
+    "migrate:runtime-config": "node dist/migrate-runtime-config.js",
+    "runtime-config:admin": "node dist/manage-runtime-config.js",
     "identity:admin": "node dist/manage-identity.js"
   },
   "dependencies": {

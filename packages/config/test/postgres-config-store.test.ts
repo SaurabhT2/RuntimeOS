@@ -98,14 +98,69 @@ describe("PostgresVersionedConfigStore", () => {
 
   it("activates a version atomically", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [{ version: "4" }] });
-    await expect(createStore(query).activate("4")).resolves.toBeUndefined();
-    expect(String(query.mock.calls[0]?.[0])).toContain("ON CONFLICT");
-    expect(query.mock.calls[0]?.[1]).toEqual(["gateway", "4"]);
+    await expect(
+      createStore(query).activate("4", { actor: "operator-1", changeSummary: "approved rollout" }),
+    ).resolves.toBeUndefined();
+    expect(String(query.mock.calls[0]?.[0])).toContain("runtimeos_activate_config_version");
+    expect(query.mock.calls[0]?.[1]).toEqual([
+      "gateway",
+      "4",
+      "operator-1",
+      "approved rollout",
+      "activate",
+    ]);
   });
 
   it("rejects activation of an unknown version", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
-    await expect(createStore(query).activate("99")).rejects.toThrow(/does not exist/);
+    await expect(
+      createStore(query).activate("99", { actor: "operator-1", changeSummary: "invalid target" }),
+    ).rejects.toThrow(/does not exist/);
+  });
+
+  it("records rollback as an audited activation of a prior version", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ version: "3" }] });
+    await expect(
+      createStore(query).rollback("3", {
+        actor: "operator-2",
+        changeSummary: "revert unsafe rollout",
+      }),
+    ).resolves.toBeUndefined();
+    expect(String(query.mock.calls[0]?.[0])).toContain("runtimeos_activate_config_version");
+    expect(query.mock.calls[0]?.[1]).toEqual([
+      "gateway",
+      "3",
+      "operator-2",
+      "revert unsafe rollout",
+      "rollback",
+    ]);
+  });
+
+  it("requires an actor and summary for activation", async () => {
+    const query = vi.fn();
+    await expect(
+      createStore(query).activate("1", { actor: " ", changeSummary: "x" }),
+    ).rejects.toThrow(/actor and change summary are required/);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("reads the activation audit trail", async () => {
+    const query = vi.fn().mockResolvedValue({
+      rows: [
+        {
+          event_id: "9",
+          event_type: "rollback",
+          actor: "operator",
+          change_summary: "rollback",
+          from_version: "8",
+          to_version: "4",
+          created_at: "2027-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+    await expect(createStore(query).listEvents()).resolves.toMatchObject([
+      { id: "9", event: "rollback", actor: "operator", fromVersion: "8", toVersion: "4" },
+    ]);
   });
 
   it("reads only the active durable version", async () => {

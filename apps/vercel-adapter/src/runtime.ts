@@ -1,5 +1,6 @@
 import { Pool } from "pg";
 import { PostgresIdentityStore } from "@ai-gateway/middleware";
+import { PostgresVersionedConfigStore } from "@ai-gateway/config";
 import {
   bootstrap,
   buildGatewayRouter,
@@ -70,16 +71,19 @@ export async function getWarmInstance(): Promise<WarmInstance> {
     appPromise = (async () => {
       const runtimeConfig = loadVercelConfigFromEnv();
       const usePostgresIdentity = runtimeConfig.identityStore?.storage === "postgres";
-      if (usePostgresIdentity) {
+      const usePostgresConfig = runtimeConfig.configStore?.storage === "postgres";
+      if (usePostgresIdentity || usePostgresConfig) {
         identityPool = new Pool({
           connectionString: runtimeConfig.identityStore?.databaseUrl,
           max: runtimeConfig.identityStore?.poolMax ?? 10,
         });
-        await identityPool.query("SELECT principal_id FROM runtimeos_principals LIMIT 0");
-        await identityPool.query("SELECT key_id FROM runtimeos_gateway_keys LIMIT 0");
-        await identityPool.query(
-          "SELECT grant_id, revoked_at FROM runtimeos_principal_grants LIMIT 0",
-        );
+        if (usePostgresIdentity) {
+          await identityPool.query("SELECT principal_id FROM runtimeos_principals LIMIT 0");
+          await identityPool.query("SELECT key_id FROM runtimeos_gateway_keys LIMIT 0");
+          await identityPool.query(
+            "SELECT grant_id, revoked_at FROM runtimeos_principal_grants LIMIT 0",
+          );
+        }
       }
       const identityStore =
         identityPool && runtimeConfig.identityStore?.storage === "postgres"
@@ -96,10 +100,31 @@ export async function getWarmInstance(): Promise<WarmInstance> {
               runtimeConfig.identityStore.pepper!,
             )
           : undefined;
+      const configSource =
+        usePostgresConfig && identityPool && runtimeConfig.configStore
+          ? new PostgresVersionedConfigStore(
+              {
+                query: async <Row = Record<string, unknown>>(
+                  text: string,
+                  values?: readonly unknown[],
+                ) => {
+                  const result = await identityPool!.query(text, values ? [...values] : undefined);
+                  return { rows: result.rows as Row[], rowCount: result.rowCount };
+                },
+              },
+              runtimeConfig.configStore.configKey,
+              runtimeConfig.configStore.pollIntervalMs,
+            )
+          : undefined;
+      if (configSource) {
+        await identityPool!.query("SELECT event_id FROM runtimeos_config_events LIMIT 0");
+        await configSource.read();
+      }
       return bootstrap(runtimeConfig, {
         instrumentationName: "@ai-gateway/vercel-adapter",
         defaultActor: "vercel-adapter",
         identityStore,
+        configSource,
       });
     })().catch(async (error: unknown) => {
       await identityPool?.end();

@@ -28,6 +28,7 @@ import type { GatewayRuntimeConfig } from "@ai-gateway/gateway-runtime";
  */
 
 export interface GatewayServerConfig extends GatewayRuntimeConfig {
+  configStore: NonNullable<GatewayRuntimeConfig["configStore"]>;
   modelRegistry: {
     storage: "memory" | "postgres";
     databaseUrl?: string;
@@ -305,7 +306,49 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
     );
   }
 
+  const configStoreStorage =
+    env.GATEWAY_CONFIG_STORAGE ??
+    (env.NODE_ENV === "production" ? "postgres" : env.GATEWAY_CONFIG_PATH ? "file" : "defaults");
+  if (!["postgres", "file", "defaults"].includes(configStoreStorage)) {
+    throw new GatewayServerConfigError(
+      'GATEWAY_CONFIG_STORAGE must be "postgres", "file", or "defaults".',
+    );
+  }
+  if (env.NODE_ENV === "production" && configStoreStorage !== "postgres") {
+    throw new GatewayServerConfigError(
+      "Production requires GATEWAY_CONFIG_STORAGE=postgres; file/default configuration is not an approved durable control plane.",
+    );
+  }
+  if (configStoreStorage === "postgres" && !env.DATABASE_URL) {
+    throw new GatewayServerConfigError(
+      "DATABASE_URL is required when GATEWAY_CONFIG_STORAGE=postgres.",
+    );
+  }
+  if (configStoreStorage === "defaults" && env.GATEWAY_CONFIG_PATH) {
+    throw new GatewayServerConfigError(
+      "GATEWAY_CONFIG_PATH cannot be combined with GATEWAY_CONFIG_STORAGE=defaults.",
+    );
+  }
+  if (configStoreStorage === "file" && !env.GATEWAY_CONFIG_PATH) {
+    throw new GatewayServerConfigError(
+      "GATEWAY_CONFIG_PATH is required when GATEWAY_CONFIG_STORAGE=file.",
+    );
+  }
+  if (configStoreStorage === "postgres" && env.GATEWAY_CONFIG_PATH) {
+    throw new GatewayServerConfigError(
+      "GATEWAY_CONFIG_PATH cannot be combined with GATEWAY_CONFIG_STORAGE=postgres.",
+    );
+  }
   return {
+    configStore: {
+      storage: configStoreStorage as "postgres" | "file" | "defaults",
+      configKey: env.GATEWAY_CONFIG_KEY ?? "gateway",
+      pollIntervalMs: parsePositiveInt(
+        env.GATEWAY_CONFIG_POLL_INTERVAL_MS,
+        1_000,
+        "GATEWAY_CONFIG_POLL_INTERVAL_MS",
+      ),
+    },
     modelRegistry: {
       storage: modelRegistryStorage,
       databaseUrl: env.DATABASE_URL,

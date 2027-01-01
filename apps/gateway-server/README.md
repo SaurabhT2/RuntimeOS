@@ -245,3 +245,47 @@ decisions describe now lives.
 - `GatewayConfig.reliability` wiring — ADR-0010 (candidate).
 - OpenAPI schema generation — architecture §10 doesn't mandate one for
   v1.0, and nothing in Blueprint §7 EM-5's scope line names it.
+
+## Versioned runtime configuration (R-08)
+
+Production requires `GATEWAY_CONFIG_STORAGE=postgres` (the default when
+`NODE_ENV=production`), `DATABASE_URL`, and an active versioned configuration.
+The gateway does not silently fall back to defaults or a file in production.
+Development can use `defaults` (default when no config path is supplied) or
+`file` with `GATEWAY_CONFIG_PATH`. `GATEWAY_CONFIG_KEY` defaults to `gateway`;
+`GATEWAY_CONFIG_POLL_INTERVAL_MS` defaults to `1000` and must be a positive
+integer.
+
+Apply the schema explicitly before deployment:
+
+```sh
+pnpm --filter @ai-gateway/gateway-server migrate:runtime-config
+```
+
+Provision the initial configuration explicitly, then inspect its versions and
+audit trail:
+
+```sh
+pnpm --filter @ai-gateway/gateway-server runtime-config:admin seed-default --actor deploy-operator --summary "initial approved baseline"
+pnpm --filter @ai-gateway/gateway-server runtime-config:admin list
+```
+
+To publish a candidate, use a JSON file containing a complete `GatewayConfig`:
+
+```sh
+pnpm --filter @ai-gateway/gateway-server runtime-config:admin publish ./gateway-config.json --actor deploy-operator --summary "candidate routing policy"
+```
+
+Publishing validates and stores a candidate without activating it. Activate or
+roll back using the returned numeric version and explicit audit metadata:
+
+```sh
+pnpm --filter @ai-gateway/gateway-server runtime-config:admin activate 2 --actor deploy-operator --summary "approved staged rollout"
+pnpm --filter @ai-gateway/gateway-server runtime-config:admin rollback 1 --actor incident-commander --summary "rollback after observed regression"
+```
+
+Activation is an atomic PostgreSQL pointer update. Running instances retain the
+configuration loaded at bootstrap; perform the deployment platform's controlled
+rolling restart/redeployment after activation so every instance loads the same
+active version. Rollback uses the same controlled restart process. Never edit
+version or audit rows in place.

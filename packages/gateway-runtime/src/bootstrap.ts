@@ -5,6 +5,7 @@ import {
   FileConfigSource,
   gatewayConfigSchema,
   loadConfig,
+  type ConfigSource,
   type CredentialScope,
   type GatewayConfig,
 } from "@ai-gateway/config";
@@ -102,6 +103,12 @@ import { DefaultPipelineOrchestrator } from "@ai-gateway/pipeline-orchestrator";
 export interface GatewayRuntimeConfig {
   /** Optional path to a `GatewayConfig` JSON file (`@ai-gateway/config`'s `FileConfigSource`). Falls back to `DEFAULT_GATEWAY_CONFIG` plus hot-reload disabled when omitted. */
   gatewayConfigPath?: string;
+  /** Durable versioned configuration source; production must use PostgreSQL. */
+  configStore?: {
+    storage: "postgres" | "file" | "defaults";
+    configKey: string;
+    pollIntervalMs: number;
+  };
   /** Which environment variable holds each provider's platform-managed API key (`PlatformScopeResolver`'s own constructor shape, architecture §16.1). */
   providerPlatformKeyEnvVars: {
     groq: string;
@@ -234,6 +241,8 @@ export interface BootstrapOverrides {
   adapters?: ProviderAdapter[];
   /** Inject a durable model store from the hosting composition root. */
   modelStore?: ModelStore;
+  /** Inject the authoritative configuration source from the hosting composition root. */
+  configSource?: ConfigSource;
   modelRegistrySeed?: ModelDescriptor[];
   instrumentationName?: string;
   defaultActor?: string;
@@ -247,12 +256,13 @@ export interface BootstrapOverrides {
   durableBudgetLedger?: DurableBudgetLedger;
 }
 
-async function loadGatewayConfig(path: string | undefined): Promise<GatewayConfig> {
-  if (!path) {
-    return DEFAULT_GATEWAY_CONFIG;
-  }
-  const source = new FileConfigSource(path);
-  return loadConfig(source);
+async function loadGatewayConfig(
+  path: string | undefined,
+  injectedSource?: ConfigSource,
+): Promise<GatewayConfig> {
+  if (injectedSource) return loadConfig(injectedSource);
+  if (!path) return DEFAULT_GATEWAY_CONFIG;
+  return loadConfig(new FileConfigSource(path));
 }
 
 /**
@@ -281,7 +291,10 @@ export async function bootstrap(
     instrumentationName: overrides.instrumentationName ?? "@ai-gateway/gateway-server",
   });
 
-  const gatewayConfig = await loadGatewayConfig(runtimeConfig.gatewayConfigPath);
+  const gatewayConfig = await loadGatewayConfig(
+    runtimeConfig.gatewayConfigPath,
+    overrides.configSource,
+  );
   const parsedGatewayConfig = gatewayConfigSchema.safeParse(gatewayConfig);
   if (!parsedGatewayConfig.success) {
     throw new Error(`GatewayConfig failed schema validation: ${parsedGatewayConfig.error.message}`);

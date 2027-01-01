@@ -75,6 +75,9 @@ jobs:
       - name: Apply model registry migration
         run: pnpm --filter @ai-gateway/gateway-server migrate:model-registry
 
+      - name: Apply versioned runtime configuration migrations
+        run: pnpm --filter @ai-gateway/gateway-server migrate:runtime-config
+
       # Simulate a deployment where the original unqualified credential
       # migration has already run. R-02's 002 migration must preserve and
       # move this legacy encrypted row into the runtimeos schema.

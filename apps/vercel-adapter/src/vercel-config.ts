@@ -176,7 +176,49 @@ export function loadVercelConfigFromEnv(
     );
   }
 
+  const configStoreStorage =
+    env.GATEWAY_CONFIG_STORAGE ??
+    (env.NODE_ENV === "production" ? "postgres" : env.GATEWAY_CONFIG_PATH ? "file" : "defaults");
+  if (!["postgres", "file", "defaults"].includes(configStoreStorage)) {
+    throw new VercelAdapterConfigError(
+      'GATEWAY_CONFIG_STORAGE must be "postgres", "file", or "defaults".',
+    );
+  }
+  if (env.NODE_ENV === "production" && configStoreStorage !== "postgres") {
+    throw new VercelAdapterConfigError(
+      "Production requires GATEWAY_CONFIG_STORAGE=postgres; file/default configuration is not an approved durable control plane.",
+    );
+  }
+  if (configStoreStorage === "postgres" && !env.DATABASE_URL) {
+    throw new VercelAdapterConfigError(
+      "DATABASE_URL is required when GATEWAY_CONFIG_STORAGE=postgres.",
+    );
+  }
+  if (configStoreStorage === "defaults" && env.GATEWAY_CONFIG_PATH) {
+    throw new VercelAdapterConfigError(
+      "GATEWAY_CONFIG_PATH cannot be combined with GATEWAY_CONFIG_STORAGE=defaults.",
+    );
+  }
+  if (configStoreStorage === "file" && !env.GATEWAY_CONFIG_PATH) {
+    throw new VercelAdapterConfigError(
+      "GATEWAY_CONFIG_PATH is required when GATEWAY_CONFIG_STORAGE=file.",
+    );
+  }
+  if (configStoreStorage === "postgres" && env.GATEWAY_CONFIG_PATH) {
+    throw new VercelAdapterConfigError(
+      "GATEWAY_CONFIG_PATH cannot be combined with GATEWAY_CONFIG_STORAGE=postgres.",
+    );
+  }
   return {
+    configStore: {
+      storage: configStoreStorage as "postgres" | "file" | "defaults",
+      configKey: env.GATEWAY_CONFIG_KEY ?? "gateway",
+      pollIntervalMs:
+        parseOptionalPositiveInt(
+          env.GATEWAY_CONFIG_POLL_INTERVAL_MS,
+          "GATEWAY_CONFIG_POLL_INTERVAL_MS",
+        ) ?? 1_000,
+    },
     gatewayConfigPath: env.GATEWAY_CONFIG_PATH,
     redisUrl: env.REDIS_URL,
     providerPlatformKeyEnvVars: {

@@ -21,6 +21,10 @@ export default mergeConfig(
           "src/migrate-credentials.ts",
           "src/migrate-identities.ts",
           "src/manage-identity.ts",
+          // Operator-only process entrypoints; the underlying store and migration
+          // behavior is exercised by the PostgreSQL-backed CI integration tests.
+          "src/manage-runtime-config.ts",
+          "src/migrate-runtime-config.ts",
         ],
       },
     },
