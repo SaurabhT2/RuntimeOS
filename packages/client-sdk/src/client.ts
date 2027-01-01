@@ -40,5 +40,3 @@ function parseError(body: unknown, status: number, requestId: string): RuntimeOS
       ? (record.error as Record<string, unknown>)
       : record;
   const code = typeof nested.code === "string" ? nested.code : `HTTP_${status}`;
-  const message =
-+kºwµç
