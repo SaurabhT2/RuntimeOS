@@ -169,3 +169,61 @@ already wired at EM-8):
 ## Architecture reference
 
 §13
+
+## R-20: Capability access policy
+
+`StaticCapabilityAccessPolicyProvider` enforces capability grants independently
+of model allowlists and the principal/action RBAC check. The Policy Engine
+resolves the task's `CapabilitySet` through the shared Capability Registry
+(even when the optional Strategy Layer is disabled), then checks the complete
+required capability set before querying candidates or assembling an execution
+plan.
+
+- A tenant baseline for the principal type and organization is mandatory;
+  absence denies, including tasks that require no named feature capability.
+- Optional workspace/project, human-role and immutable principal rules
+  intersect the baseline. A narrower rule can only reduce access.
+- Explicit `deniedCapabilities` override all applicable allow rules.
+- Supported capability names cover structured output, tool calling,
+  streaming, vision/audio, embeddings and input/output modalities.
+- `maxReasoningDepth` and `maxContextTokens` provide explicit ceilings.
+- Request constraints and task capability requirements describe what the
+  execution needs; they never grant permission to use that capability.
+- Unmapped tasks fail closed with `capability_mapping_missing` when
+  production capability enforcement is required.
+
+The gateway-server loads `CAPABILITY_ACCESS_POLICIES_JSON` at startup. In
+PostgreSQL identity mode, capability policy enforcement is mandatory and a
+missing policy baseline denies execution. Policy changes currently require a
+gateway restart; durable policy CRUD and a policy-management API are not part
+of R-20. Redacted allow/deny outcomes are emitted as
+`policy.capability_access.decision` telemetry without capability payloads,
+request content or secrets.
+
+Example:
+
+```json
+[
+  {
+    "organizationId": "org-acme",
+    "principalType": "user",
+    "allowedCapabilities": ["structured_output", "tool_calling", "streaming"],
+    "maxReasoningDepth": "moderate",
+    "maxContextTokens": 32768
+  },
+  {
+    "organizationId": "org-acme",
+    "workspaceId": "ws-engineering",
+    "principalType": "user",
+    "role": "member",
+    "allowedCapabilities": ["structured_output", "streaming"],
+    "deniedCapabilities": ["tool_calling"]
+  },
+  {
+    "organizationId": "org-acme",
+    "principalType": "application",
+    "principalId": "app-reporting",
+    "allowedCapabilities": ["structured_output"]
+  }
+]
+```

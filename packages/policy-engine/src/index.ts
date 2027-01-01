@@ -63,3 +63,16 @@ export {
   type ModelAccessPrincipal,
   type ModelAccessPolicyProvider,
 } from "./model-access-policy.js";
+
+export {
+  CAPABILITY_NAMES,
+  StaticCapabilityAccessPolicyProvider,
+  buildCapabilityAccessRequirement,
+  type CapabilityName,
+  type CapabilityReasoningDepth,
+  type CapabilityAccessRule,
+  type CapabilityAccessRequirement,
+  type CapabilityAccessPolicyProvider,
+  type CapabilityAccessDecision,
+  type CapabilityResolver,
+} from "./capability-access-policy.js";

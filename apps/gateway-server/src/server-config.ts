@@ -81,6 +81,57 @@ const modelAccessRuleSchema = z.object({
   ),
 });
 
+const capabilityAccessRuleSchema = z.object({
+  organizationId: z.string().min(1),
+  workspaceId: z.string().min(1).optional(),
+  projectId: z.string().min(1).optional(),
+  principalType: z.enum(["user", "application"]),
+  role: z.enum(ROLES as unknown as [Role, ...Role[]]).optional(),
+  principalId: z.string().min(1).optional(),
+  allowedCapabilities: z.array(
+    z.enum([
+      "structured_output",
+      "tool_calling",
+      "streaming",
+      "vision_input",
+      "audio_input",
+      "embeddings",
+      "input_text",
+      "input_image",
+      "input_audio",
+      "input_video",
+      "input_document",
+      "output_text",
+      "output_image",
+      "output_audio",
+      "output_video",
+    ]),
+  ),
+  deniedCapabilities: z
+    .array(
+      z.enum([
+        "structured_output",
+        "tool_calling",
+        "streaming",
+        "vision_input",
+        "audio_input",
+        "embeddings",
+        "input_text",
+        "input_image",
+        "input_audio",
+        "input_video",
+        "input_document",
+        "output_text",
+        "output_image",
+        "output_audio",
+        "output_video",
+      ]),
+    )
+    .optional(),
+  maxReasoningDepth: z.enum(["shallow", "moderate", "deep"]).optional(),
+  maxContextTokens: z.number().int().nonnegative().safe().optional(),
+});
+
 const credentialPriorityEnvSchema = z
   .string()
   .optional()
@@ -363,10 +414,22 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
       "MODEL_ACCESS_POLICIES_JSON is invalid: " + modelAccessPolicies.error.message,
     );
   }
+  const capabilityAccessPolicies = env.CAPABILITY_ACCESS_POLICIES_JSON
+    ? z
+        .array(capabilityAccessRuleSchema)
+        .safeParse(parseJsonEnv(env, "CAPABILITY_ACCESS_POLICIES_JSON"))
+    : { success: true as const, data: [] as z.infer<typeof capabilityAccessRuleSchema>[] };
+  if (!capabilityAccessPolicies.success) {
+    throw new GatewayServerConfigError(
+      "CAPABILITY_ACCESS_POLICIES_JSON is invalid: " + capabilityAccessPolicies.error.message,
+    );
+  }
 
   return {
     modelAccessPolicies: modelAccessPolicies.data,
     requireModelAccessPolicy: identityStoreStorage === "postgres",
+    capabilityAccessPolicies: capabilityAccessPolicies.data,
+    requireCapabilityAccessPolicy: identityStoreStorage === "postgres",
     configStore: {
       storage: configStoreStorage as "postgres" | "file" | "defaults",
       configKey: env.GATEWAY_CONFIG_KEY ?? "gateway",

@@ -272,3 +272,13 @@ execute (not skip) and the workflow passes on the exact published commit.
 - R-17 additional provider: Mistral adapter is packaged, tested and registered in gateway bootstrap. The Mistral Small 4 model entry remains disabled until a deployment provisions and verifies a Mistral credential. See docs/engineering/R-17-implementation-process.md.
 - R-18 policy enforcement: production gateway requires trusted principal/scope context for single, streaming and pipeline inference; default-deny and stable audit reasons are enabled. R-19 model allowlists and R-20 capability access grants remain separate.
 - All local workspace gates passed on the implementation worktree. Published to `main` as `03b9b080276bcf433257c771ca812c8cb2d751dc`; GitHub Actions run [#399 / ID 53149655100](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53149655100) passed on that exact commit, including format, build, PostgreSQL migrations, dependency graph, lint, typecheck, full coverage, live Vault Transit verification and coverage upload.
+
+
+## R-20 — Capability access policy (2027-01-01; IMPLEMENTED_AWAITING_CI)
+
+- Implemented a separate default-deny capability authorization boundary in `packages/policy-engine/src/capability-access-policy.ts`; it is independent of R-05/R-18 principal/action RBAC and R-19 model allowlists.
+- Tenant baselines are mandatory. Workspace/project, human-role and immutable-principal rules intersect the baseline; explicit denies override. Reasoning-depth and context-window ceilings are enforced.
+- The Policy Engine resolves the task capability set through the shared Capability Registry even with Strategy Layer disabled. Capability checks run before candidate selection. Caller requirements never grant permission; unmapped tasks fail closed.
+- Both gateway-server and Vercel adapter configuration use `CAPABILITY_ACCESS_POLICIES_JSON`; production PostgreSQL identity mode requires the policy in both hosts. Redacted allow/deny decisions emit `policy.capability_access.decision` telemetry. Policy changes require restart; no production env or tenant policy was changed.
+- Local validation passed: policy-engine 127/127 (96.56% statements/lines, 91.12% branches, 100% functions); gateway-runtime 134/134; gateway-server 47 passed / 7 external PostgreSQL tests skipped; vercel-adapter 28/28; full workspace format, dependency graph (494 modules / 983 dependencies), build (32 tasks), lint, typecheck and coverage (55 tasks) passed.
+- The R-20 process record is `docs/engineering/R-20-implementation-process.md`. Do not mark VERIFIED until the exact published main commit passes GitHub Actions. Keep PostgreSQL integration skips distinct from CI service-backed test evidence.

@@ -289,3 +289,22 @@ configuration loaded at bootstrap; perform the deployment platform's controlled
 rolling restart/redeployment after activation so every instance loads the same
 active version. Rollback uses the same controlled restart process. Never edit
 version or audit rows in place.
+
+## Capability access policy (R-20)
+
+Set `CAPABILITY_ACCESS_POLICIES_JSON` to a JSON array of tenant baseline and
+optional workspace/project, role or principal-specific rules. Each rule names
+`organizationId`, `principalType` (`user` or `application`) and an explicit
+`allowedCapabilities` array. Optional `deniedCapabilities` always wins;
+`maxReasoningDepth` and `maxContextTokens` set additional ceilings. Applicable
+rules intersect, so role/principal rules can narrow but never widen the tenant
+baseline. An absent tenant baseline denies capability use.
+
+Production PostgreSQL identity mode requires capability access policy
+configuration. A task's required capability set is resolved from the shared
+Capability Registry and checked before candidate selection, regardless of
+whether the optional Strategy Layer is enabled. Request constraints identify
+requirements; they do not grant capability permission. Unknown/unmapped tasks
+fail closed. Policy changes currently take effect after gateway restart.
+See `packages/policy-engine/README.md` for the complete capability vocabulary
+and an example policy document.

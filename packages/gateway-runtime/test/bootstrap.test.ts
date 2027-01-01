@@ -37,6 +37,32 @@ function bootstrap(
 }
 
 describe("bootstrap", () => {
+  it("enforces resolved capability grants with Strategy Layer disabled", async () => {
+    const app = await bootstrap(
+      testRuntimeConfig({
+        enableStrategyLayer: false,
+        requireCapabilityAccessPolicy: true,
+        capabilityAccessPolicies: [
+          {
+            organizationId: "org-1",
+            principalType: "application",
+            allowedCapabilities: ["structured_output"],
+          },
+        ],
+      }),
+    );
+    await expect(
+      app.policyEngine.selectExecutionPlan(
+        { task: "complex_reasoning", input: { text: "explain the proof" }, tenant: { organizationId: "org-1" } },
+        { authorization: TEST_AUTHORIZATION },
+      ),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      details: { action: "capability.use", reason: "capability_not_allowlisted" },
+    });
+    expect(app.strategyLayer).toBeUndefined();
+  });
+
   it("wires every platform package into a GatewayApp bundle", async () => {
     const app = await bootstrap(testRuntimeConfig(), {
       adapters: [fakeAdapter({ id: "groq" }), fakeAdapter({ id: "nvidia-nim" })],

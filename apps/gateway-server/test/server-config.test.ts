@@ -383,3 +383,52 @@ describe("R-19 model access policy configuration", () => {
     ).toThrow(/MODEL_ACCESS_POLICIES_JSON is invalid/);
   });
 });
+
+describe("R-20 capability access policy configuration", () => {
+  it("parses tenant, role and principal capability grants and restrictions", () => {
+    const policies = [
+      {
+        organizationId: "org-1",
+        principalType: "user",
+        allowedCapabilities: ["structured_output", "tool_calling"],
+        maxReasoningDepth: "moderate",
+        maxContextTokens: 16_384,
+      },
+      {
+        organizationId: "org-1",
+        workspaceId: "ws-1",
+        principalType: "application",
+        principalId: "app-1",
+        allowedCapabilities: ["structured_output"],
+        deniedCapabilities: ["tool_calling"],
+      },
+    ];
+    const config = loadServerConfigFromEnv({
+      ...VALID_ENV,
+      CAPABILITY_ACCESS_POLICIES_JSON: JSON.stringify(policies),
+    });
+    expect(config.capabilityAccessPolicies).toEqual(policies);
+    expect(config.requireCapabilityAccessPolicy).toBe(false);
+  });
+
+  it("rejects malformed capability policy JSON and unknown capabilities", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        CAPABILITY_ACCESS_POLICIES_JSON: "{invalid",
+      }),
+    ).toThrow(/not valid JSON/);
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        CAPABILITY_ACCESS_POLICIES_JSON: JSON.stringify([
+          {
+            organizationId: "org-1",
+            principalType: "application",
+            allowedCapabilities: ["root_access"],
+          },
+        ]),
+      }),
+    ).toThrow(/CAPABILITY_ACCESS_POLICIES_JSON is invalid/);
+  });
+});

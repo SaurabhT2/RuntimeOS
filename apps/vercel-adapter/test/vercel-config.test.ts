@@ -249,3 +249,62 @@ describe("loadVercelConfigFromEnv", () => {
     ).toThrow(/must be a positive integer/);
   });
 });
+
+describe("R-20 capability access policy configuration", () => {
+  it("parses tenant and principal capability grants", () => {
+    const policies = [
+      {
+        organizationId: "org-1",
+        principalType: "application",
+        allowedCapabilities: ["structured_output", "tool_calling"],
+        maxReasoningDepth: "moderate",
+        maxContextTokens: 16_384,
+      },
+      {
+        organizationId: "org-1",
+        principalType: "application",
+        principalId: "app-1",
+        allowedCapabilities: ["structured_output"],
+        deniedCapabilities: ["tool_calling"],
+      },
+    ];
+    const config = loadVercelConfigFromEnv({
+      ...VALID_ENV,
+      CAPABILITY_ACCESS_POLICIES_JSON: JSON.stringify(policies),
+    });
+    expect(config.capabilityAccessPolicies).toEqual(policies);
+    expect(config.requireCapabilityAccessPolicy).toBe(false);
+  });
+
+  it("requires capability policy enforcement in production PostgreSQL identity mode", () => {
+    const config = loadVercelConfigFromEnv({
+      NODE_ENV: "production",
+      REDIS_URL: "redis://localhost:6379",
+      DATABASE_URL: "postgres://localhost/runtimeos",
+      GATEWAY_IDENTITY_PEPPER: "runtimeos-test-pepper-with-at-least-32-bytes",
+    });
+    expect(config.requireCapabilityAccessPolicy).toBe(true);
+    expect(config.capabilityAccessPolicies).toEqual([]);
+  });
+
+  it("rejects malformed capability policy JSON and unknown capabilities", () => {
+    expect(() =>
+      loadVercelConfigFromEnv({
+        ...VALID_ENV,
+        CAPABILITY_ACCESS_POLICIES_JSON: "{invalid",
+      }),
+    ).toThrow(/not valid JSON/);
+    expect(() =>
+      loadVercelConfigFromEnv({
+        ...VALID_ENV,
+        CAPABILITY_ACCESS_POLICIES_JSON: JSON.stringify([
+          {
+            organizationId: "org-1",
+            principalType: "application",
+            allowedCapabilities: ["root_access"],
+          },
+        ]),
+      }),
+    ).toThrow(/CAPABILITY_ACCESS_POLICIES_JSON is invalid/);
+  });
+});

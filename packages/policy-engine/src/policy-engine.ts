@@ -12,6 +12,12 @@ import {
 import { classifyTask } from "./task-classifier.js";
 import type { ModelAccessPolicyProvider } from "./model-access-policy.js";
 import {
+  buildCapabilityAccessRequirement,
+  type CapabilityAccessDecision,
+  type CapabilityAccessPolicyProvider,
+  type CapabilityResolver,
+} from "./capability-access-policy.js";
+import {
   DEFAULT_SCORING_WEIGHTS,
   type ExecutionPlan,
   type PolicyContext,
@@ -49,6 +55,13 @@ export interface DefaultPolicyEngineOptions {
   /** Tenant/role/principal model allowlists; required in production. */
   modelAccessPolicyProvider?: ModelAccessPolicyProvider;
   requireModelAccessPolicy?: boolean;
+  /** Enforce tenant/principal capability grants before candidate selection. */
+  capabilityAccessPolicyProvider?: CapabilityAccessPolicyProvider;
+  requireCapabilityAccessPolicy?: boolean;
+  /** Optional structural capability-registry seam used even when Strategy Layer is disabled. */
+  capabilityResolver?: CapabilityResolver;
+  /** Receives redacted capability allow/deny decisions for audit telemetry. */
+  onCapabilityAccessDecision?: (decision: CapabilityAccessDecision) => void;
 }
 
 /**
@@ -84,6 +97,10 @@ export class DefaultPolicyEngine implements PolicyEngine {
   private readonly onAuthorizationDecision?: (decision: PolicyAuthorizationDecision) => void;
   private readonly modelAccessPolicyProvider?: ModelAccessPolicyProvider;
   private readonly requireModelAccessPolicy: boolean;
+  private readonly capabilityAccessPolicyProvider?: CapabilityAccessPolicyProvider;
+  private readonly requireCapabilityAccessPolicy: boolean;
+  private readonly capabilityResolver?: CapabilityResolver;
+  private readonly onCapabilityAccessDecision?: (decision: CapabilityAccessDecision) => void;
 
   constructor(options: DefaultPolicyEngineOptions) {
     this.modelRegistry = options.modelRegistry;
@@ -101,6 +118,10 @@ export class DefaultPolicyEngine implements PolicyEngine {
     this.onAuthorizationDecision = options.onAuthorizationDecision;
     this.modelAccessPolicyProvider = options.modelAccessPolicyProvider;
     this.requireModelAccessPolicy = options.requireModelAccessPolicy ?? false;
+    this.capabilityAccessPolicyProvider = options.capabilityAccessPolicyProvider;
+    this.requireCapabilityAccessPolicy = options.requireCapabilityAccessPolicy ?? false;
+    this.capabilityResolver = options.capabilityResolver;
+    this.onCapabilityAccessDecision = options.onCapabilityAccessDecision;
   }
 
   async selectExecutionPlan(req: ExecuteRequest, ctx: PolicyContext = {}): Promise<ExecutionPlan> {
@@ -121,6 +142,74 @@ export class DefaultPolicyEngine implements PolicyEngine {
     // Step 2: Candidate Query. A caller pin is a hard candidate-set
     // restriction, never a ranking bonus. The registry's enabled filter,
     // task capabilities and request constraints still apply after the pin.
+    const capabilityAccessPrincipal = ctx.authorization
+      ? {
+          principalId: ctx.authorization.principalId,
+          principalType: ctx.authorization.principalType,
+          role: ctx.authorization.role,
+          tenant: ctx.authorization.tenant,
+        }
+      : undefined;
+    if (
+      this.requireCapabilityAccessPolicy &&
+      (!capabilityAccessPrincipal || !this.capabilityAccessPolicyProvider)
+    ) {
+      this.onCapabilityAccessDecision?.({
+        decision: "deny",
+        reason: "capability_access_policy_missing",
+        ...(ctx.authorization ? { principalType: ctx.authorization.principalType, keyId: ctx.authorization.keyId } : {}),
+        requestedCapabilityCount: 0,
+      });
+      throw new GatewayError(
+        "FORBIDDEN",
+        "No capability access policy is configured for this principal.",
+        false,
+        { action: "capability.use", reason: "capability_access_policy_missing" },
+      );
+    }
+    if (capabilityAccessPrincipal && this.capabilityAccessPolicyProvider) {
+      let resolvedCapabilities = ctx.strategyDecision?.requiredCapabilities;
+      if (resolvedCapabilities === undefined && this.capabilityResolver) {
+        try {
+          resolvedCapabilities = await this.capabilityResolver.resolveCapabilities(req.task, req);
+        } catch (error) {
+          if (error instanceof Error && error.name === "CapabilityResolutionError") {
+            this.onCapabilityAccessDecision?.({
+              decision: "deny",
+              reason: "capability_mapping_missing",
+              principalType: capabilityAccessPrincipal.principalType,
+              keyId: ctx.authorization!.keyId,
+              requestedCapabilityCount: 0,
+            });
+            throw new GatewayError(
+              "FORBIDDEN",
+              "No capability mapping is registered for the requested task.",
+              false,
+              { action: "capability.use", reason: "capability_mapping_missing" },
+            );
+          }
+          throw error;
+        }
+      }
+      const accessRequirement = buildCapabilityAccessRequirement(requirement, resolvedCapabilities);
+      const allowed = this.capabilityAccessPolicyProvider.areCapabilitiesAllowed(capabilityAccessPrincipal, accessRequirement);
+      this.onCapabilityAccessDecision?.({
+        decision: allowed ? "allow" : "deny",
+        reason: allowed ? "authorized" : "capability_not_allowlisted",
+        principalType: capabilityAccessPrincipal.principalType,
+        keyId: ctx.authorization!.keyId,
+        requestedCapabilityCount: accessRequirement.capabilities.length,
+      });
+      if (!allowed) {
+        throw new GatewayError(
+          "FORBIDDEN",
+          "The requested task capabilities are not authorized for this principal.",
+          false,
+          { action: "capability.use", reason: "capability_not_allowlisted" },
+        );
+      }
+    }
+
     const selection = req.selection ?? { mode: "automatic" as const };
     const pinnedProviderId = selection.mode === "pinned" ? selection.providerId : undefined;
     let models = await queryCandidates(this.modelRegistry, requirement, pinnedProviderId);

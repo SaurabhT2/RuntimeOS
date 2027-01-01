@@ -43,6 +43,8 @@ import {
 import {
   DefaultPolicyEngine,
   StaticModelAccessPolicyProvider,
+  StaticCapabilityAccessPolicyProvider,
+  type CapabilityAccessRule,
   type ModelAccessRule,
   type PolicyEngine,
 } from "@ai-gateway/policy-engine";
@@ -125,6 +127,9 @@ export interface GatewayRuntimeConfig {
   /** Tenant, role and principal model allowlists. Missing rules deny in production. */
   modelAccessPolicies?: ModelAccessRule[];
   requireModelAccessPolicy?: boolean;
+  /** Tenant/role/principal capability grants and restrictions; missing rules deny in production. */
+  capabilityAccessPolicies?: CapabilityAccessRule[];
+  requireCapabilityAccessPolicy?: boolean;
   /** Durable service identity configuration. Bootstrap keys are local/test only. */
   identityStore?: {
     storage: "postgres" | "bootstrap";
@@ -355,6 +360,11 @@ export async function bootstrap(
     : new InMemoryCircuitBreaker();
   const retryEngine = new DefaultRetryEngine();
 
+  // --- Capability Registry ---------------------------------------------------
+  // Shared with Strategy Layer and Policy Engine. Capability authorization
+  // therefore remains active even when the optional Strategy Layer is off.
+  const capabilityRegistry = new DefaultCapabilityRegistry({ seed: SEED_CAPABILITIES });
+
   // --- Policy Engine ---------------------------------------------------------
   const policyEngine = new DefaultPolicyEngine({
     modelRegistry,
@@ -364,6 +374,28 @@ export async function bootstrap(
       ? new StaticModelAccessPolicyProvider(runtimeConfig.modelAccessPolicies)
       : undefined,
     requireModelAccessPolicy: runtimeConfig.requireModelAccessPolicy ?? false,
+    capabilityAccessPolicyProvider: runtimeConfig.capabilityAccessPolicies?.length
+      ? new StaticCapabilityAccessPolicyProvider(runtimeConfig.capabilityAccessPolicies)
+      : undefined,
+    requireCapabilityAccessPolicy: runtimeConfig.requireCapabilityAccessPolicy ?? false,
+    capabilityResolver: capabilityRegistry,
+    onCapabilityAccessDecision: (decision) => {
+      telemetry.log(
+        decision.decision === "deny" ? "warn" : "info",
+        "policy.capability_access.decision",
+        {
+          action: "capability.use",
+          decision: decision.decision,
+          reason: decision.reason,
+          requestedCapabilityCount: decision.requestedCapabilityCount,
+          ...(decision.principalType ? { principalType: decision.principalType } : {}),
+          ...(decision.keyId ? { keyId: decision.keyId } : {}),
+        },
+      );
+      telemetry.recordMetric("policy.capability_access." + decision.decision, 1, {
+        reason: decision.reason,
+      });
+    },
     onAuthorizationDecision: (decision) => {
       telemetry.log(
         decision.decision === "deny" ? "warn" : "info",
@@ -435,7 +467,7 @@ export async function bootstrap(
   // nothing downstream needs its own copy of this flag.
   const strategyLayer: AIStrategyLayer | undefined = enableStrategyLayer
     ? new DefaultAIStrategyLayer({
-        capabilityRegistry: new DefaultCapabilityRegistry({ seed: SEED_CAPABILITIES }),
+        capabilityRegistry,
         executionProfileRegistry: createSeededExecutionProfileRegistry(),
         runtimeProfileRegistry: createSeededRuntimeProfileRegistry(),
         costOptimizer: new DefaultCostOptimizer(),

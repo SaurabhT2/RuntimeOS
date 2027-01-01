@@ -177,3 +177,14 @@ the `apps/gateway-server` `migrate:runtime-config` and `runtime-config:admin`
 commands against the same database to migrate, publish, activate and roll back
 versioned configuration. Redeploy the Vercel project after activation or
 rollback so cold and warm instances converge on the same active version.
+
+## Capability access policy (R-20)
+
+Configure `CAPABILITY_ACCESS_POLICIES_JSON` in the Vercel Project Environment
+Variables using the same JSON schema as `apps/gateway-server`. PostgreSQL
+identity mode requires capability policy enforcement. The shared runtime
+resolves task capabilities and applies default-deny tenant, role and principal
+grants before model selection, even when Strategy Layer is disabled. Missing
+tenant baselines and unmapped tasks deny execution. See
+`packages/policy-engine/README.md` for the supported capability vocabulary and
+example policy.
