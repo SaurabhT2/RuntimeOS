@@ -112,7 +112,7 @@ export class CacheMiddleware {
     if (req.constraints?.streaming) {
       return;
     }
-    const key = this.keyFor(req);
+    const key = this.keyFor(req, auth);
     if (this.redis) {
       try {
         await this.redis.set(this.keyPrefix + key, JSON.stringify(response), { PX: this.ttlMs });
