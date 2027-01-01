@@ -511,6 +511,11 @@ The SDK supports canonical typed execution, dynamic/static bearer auth, request 
 | R-11 | VERIFIED | 100% | 100% | Ollama provider adapter and full workspace CI; Actions run #389. |
 | R-12 | VERIFIED | 100% | 100% | Six Qwen variants and model-registry validation, 46/46 tests; see R-12 engineering record. |
 | R-13 | VERIFIED | 100% | 100% | Explicit provider/model selection, focused suites and full repository validation; current-main Actions run #392. |
+| R-14 | VERIFIED | 100% | 100% | Automatic routing hard p99 latency filter, unhealthy-provider exclusion and fail-closed all-unhealthy handling; full CI #399. |
+| R-15 | VERIFIED | 100% | 100% | Modality/embedding metadata, schema defaults and deterministic registry filters; model-registry 50/50 and capability-registry 27/27; full CI #399. |
+| R-16 | VERIFIED | 100% | 100% | Credential-injected provider health discovery and shared conformance; Groq 66, NVIDIA NIM 52, Ollama 15, Mistral 66 tests; full CI #399. |
+| R-17 | VERIFIED | 100% | 100% | Independently packaged Mistral adapter, gateway registration and conformance; Mistral 66 tests; full CI #399. |
+| R-18 | VERIFIED | 100% | 100% | Principal-aware default-deny policy enforced for execute, stream and pipeline; stable denial reasons and audit telemetry; full CI #399. |
 
 Scores for R-14–R-41 remain at their existing item-level register estimates pending the next requirement-specific audit. They have not been inflated based on general CI success.
 
@@ -538,4 +543,5 @@ These are register-derived, unweighted progress indicators, not a weighted progr
 
 | Date | Items | Change | Branch / commit | Evidence |
 |---|---|---|---|---|
-| 2027-01-01 | R-01–R-13; aggregate R-01–R-41 | Reconciled item status and percentages against dated verification records; recalculated full-programme and platform-core arithmetic means; explicitly superseded the prior baseline. | docs/reconcile-runtimeos-register-2027-01-01 (PR pending) | R-01 PostgreSQL CI #294; R-02 #300; R-03 #316; R-04 #328; R-05 #340; R-06 #345; R-10 #382; R-11 #389; R-12/R-13 engineering records and current-main CI #392. |
+| 2027-01-01 | R-01–R-13; aggregate R-01–R-41 | Reconciled item status and percentages against dated verification records; recalculated full-programme and platform-core arithmetic means; explicitly superseded the prior baseline. | main / commits 695a4c9, d22718e | R-01 PostgreSQL CI #294; R-02 #300; R-03 #316; R-04 #328; R-05 #340; R-06 #345; R-10 #382; R-11 #389; R-12/R-13 engineering records and current-main CI #392. |
+| 2027-01-01 | R-14–R-18; aggregate R-01–R-41 | Marked R-14–R-18 VERIFIED at 100% implementation / 100% validation based on requirement-specific tests and successful full CI; recalculated means. | main / implementation 03b9b080276bcf433257c771ca812c8cb2d751dc; evidence d5c3512bc8265f75171d945b92f72b970f327c77 | GitHub Actions #399 (ID 53149655100) passed on implementation commit; CI #400 (ID 53150247615) passed on subsequent documentation commit. |
