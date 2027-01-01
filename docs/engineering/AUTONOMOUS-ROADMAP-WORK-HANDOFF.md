@@ -237,3 +237,12 @@ startup are implemented. Local unit/build/lint/typecheck evidence is recorded
 in the process note. PostgreSQL service-backed integration and the full CI run
 remain the verification gate; do not mark R-08 `VERIFIED` until those tests
 execute (not skip) and the workflow passes on the exact published commit.
+
+## R-10 — RuntimeOS client SDK (IMPLEMENTED_UNVERIFIED)
+
+- Current baseline: R-09 merge `4ebc4764802d9b953efc1f8fcf711c0a4d31ef90`.
+- Implementation: `packages/client-sdk` (`@ai-gateway/client-sdk`), a typed TypeScript Fetch client over `@ai-gateway/core-contracts`.
+- Capabilities: static/dynamic bearer auth, canonical execute request, SSE async-iterable streaming, timeout and AbortSignal cancellation, normalized typed errors, request IDs and telemetry lifecycle hooks.
+- Documentation/design: ADR-0039 and `docs/engineering/R-10-implementation-process.md`; integration usage in `packages/client-sdk/README.md`.
+- Focused validation: 7/7 unit tests passed; package lint, typecheck and build passed. Full workspace validation and CI still required.
+- Publication: pending. Do not mark R-10 VERIFIED until a successful full GitHub Actions run for the exact PR head, merge, and verification that `main` points to the merge commit.
