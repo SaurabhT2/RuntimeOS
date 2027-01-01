@@ -75,14 +75,14 @@ A production gateway uses PostgreSQL for durable credentials and Vault
 Transit for envelope-key wrapping. Configure these values as deployment
 secrets (never commit them to a config file or print them in logs):
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `CREDENTIAL_STORE_STORAGE` | Production default is `postgres` | Durable encrypted credential storage. |
-| `VAULT_ADDR` | Yes for PostgreSQL credential storage | HTTPS Vault address. |
-| `VAULT_TOKEN` | Yes for PostgreSQL credential storage | A narrowly scoped Vault token with encrypt/decrypt permissions for the configured Transit key. |
-| `VAULT_TRANSIT_KEY_NAME` | Yes for PostgreSQL credential storage | Existing Vault Transit key name. |
-| `VAULT_NAMESPACE` | No | Vault Enterprise namespace, when applicable. |
-| `VAULT_ALLOW_INSECURE_HTTP` | No; default false | Local non-production only. Production always rejects HTTP. |
+| Variable                     | Required                                 | Purpose                                                                                         |
+| ---------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `CREDENTIAL_STORE_STORAGE`   | Production default is `postgres`         | Durable encrypted credential storage.                                                           |
+| `VAULT_ADDR`                 | Yes for PostgreSQL credential storage    | HTTPS Vault address.                                                                            |
+| `VAULT_TOKEN`                | Yes for PostgreSQL credential storage    | A narrowly scoped Vault token with encrypt/decrypt permissions for the configured Transit key.  |
+| `VAULT_TRANSIT_KEY_NAME`     | Yes for PostgreSQL credential storage    | Existing Vault Transit key name.                                                                |
+| `VAULT_NAMESPACE`            | No                                       | Vault Enterprise namespace, when applicable.                                                    |
+| `VAULT_ALLOW_INSECURE_HTTP`  | No; default false                       | Local non-production only. Production always rejects HTTP.                                     |
 
 Enable the Transit secrets engine and create the configured key before
 starting the gateway. Grant the gateway identity only the required
