@@ -33,5 +33,4 @@ describe("RuntimeOSClient", () => {
     });
   });
 
-  it("resolves a fresh access token for each request", async () => {
-    const fetchMokkºwµç
+  it("resolves a fresh access token for each request", async () => 
