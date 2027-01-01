@@ -15,7 +15,7 @@ describe("DefaultModelRegistry — queryModels filtering", () => {
   it("returns every enabled model with an empty filter", async () => {
     const reg = registry();
     const results = await reg.queryModels({});
-    expect(results).toHaveLength(SEED_MODELS.length);
+    expect(results).toHaveLength(SEED_MODELS.filter((model) => model.availability.enabled).length);
   });
 
   it("filters by providerId", async () => {
@@ -81,7 +81,9 @@ describe("DefaultModelRegistry — queryModels filtering", () => {
     const paid = await reg.queryModels({ costTier: "paid" });
     expect(free.every((m) => m.cost.tier === "free")).toBe(true);
     expect(paid.every((m) => m.cost.tier === "paid")).toBe(true);
-    expect(free.length + paid.length).toBe(SEED_MODELS.length);
+    expect(free.length + paid.length).toBe(
+      SEED_MODELS.filter((model) => model.availability.enabled).length,
+    );
   });
 
   it("combines multiple filters with AND semantics", async () => {
@@ -161,5 +163,37 @@ describe("DefaultModelRegistry — cache invalidation (architecture §14.2)", ()
     await reg.upsertModel({ ...SEED_MODELS[0]!, modelId: "notify-model" });
 
     expect(seenKeys.length).toBeGreaterThan(0);
+  });
+});
+
+describe("Qwen local model catalogue (R-12)", () => {
+  it("registers provider-scoped Qwen aliases and explicit Ollama runtime constraints", async () => {
+    const reg = registry();
+    const qwen = await reg.queryModels({ providerId: "ollama", enabledOnly: false });
+    expect(qwen.map((model) => model.modelId)).toEqual([
+      "qwen2.5:7b",
+      "qwen2.5:14b",
+      "qwen2.5:32b",
+      "qwen2.5-coder:7b",
+      "qwen2.5-coder:14b",
+      "qwen3:8b",
+    ]);
+    for (const model of qwen) {
+      expect(model.aliases).toHaveLength(1);
+      expect(model.runtimeConstraints?.runtime).toBe("ollama");
+      expect(model.runtimeConstraints?.quantization).toBe("Q4_K_M");
+      expect(model.runtimeConstraints?.recommendedRamGb).toBeGreaterThanOrEqual(
+        model.runtimeConstraints?.minRamGb ?? 0,
+      );
+      expect(model.parameters?.maxOutputTokens).toBe(8192);
+      expect(model.availability.enabled).toBe(false);
+      expect(model.availability.disabledReason).toContain("Ollama tag is installed");
+    }
+  });
+
+  it("keeps local Qwen models out of automatic routing until an operator enables them", async () => {
+    const reg = registry();
+    expect(await reg.queryModels({ providerId: "ollama" })).toEqual([]);
+    expect((await reg.queryModels({ providerId: "ollama", enabledOnly: false })).length).toBe(6);
   });
 });

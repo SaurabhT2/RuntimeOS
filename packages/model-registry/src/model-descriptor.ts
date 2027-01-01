@@ -12,6 +12,26 @@ export interface ModelDescriptor {
   modelId: string;
   /** e.g. "fast-extraction" | "complex-reasoning" | "creative" | ... */
   modelClass: string;
+  /** Provider-scoped operator-approved aliases; never globally unique. */
+  aliases?: string[];
+  /** Supported normalized generation-parameter envelope (not arbitrary provider options). */
+  parameters?: {
+    temperature?: { min: number; max: number; default?: number };
+    topP?: { min: number; max: number; default?: number };
+    topK?: { min: number; max: number; default?: number };
+    repeatPenalty?: { min: number; max: number; default?: number };
+    maxOutputTokens?: number;
+  };
+  /** Hardware/runtime prerequisites for locally hosted models. */
+  runtimeConstraints?: {
+    runtime: "ollama";
+    parameterSizeB: number;
+    quantization: string;
+    minRamGb: number;
+    recommendedRamGb: number;
+    minVramGb?: number;
+    modalities: "text"[];
+  };
   capabilities: {
     contextWindow: number;
     structuredOutput: boolean;
@@ -45,6 +65,35 @@ export const modelDescriptorSchema: z.ZodType<ModelDescriptor> = z.object({
   providerId: z.string().min(1),
   modelId: z.string().min(1),
   modelClass: z.string().min(1),
+  aliases: z.array(z.string().min(1)).optional(),
+  parameters: z
+    .object({
+      temperature: z
+        .object({ min: z.number(), max: z.number(), default: z.number().optional() })
+        .optional(),
+      topP: z
+        .object({ min: z.number(), max: z.number(), default: z.number().optional() })
+        .optional(),
+      topK: z
+        .object({ min: z.number(), max: z.number(), default: z.number().optional() })
+        .optional(),
+      repeatPenalty: z
+        .object({ min: z.number(), max: z.number(), default: z.number().optional() })
+        .optional(),
+      maxOutputTokens: z.number().int().positive().optional(),
+    })
+    .optional(),
+  runtimeConstraints: z
+    .object({
+      runtime: z.literal("ollama"),
+      parameterSizeB: z.number().positive(),
+      quantization: z.string().min(1),
+      minRamGb: z.number().positive(),
+      recommendedRamGb: z.number().positive(),
+      minVramGb: z.number().positive().optional(),
+      modalities: z.array(z.literal("text")).min(1),
+    })
+    .optional(),
   capabilities: z.object({
     contextWindow: z.number().int().positive(),
     structuredOutput: z.boolean(),
@@ -65,6 +114,7 @@ export const modelDescriptorSchema: z.ZodType<ModelDescriptor> = z.object({
   }),
   availability: z.object({
     enabled: z.boolean(),
+    disabledReason: z.string().min(1).optional(),
     regions: z.array(z.string().min(1)).optional(),
     rateLimits: z.object({
       requestsPerMinute: z.number().int().positive().optional(),
