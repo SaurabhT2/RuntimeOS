@@ -11,6 +11,8 @@
 export {
   gatewayConfigSchema,
   routingOverrideSchema,
+  credentialFallbackPolicySchema,
+  DEFAULT_CREDENTIAL_FALLBACK_POLICY_CONFIG,
   DEFAULT_GATEWAY_CONFIG,
   CREDENTIAL_SCOPES,
   ROUTING_STRATEGIES,
@@ -18,6 +20,7 @@ export {
   type GatewayConfig,
   type RoutingOverride,
   type CredentialScope,
+  type CredentialFallbackPolicyConfig,
   type RoutingStrategy,
   type BackoffStrategy,
 } from "./schema.js";

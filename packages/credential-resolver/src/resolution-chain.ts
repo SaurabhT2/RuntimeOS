@@ -1,6 +1,7 @@
 import type { CredentialScope } from "@ai-gateway/config";
 import type {
   CredentialReference,
+  CredentialResolutionTrace,
   ResolutionChain,
   ScopedCredential,
   ScopeResolver,
@@ -10,72 +11,39 @@ import type {
 import { parseCredentialReference } from "./types.js";
 import { GatewayError } from "@ai-gateway/core-contracts";
 
+/**
+ * Explicit owner-to-fallback transitions. A fallback may only move toward a
+ * broader owner; sibling scopes and cross-tenant lookups are never permitted.
+ * Platform fallback is disabled unless both the policy flag and the owner's
+ * explicit `platform` transition are present.
+ */
+export interface CredentialFallbackPolicy {
+  fallbacks: Partial<Record<CredentialScope, readonly CredentialScope[]>>;
+  allowPlatformFallback?: boolean;
+}
+
+export const DEFAULT_CREDENTIAL_FALLBACK_POLICY: CredentialFallbackPolicy = {
+  fallbacks: {
+    user: ["project", "workspace", "organization"],
+    project: ["workspace", "organization"],
+    workspace: ["organization"],
+    organization: [],
+    platform: [],
+  },
+  allowPlatformFallback: false,
+};
+
+const OWNER_ORDER: readonly CredentialScope[] = [
+  "user",
+  "project",
+  "workspace",
+  "organization",
+  "platform",
+];
+
 export interface DefaultResolutionChainOptions {
   resolvers: ScopeResolver[];
   sources: SecretSource[];
-  /**
-   * architecture Â§15.1/Â§15.2: try scopes "most specific first"
-   * (`GatewayConfig.credentialPriority`, architecture Â§15.1's comment on
-   * that field). Resolvers whose `scope` isn't in `priority` are never
-   * tried; priority entries with no matching resolver are silently
-   * skipped (lets a deployment enable only a subset of scopes).
-   */
+  /** Configured scopes are an allow-list; policy determines their safe order. */
   priority: CredentialScope[];
-  /** Optional per-credential TTL (seconds) attached to every resolved `ScopedCredential`. */
-  ttlSeconds?: number;
-}
-
-/**
- * architecture Â§15.2, verbatim behavior: "tries each configured
- * `ScopeResolver` in priority order (most specific first) and returns the
- * first hit... short-circuits â€” it does not continue past the first
- * match, even if a later scope would also resolve, since credential
- * precedence (a user's own key overriding their org's) is exactly the
- * point of scope ordering."
- */
-export class DefaultResolutionChain implements ResolutionChain {
-  private readonly orderedResolvers: ScopeResolver[];
-  private readonly sourcesById: Map<string, SecretSource>;
-  private readonly ttlSeconds: number | undefined;
-
-  constructor(options: DefaultResolutionChainOptions) {
-    const resolversByScope = new Map(options.resolvers.map((r) => [r.scope, r] as const));
-    this.orderedResolvers = options.priority
-      .map((scope) => resolversByScope.get(scope))
-      .filter((resolver): resolver is ScopeResolver => resolver !== undefined);
-    this.sourcesById = new Map(options.sources.map((s) => [s.id, s] as const));
-    this.ttlSeconds = options.ttlSeconds;
-  }
-
-  async resolve(provider: string, tenant: TenantContext): Promise<ScopedCredential | null> {
-    for (const resolver of this.orderedResolvers) {
-      const reference: CredentialReference | null = await resolver.lookup(provider, tenant);
-      if (reference === null) {
-        continue;
-      }
-      const key = await this.dereference(reference);
-      return { key, scope: resolver.scope, ttl: this.ttlSeconds };
-    }
-    return null;
-  }
-
-  private async dereference(reference: CredentialReference): Promise<string> {
-    const parsed = parseCredentialReference(reference);
-    if (!parsed) {
-      throw new GatewayError(
-        "CREDENTIAL_INVALID",
-        `Malformed credential reference: "${reference}"`,
-        false,
-      );
-    }
-    const source = this.sourcesById.get(parsed.sourceId);
-    if (!source) {
-      throw new GatewayError(
-        "CREDENTIAL_INVALID",
-        `No SecretSource registered for id "${parsed.sourceId}" (reference: "${reference}")`,
-        false,
-      );
-    }
-    return source.fetch(reference);
-  }
-}
+  /** Explicit ownership/fallback transitions. Defaults to ¶»§q«^
