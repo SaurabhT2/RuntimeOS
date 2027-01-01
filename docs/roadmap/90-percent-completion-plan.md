@@ -517,17 +517,19 @@ The SDK supports canonical typed execution, dynamic/static bearer auth, request 
 | R-17 | VERIFIED | 100% | 100% | Independently packaged Mistral adapter, gateway registration and conformance; Mistral 66 tests; full CI #399. |
 | R-18 | VERIFIED | 100% | 100% | Principal-aware default-deny policy enforced for execute, stream and pipeline; stable denial reasons and audit telemetry; full CI #399. |
 
-Scores for R-14–R-41 remain at their existing item-level register estimates pending the next requirement-specific audit. They have not been inflated based on general CI success.
+R-14–R-18 are now reconciled to VERIFIED (100% implementation / 100% validation) against their requirement-specific engineering records and successful GitHub Actions run #399 on main commit 03b9b080276bcf433257c771ca812c8cb2d751dc. Scores for R-19–R-41 remain at their existing item-level register estimates pending their next requirement-specific audit; they have not been inflated based on general CI success.
 
 #### Recalculated unweighted progress
 
 The scoring method is a simple arithmetic mean of the 41 feature rows R-01–R-41, with equal weight per requirement. R-00 is an administrative register task and is excluded. R-40 and R-41 are included in the full programme mean, even though their application-acceptance work is distinct from the platform core.
 
-- **R-01–R-41 implementation:** 2,275 percentage points / 41 = **55.5%**.
-- **R-01–R-41 validation:** 1,825 percentage points / 41 = **44.5%**.
-- **R-01–R-39 platform core implementation:** 2,275 / 39 = **58.3%**.
-- **R-01–R-39 platform core validation:** 1,825 / 39 = **46.8%**.
+- **R-01–R-41 implementation:** 2,525 percentage points / 41 = **61.6%**.
+- **R-01–R-41 validation:** 2,200 percentage points / 41 = **53.7%**.
+- **R-01–R-39 platform core implementation:** 2,525 / 39 = **64.7%**.
+- **R-01–R-39 platform core validation:** 2,200 / 39 = **56.4%**.
 - **R-40–R-41 consumer acceptance:** 0% implementation / 0% validation.
+
+The prior 55.5% / 44.5% (R-01–R-41) and 58.3% / 46.8% (R-01–R-39) figures are superseded by this update. The weighted programme maturity remains undefined; these are unweighted register means.
 
 These are register-derived, unweighted progress indicators, not a weighted programme maturity score, code-coverage percentages, or a claim that the same proportion of production deployment work is complete. Programme weights remain undefined and must be agreed before publishing a weighted headline maturity figure.
 
