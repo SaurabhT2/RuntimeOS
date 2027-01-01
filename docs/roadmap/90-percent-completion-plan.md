@@ -58,7 +58,7 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | R-03 | Shared distributed state      | Shared rate-limit, circuit-breaker, provider-health and cache state; multi-instance consistency tests.                                           | AUDIT_REQUIRED |
 | R-04 | Application/service identity  | Service principals with immutable IDs, lifecycle and scoped credentials; PostgreSQL-backed authentication and provisioning are wired and CI-tested. | VERIFIED |
 | R-05 | RBAC and authorization        | Enforced role/scope/resource checks on every protected route and operation; deny-by-default tests; service-backed integration verified in CI.         | VERIFIED       |
-| R-06 | Tenant/application isolation  | Organization/workspace/project/application/user scope binding; cross-tenant negative tests for execute, stream, pipeline, credentials and usage. | IN_PROGRESS |
+| R-06 | Tenant/application isolation  | Organization/workspace/project/application/user scope binding; cross-tenant negative tests for execute, stream, pipeline, credentials and usage. | VERIFIED |
 | R-07 | Secret manager integrations   | Pluggable Vault/cloud KMS/secret-manager implementation selected for deployment; no plaintext secrets in app config/logs.                        | AUDIT_REQUIRED |
 | R-08 | Runtime configuration control | Validated, versioned, auditable configuration with safe rollout/rollback and no insecure fallback in production profile.                         | AUDIT_REQUIRED |
 
@@ -458,4 +458,4 @@ Detailed execution strategies and cross-window autonomous operating rules are ma
 - Replaced delimiter-joined tenant cache keys with structured tuple encoding to prevent tenant-ID delimiter collisions.
 - Added negative tests for workspace/project/user scope spoofing on execute, stream and pipeline; direct tenant binding tests for all four hierarchy/identity fields; application grant separation; cache separation and key rotation.
 - Local format, graph (455 modules / 919 dependencies), build, lint, typecheck and full test suites passed. Middleware 122 passed / 2 Redis skips; gateway-runtime 129 passed; credential-resolver 185 passed; gateway-server 42 passed / 5 PostgreSQL skips.
-- Local coverage gate remains unverified because the two Redis-backed reliability tests were skipped and reliability function coverage was 86.36% against 90%. Service-backed CI is required before closure.
+- GitHub Actions [run #345](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53098109959) passed end-to-end, including the coverage gate with Redis and PostgreSQL services. Middleware 124 passed, gateway-runtime 129 passed, gateway-server 47 passed (including all 3 PostgreSQL-backed identity-store integration tests), credential-resolver 185 passed, and reliability 46 passed.

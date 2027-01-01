@@ -4,7 +4,7 @@
 **Repository:** SaurabhT2/RuntimeOS  
 **Requirement:** Organization/workspace/project/application/user scope binding and cross-tenant negative tests for execute, stream, pipeline, credentials and usage.  
 **Normative baseline:** ADR-0030 and ADR-0036; R-05's central AuthorizationService is the only authorization policy evaluator.  
-**Status:** IN_PROGRESS — local implementation and full non-coverage validation pass; service-backed GitHub Actions evidence is pending.
+**Status:** VERIFIED — local validation and GitHub Actions run #345 passed, including Redis- and PostgreSQL-backed integration tests and the repository coverage gate.
 
 ## 1. Audit findings
 
@@ -68,4 +68,8 @@ R-06 does not add a usage API because none is currently exposed. Usage authoriza
 
 ## 6. Publication and final evidence
 
-Pending the final CI run against the published main commit. Update this section with the exact main SHA, Actions run ID/URL, service-backed integration counts, and final VERIFIED status only after those checks pass.
+- **Main commit:** 4048f125de65f95f40616236d2bdd29a28ba871b.
+- **GitHub Actions:** [run #345](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53098109959) succeeded end-to-end. Format, build, all migration steps, dependency graph, lint, typecheck, full test-with-coverage and coverage upload passed.
+- **Service-backed test results:** middleware 124 passed (Redis integration executed); gateway-runtime 129 passed; gateway-server 47 passed (including all 3 PostgreSQL-backed identity-store integration tests); credential-resolver 185 passed; reliability 46 passed (Redis-backed coverage gate passed).
+- **Vercel build checks:** runtime-os-gateway and runtime-os-runtime-studio both report SUCCESS for the tested main commit.
+- R-06 is VERIFIED. The separate live gateway health configuration issue from missing REDIS_URL remains tracked under R-03/R-08; it is not an R-06 isolation failure.

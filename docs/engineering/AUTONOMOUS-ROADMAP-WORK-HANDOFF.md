@@ -208,12 +208,12 @@ after every meaningful completion.
 - **Separate live deployment blocker (R-03/R-08):** gateway `GET /v1/health` returns HTTP 500 because project-level `REDIS_URL` is absent. Do not invent a value; configure the existing Redis service before production request-path smoke.
 - **Next requirement:** R-06 — exhaustive cross-route application isolation. Keep R-05 policy as the single authorization source; R-06 must verify organization/workspace/project/application/user scope across execute, stream, pipeline, credential resolution and usage without weakening R-05.
 
-## R-06 — Tenant/application isolation (IN_PROGRESS)
+## R-06 — Tenant/application isolation (VERIFIED)
 
 - R-05's `AuthorizationService` remains the single authorization authority. Execute, stream and pipeline bind body tenant assertions to the authenticated tenant and authorize before provider execution.
 - Audit found a real application isolation defect: response cache keys omitted principal identity. R-06 passes `AuthContext` into cache get/set and keys on stable principal identity in addition to tenant scope and request content. Tenant-independent cache mode still preserves principal isolation. Tenant/principal tuple encoding is structured to avoid delimiter collisions.
 - Negative tests cover ungranted workspace/project/user assertions on execute, stream and pipeline; direct organization/workspace/project/user binding; application grant separation; cache principal separation and API-key rotation; credential isolation across all four tenant credential scopes; usage owner/scope authorization.
-- Local full validation passed: format, graph (455 modules / 919 dependencies), build, lint, typecheck and `pnpm test`. Middleware 122 passed / 2 Redis skips; gateway-runtime 129 passed; credential-resolver 185 passed; gateway-server 42 passed / 5 PostgreSQL skips.
-- Local `pnpm test:coverage` remains blocked by the reliability package's two skipped Redis-backed tests (44 passed / 2 skipped; 86.36% function coverage vs 90% threshold). Do not close R-06 until GitHub Actions runs those service-backed tests and passes the coverage gate.
-- Current process note: `docs/engineering/R-06-implementation-process.md`. Current main baseline before R-06: `016a2bfd815ce983a1a948033aaaa8043bdc1c2f`.
+- GitHub Actions [run #345](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53098109959) passed end-to-end: format, build, all migrations, graph, lint, typecheck, full test-with-coverage and coverage upload. Middleware 124 passed (Redis integration executed); gateway-runtime 129 passed; gateway-server 47 passed (including all 3 PostgreSQL-backed identity-store integration tests); credential-resolver 185 passed; reliability 46 passed.
+
+- Current process note: `docs/engineering/R-06-implementation-process.md`. Main implementation commit: `c516aa0ad0310ac3152c338fd72bdaf560362e7b`; final R-06 documentation commit follows this verification record.
 - Usage authorization is present in the policy matrix, but there is no public usage HTTP route in the current route table. Future usage endpoints must call `authorizeResource` before data access.
