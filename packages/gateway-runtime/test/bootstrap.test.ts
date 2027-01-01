@@ -53,7 +53,11 @@ describe("bootstrap", () => {
     );
     await expect(
       app.policyEngine.selectExecutionPlan(
-        { task: "complex_reasoning", input: { text: "explain the proof" }, tenant: { organizationId: "org-1" } },
+        {
+          task: "complex_reasoning",
+          input: { text: "explain the proof" },
+          tenant: { organizationId: "org-1" },
+        },
         { authorization: TEST_AUTHORIZATION },
       ),
     ).rejects.toMatchObject({

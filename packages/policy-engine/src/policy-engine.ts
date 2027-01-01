@@ -157,7 +157,9 @@ export class DefaultPolicyEngine implements PolicyEngine {
       this.onCapabilityAccessDecision?.({
         decision: "deny",
         reason: "capability_access_policy_missing",
-        ...(ctx.authorization ? { principalType: ctx.authorization.principalType, keyId: ctx.authorization.keyId } : {}),
+        ...(ctx.authorization
+          ? { principalType: ctx.authorization.principalType, keyId: ctx.authorization.keyId }
+          : {}),
         requestedCapabilityCount: 0,
       });
       throw new GatewayError(
@@ -192,7 +194,10 @@ export class DefaultPolicyEngine implements PolicyEngine {
         }
       }
       const accessRequirement = buildCapabilityAccessRequirement(requirement, resolvedCapabilities);
-      const allowed = this.capabilityAccessPolicyProvider.areCapabilitiesAllowed(capabilityAccessPrincipal, accessRequirement);
+      const allowed = this.capabilityAccessPolicyProvider.areCapabilitiesAllowed(
+        capabilityAccessPrincipal,
+        accessRequirement,
+      );
       this.onCapabilityAccessDecision?.({
         decision: allowed ? "allow" : "deny",
         reason: allowed ? "authorized" : "capability_not_allowlisted",

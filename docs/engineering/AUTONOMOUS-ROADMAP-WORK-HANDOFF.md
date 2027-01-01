@@ -273,7 +273,6 @@ execute (not skip) and the workflow passes on the exact published commit.
 - R-18 policy enforcement: production gateway requires trusted principal/scope context for single, streaming and pipeline inference; default-deny and stable audit reasons are enabled. R-19 model allowlists and R-20 capability access grants remain separate.
 - All local workspace gates passed on the implementation worktree. Published to `main` as `03b9b080276bcf433257c771ca812c8cb2d751dc`; GitHub Actions run [#399 / ID 53149655100](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53149655100) passed on that exact commit, including format, build, PostgreSQL migrations, dependency graph, lint, typecheck, full coverage, live Vault Transit verification and coverage upload.
 
-
 ## R-20 — Capability access policy (2027-01-01; IMPLEMENTED_AWAITING_CI)
 
 - Implemented a separate default-deny capability authorization boundary in `packages/policy-engine/src/capability-access-policy.ts`; it is independent of R-05/R-18 principal/action RBAC and R-19 model allowlists.
