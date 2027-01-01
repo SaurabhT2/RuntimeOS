@@ -284,6 +284,8 @@ describe.skipIf(!liveVaultAddress || !liveVaultToken || !liveVaultKeyName || !li
       address: liveVaultAddress ?? "https://vault.invalid",
       token: liveVaultToken ?? "not-configured",
       keyName: liveVaultKeyName ?? "not-configured",
+      // The disposable CI Vault dev server is local HTTP; production remains HTTPS-only.
+      allowInsecureHttp: true,
     });
 
     it("proves live key access, envelope encryption, rotation and historical-key recovery", async () => {
