@@ -189,9 +189,9 @@ describe("loadVercelConfigFromEnv", () => {
 
   it("throws for missing, malformed, invalid, and empty bootstrap API keys", () => {
     expect(() => loadVercelConfigFromEnv({})).toThrow(VercelAdapterConfigError);
-    expect(() =>
-      loadVercelConfigFromEnv({ GATEWAY_API_KEYS_JSON: "{not json" }),
-    ).toThrow(/not valid JSON/);
+    expect(() => loadVercelConfigFromEnv({ GATEWAY_API_KEYS_JSON: "{not json" })).toThrow(
+      /not valid JSON/,
+    );
     expect(() =>
       loadVercelConfigFromEnv({
         GATEWAY_API_KEYS_JSON: JSON.stringify([{ apiKey: "k1" }]),
@@ -200,9 +200,9 @@ describe("loadVercelConfigFromEnv", () => {
     expect(() => loadVercelConfigFromEnv({ GATEWAY_API_KEYS_JSON: "[]" })).toThrow(
       /at least one API key/,
     );
-    expect(
-      loadVercelConfigFromEnv({ GATEWAY_ALLOW_DEV_DEFAULTS: "true" }).apiKeys[0]?.apiKey,
-    ).toBe("dev-local-only-insecure-key");
+    expect(loadVercelConfigFromEnv({ GATEWAY_ALLOW_DEV_DEFAULTS: "true" }).apiKeys[0]?.apiKey).toBe(
+      "dev-local-only-insecure-key",
+    );
   });
 
   it("rejects invalid credential priorities, booleans, and numeric settings", () => {
@@ -232,9 +232,9 @@ describe("loadVercelConfigFromEnv", () => {
         RATE_LIMIT_WINDOW_MS: "bad",
       }),
     ).toThrow(/must be a positive integer/);
-    expect(() =>
-      loadVercelConfigFromEnv({ ...VALID_ENV, CACHE_TTL_MS: "0" }),
-    ).toThrow(/must be a positive integer/);
+    expect(() => loadVercelConfigFromEnv({ ...VALID_ENV, CACHE_TTL_MS: "0" })).toThrow(
+      /must be a positive integer/,
+    );
     expect(() =>
       loadVercelConfigFromEnv({
         ...VALID_ENV,
