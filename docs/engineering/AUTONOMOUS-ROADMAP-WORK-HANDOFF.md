@@ -29,4 +29,220 @@ decisions, not ask the user to restate the strategy or perform routine work.
 
 The named sandbox is persistent, but sessions can stop or expire. Resume it when
 needed. GitHub is the durable source of truth. Publish important work; do not
-rely only on a 
+rely only on a sandbox snapshot.
+
+## 2. Existing process records
+
+- R-01: docs/engineering/R-01-implementation-process.md — PostgreSQL model
+  registry, implementation sequence, CI corrections, merge evidence and
+  hosted-workspace publication recovery.
+- R-02: docs/engineering/R-02-implementation-process.md — durable credential
+  store, production encryption policy, schema migration and validation procedure.
+- R-03: docs/engineering/R-03-implementation-process.md — Redis shared state,
+  environment-propagation root cause, corrective commits and executed test
+  evidence.
+
+These records are mandatory reading. Reuse their patterns, but verify current
+source and CI rather than copying historical assumptions blindly.
+
+## 3. Consolidated R-01/R-02/R-03 position
+
+### R-01 — Durable model registry
+
+- PR #11, merge commit
+  d36dfadd4e53ba994215d376eb2f124f30e7da77.
+- Actions run #294, ID 52915843047, passed, including executed PostgreSQL 16
+  integration testing.
+- State: implemented; validation is not fully closed.
+- Caveat: the R-01 process note records schema-qualification and
+  production-deployment evidence gaps. Do not mark VERIFIED until closed.
+
+### R-02 — Durable credential store
+
+- Implementation commit cbcaa25; Actions run #300 passed.
+- Evidence covers encrypted persistence, tenant isolation, compare-and-swap
+  rotation, expiry, revocation, migration/legacy preservation and
+  separate-process persistence.
+- State: VERIFIED for repository acceptance criteria.
+- Caveat: live Vault Transit smoke testing is an external operational check.
+  Never claim it ran without endpoint-backed evidence.
+
+### R-03 — Shared distributed state
+
+- Final implementation commit af1afebaf6ffab9e216582700f166fc0cf57c0d8.
+- Actions run #316, ID 52975976481, passed.
+- Redis shared-state suites: middleware 2/2 and reliability 4/4 passed.
+- State: implemented and CI-passed.
+- Three unrelated conformance tests were skipped. Do not claim zero skips
+  repository-wide.
+
+## 4. Autonomous execution contract
+
+The agent owns the engineering loop. Do not ask the user which file to inspect,
+which command to run, how to debug a normal CI failure, or to perform routine
+shell/GitHub operations that connected tools can perform. Do not wait for
+step-by-step direction when autonomous roadmap execution is in scope.
+
+For each open requirement:
+
+1. **Discover:** Read canonical acceptance criteria and inspect implementation,
+   composition roots, configuration, migrations, tests, CI workflow and Git
+   history.
+2. **Plan:** Identify the actual acceptance gap, likely root cause, affected
+   files, dependencies, risks and a targeted test strategy. Prefer
+   evidence-based fixes over speculative trial-and-error.
+3. **Implement:** Complete code, schema, configuration, tests and docs
+   end-to-end. Preserve architecture and backwards compatibility unless
+   acceptance requires a change.
+4. **Validate:** Run focused tests first, then format, dependency graph, build,
+   lint, typecheck and full coverage/CI as appropriate. Exercise real
+   service-backed tests with required services and environment variables.
+5. **Diagnose:** Read relevant logs, isolate the failing layer and fix root
+   cause. Do not weaken assertions, thresholds, tenant isolation or acceptance
+   criteria just to make CI green.
+6. **Prove closure:** Re-run affected tests and full CI after the final code
+   change. Inspect job steps and test counts to prove critical tests executed,
+   rather than skipped.
+7. **Publish:** Commit coherent changes, push/merge to main under repository
+   policy, and verify the exact published SHA and successful Actions run. A
+   local commit is not completion.
+8. **Update records:** Update the requirement process note, roadmap status and
+   dated evidence trail with exact SHA, PR, workflow run number/ID, tests,
+   counts and remaining caveats.
+9. **Continue:** Move to the next open requirement without waiting for the user
+   to say “continue” when autonomous execution is in scope. Reassess
+   dependencies and do not close dependent work prematurely.
+
+## 5. Evidence and status discipline
+
+- **Planned:** no implementation evidence.
+- **In progress:** implementation incomplete or changing.
+- **Implemented:** source, configuration or migration exists, but required
+  validation is incomplete.
+- **Validated:** relevant acceptance tests executed and passed; identify any
+  untested criteria.
+- **VERIFIED / closed:** every repository-level acceptance criterion has
+  executed evidence and the roadmap closure rule is met.
+- **Blocked (external):** use only for a concrete unavailable dependency, such
+  as a required production Vault endpoint or credential. Continue all
+  independent work and state exactly what is missing and why existing
+  connected tools cannot obtain it. Ordinary engineering uncertainty is not a
+  user blocker.
+
+A green workflow summary is insufficient. Confirm tested commit, job steps,
+test names/counts, service health, environment propagation, migrations and
+artifacts. Distinguish unit, integration, skipped, local and CI tests. Do not
+claim production deployment or live external-system validation based only on
+disposable CI infrastructure.
+
+## 6. Validation baseline
+
+Run focused package tests first, then the repository scripts:
+
+    pnpm format:check
+    pnpm graph:check:ci
+    pnpm build
+    pnpm lint
+    pnpm typecheck
+    pnpm test:coverage
+
+For PostgreSQL, Redis or Vault-backed tests, confirm the service is provisioned
+and healthy and that the connection environment reaches the package process.
+A skipped integration test is not a pass.
+
+## 7. Guardrails
+
+- Follow RuntimeOS architecture and dependency boundaries; inspect source
+  before introducing abstractions.
+- Preserve tenant isolation, secret handling, encryption, migration safety,
+  concurrency semantics and failure behavior.
+- Never expose credentials, tokens, private keys or secret environment values
+  in logs, commits or reports.
+- Do not run destructive production migrations, delete data, revoke credentials
+  or perform irreversible actions without required authorization. Prefer
+  disposable CI/test infrastructure.
+- Never invent evidence. If a test did not execute, say so and fix the reason
+  where possible.
+- Do not repeatedly rerun unchanged failures. Extract the failure, trace root
+  cause, make a targeted correction, then rerun.
+- Avoid broad unrelated refactors while closing a requirement.
+
+## 8. End-of-session report
+
+Report:
+
+1. Requirement(s) closed and exact status.
+2. Main commit SHA and PR URL.
+3. CI run number, run ID and URL; identify the tested SHA.
+4. Key test suites and executed/pass/skip counts.
+5. Remaining gaps, external blockers or none.
+6. Process note and roadmap files updated.
+7. Next requirement autonomously selected and its dependency/reason, unless
+   the programme scope is complete.
+
+The user should not have to reconstruct the work or repeat the strategy in
+another window. Keep this handoff and the per-requirement process notes current
+after every meaningful completion.
+
+## R-04 — Application/service identity (VERIFIED)
+
+- **Final tested main commit:** `b70afede9eb8f32757be31237849d6f74fb97e7e`.
+- **CI evidence:** [Run #328 / ID 53018478444](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53018478444) passed against that exact commit.
+- Durable identity is wired through `AuthMiddleware`, the shared middleware pipeline, streaming and pipeline routes, gateway-server and the Vercel adapter.
+- Application principals use immutable UUID IDs, explicit tenant-scoped permission grants, HMAC-verifier-backed audience-bound keys, expiry, revocation, last-used tracking and principal enable/disable.
+- Production rejects `GATEWAY_API_KEYS_JSON`; configure `DATABASE_URL` and a stable `GATEWAY_IDENTITY_PEPPER` (at least 32 UTF-8 bytes). Apply `pnpm --filter @ai-gateway/gateway-server migrate:identities` before startup.
+- The current identity migration uses the database's configured search path. Before a shared-database rollout, explicitly reconcile `runtimeos` schema ownership and dedicated database-role grants; CI used an isolated PostgreSQL database.
+- PostgreSQL integration suite executed **3/3 tests**. Redis regression suites passed: middleware **2/2**, reliability **4/4**. Three unrelated conformance tests were skipped; do not claim repository-wide zero skips.
+- Operator provisioning and lifecycle commands are provided by `pnpm --filter @ai-gateway/gateway-server identity:admin`; see the R-04 process note for safe key overlap/rotation.
+- R-04 closes repository-level principal identity and credential lifecycle acceptance. It does **not** close the full R-05 RBAC action/resource matrix or R-06 cross-tenant policy suite. Continue those separately.
+
+## R-05 — Complete action/resource RBAC (VERIFIED)
+
+- **Implementation commit:** `39c27eab749073bb31ba1aaa4a63a743b71a7fc4`; **latest main commit:** `42e270278344166d0401104fa63f554d264cbd74`.
+- Implemented the ADR-0030/ADR-0036 default-deny action/resource evaluator for inference, execution history, usage, policy, project, gateway keys, credentials, audit and principal resources. Unknown actions, mismatched resource types, malformed ancestry, missing grants and cross-scope requests deny.
+- Human `org_admin`, `workspace_admin` and `member` role matrix is explicit and action-specific. Application principals do not inherit human roles; each action requires an explicit grant at the exact organization/workspace/project scope. `*_own` requires exact principal ownership.
+- Application execution now requires both `inference.execute` and `credential.resolve`; the second is checked before provider credential lookup and never grants secret-read access. Execution, stream and pipeline routes use the same authorization entry point. Denials emit redacted security log/metric fields.
+- **Local validation:** `pnpm format:check`, `pnpm graph:check:ci`, `pnpm build`, `pnpm lint`, `pnpm typecheck` and `pnpm test` all passed. Graph check: 454 modules / 916 dependencies, no violations. Middleware suite: 112 passed / 2 Redis integration skips; gateway-server: 42 passed / 5 PostgreSQL-backed integration skips; gateway-runtime full suite/build passed.
+- **Vercel production builds:** runtime-studio and gateway both reached READY for the tested main commit. Gateway `GET /v1/health` returned HTTP 500 at bootstrap because the gateway Vercel project has no project-level `REDIS_URL`, which production config requires. Do not fabricate or create a Redis URL; configure the existing shared Redis service under separate R-03/R-08 deployment work before production request-path smoke.
+- **GitHub Actions:** run [#340](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53094547641) succeeded end-to-end. Format, build, all migration steps, dependency graph, lint, typecheck, test-with-coverage and coverage upload passed. Middleware: 114 passed; gateway-server: 47 passed including all 3 PostgreSQL-backed identity-store integration tests; gateway-runtime: 120 passed. R-05 is VERIFIED.
+- **Separate live deployment blocker (R-03/R-08):** gateway `GET /v1/health` returns HTTP 500 because project-level `REDIS_URL` is absent. Do not invent a value; configure the existing Redis service before production request-path smoke.
+- **Next requirement:** R-06 — exhaustive cross-route application isolation. Keep R-05 policy as the single authorization source; R-06 must verify organization/workspace/project/application/user scope across execute, stream, pipeline, credential resolution and usage without weakening R-05.
+
+## R-06 — Tenant/application isolation (VERIFIED)
+
+- R-05's `AuthorizationService` remains the single authorization authority. Execute, stream and pipeline bind body tenant assertions to the authenticated tenant and authorize before provider execution.
+- Audit found a real application isolation defect: response cache keys omitted principal identity. R-06 passes `AuthContext` into cache get/set and keys on stable principal identity in addition to tenant scope and request content. Tenant-independent cache mode still preserves principal isolation. Tenant/principal tuple encoding is structured to avoid delimiter collisions.
+- Negative tests cover ungranted workspace/project/user assertions on execute, stream and pipeline; direct organization/workspace/project/user binding; application grant separation; cache principal separation and API-key rotation; credential isolation across all four tenant credential scopes; usage owner/scope authorization.
+- GitHub Actions [run #345](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53098109959) passed end-to-end: format, build, all migrations, graph, lint, typecheck, full test-with-coverage and coverage upload. Middleware 124 passed (Redis integration executed); gateway-runtime 129 passed; gateway-server 47 passed (including all 3 PostgreSQL-backed identity-store integration tests); credential-resolver 185 passed; reliability 46 passed.
+
+- Current process note: `docs/engineering/R-06-implementation-process.md`. Main implementation commit: `c516aa0ad0310ac3152c338fd72bdaf560362e7b`; final R-06 documentation commit follows this verification record.
+- Usage authorization is present in the policy matrix, but there is no public usage HTTP route in the current route table. Future usage endpoints must call `authorizeResource` before data access.
+
+## R-07 — Secret manager integrations (VERIFIED)
+
+- The production gateway composes PostgreSQL credential storage with EnvelopeEncryptor and VaultTransitKeyEncryptionProvider. Startup performs an actual Transit wrap/unwrap probe before bootstrap/listen; missing or unusable Vault configuration fails closed.
+- CI [run #353](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53102126994) passed the full repository workflow, including a separate direct-Vitest live Vault Transit integration step. The generated least-privilege token successfully encrypts/decrypts and is denied key rotation; admin rotation, old-envelope decrypt and rewrap to the new key version all passed.
+- Both temporary CI Vault tokens are generated per run and masked in logs. CI uses a disposable Vault dev server; no production Vault endpoint, production secret or infrastructure was changed.
+- Vercel Gateway and Runtime Studio checks both report SUCCESS for implementation commit a1fca6807825b65c684d79061599893353c3c306.
+- Process note: docs/engineering/R-07-implementation-process.md. R-07 is VERIFIED for repository implementation and CI acceptance. Production still needs deployment-owned Vault configuration. AWS/Azure/GCP KMS adapters are not shipped; the provider-neutral interface is the extension seam.
+
+## R-08 — Runtime configuration control (IMPLEMENTED_UNVERIFIED)
+
+The R-08 implementation and operating procedure are recorded in
+`docs/engineering/R-08-implementation-process.md`. PostgreSQL-backed versioned
+configuration is now wired into both production gateway composition roots;
+configuration candidate validation, append-only version/audit history, atomic
+activation/rollback, explicit operator commands and fail-closed production
+startup are implemented. Local unit/build/lint/typecheck evidence is recorded
+in the process note. PostgreSQL service-backed integration and the full CI run
+remain the verification gate; do not mark R-08 `VERIFIED` until those tests
+execute (not skip) and the workflow passes on the exact published commit.
+
+## R-10 — RuntimeOS client SDK (IMPLEMENTED_UNVERIFIED)
+
+- Current baseline: R-09 merge `4ebc4764802d9b953efc1f8fcf711c0a4d31ef90`.
+- Implementation: `packages/client-sdk` (`@ai-gateway/client-sdk`), a typed TypeScript Fetch client over `@ai-gateway/core-contracts`.
+- Capabilities: static/dynamic bearer auth, canonical execute request, SSE async-iterable streaming, timeout and AbortSignal cancellation, normalized typed errors, request IDs and telemetry lifecycle hooks.
+- Documentation/design: ADR-0039 and `docs/engineering/R-10-implementation-process.md`; integration usage in `packages/client-sdk/README.md`.
+- Focused validation: 7/7 unit tests passed; package lint, typecheck and build passed. Full workspace validation and CI still required.
+- Publication: pending. Do not mark R-10 VERIFIED until a successful full GitHub Actions run for the exact PR head, merge, and verification that `main` points to the merge commit.
