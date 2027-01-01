@@ -37,4 +37,5 @@ export {
   PostgresVersionedConfigStore,
   type ConfigSqlExecutor,
   type ConfigVersion,
+  type ConfigEvent,
 } from "./postgres-config-store.js";
