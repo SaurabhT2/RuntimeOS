@@ -31,7 +31,6 @@ function buildChain(fallbackPolicy?: CredentialFallbackPolicy) {
       new PlatformScopeResolver({ groq: "GROQ_PLATFORM_KEY" }),
     ],
     sources: [new EnvSecretSource(), new DbSecretSource(store, encryptor)],
-    priority: DEFAULT_PRIORITY,
     fallbackPolicy: fallbackPolicy ?? {
       fallbacks: {
         user: ["project", "workspace", "organization", "platform"],
@@ -42,6 +41,7 @@ function buildChain(fallbackPolicy?: CredentialFallbackPolicy) {
       },
       allowPlatformFallback: true,
     },
+    priority: DEFAULT_PRIORITY,
   });
 
   return { chain, store, encryptor };
@@ -67,10 +67,12 @@ describe("DefaultResolutionChain", () => {
     const result = await chain.resolve("groq", tenant);
     expect(result).toEqual({ key: "sk-platform", scope: "platform", ttl: undefined });
   });
-
   it("denies platform fallback by default", async () => {
     const chain = new DefaultResolutionChain({
-      resolvers: [new DbScopeResolver("user", new InMemoryCredentialStore()), new PlatformScopeResolver({ groq: "GROQ_PLATFORM_KEY" })],
+      resolvers: [
+        new DbScopeResolver("user", new InMemoryCredentialStore()),
+        new PlatformScopeResolver({ groq: "GROQ_PLATFORM_KEY" }),
+      ],
       sources: [new EnvSecretSource()],
       priority: DEFAULT_PRIORITY,
     });
@@ -108,29 +110,36 @@ describe("DefaultResolutionChain", () => {
   });
 
   it("rejects invalid fallback transitions that move toward a narrower or sibling owner", () => {
-    expect(() => new DefaultResolutionChain({
-      resolvers: [],
-      sources: [],
-      priority: DEFAULT_PRIORITY,
-      fallbackPolicy: { fallbacks: { organization: ["workspace"] } },
-    })).toThrow(/Invalid credential fallback transition/);
+    expect(
+      () =>
+        new DefaultResolutionChain({
+          resolvers: [],
+          sources: [],
+          priority: DEFAULT_PRIORITY,
+          fallbackPolicy: { fallbacks: { organization: ["workspace"] } },
+        }),
+    ).toThrow(/Invalid credential fallback transition/);
   });
 
   it("rejects fallback rules that skip back toward a narrower owner", () => {
-    expect(() => new DefaultResolutionChain({
-      resolvers: [],
-      sources: [],
-      priority: DEFAULT_PRIORITY,
-      fallbackPolicy: { fallbacks: { user: ["organization", "workspace"] } },
-    })).toThrow(/Invalid credential fallback transition/);
+    expect(
+      () =>
+        new DefaultResolutionChain({
+          resolvers: [],
+          sources: [],
+          priority: DEFAULT_PRIORITY,
+          fallbackPolicy: { fallbacks: { user: ["organization", "workspace"] } },
+        }),
+    ).toThrow(/Invalid credential fallback transition/);
   });
 
   it("rejects blank optional owner identifiers rather than silently broadening ownership", async () => {
     const { chain } = buildChain();
-    await expect(chain.resolve("groq", { organizationId: "org-a", workspaceId: " " })).rejects.toThrow(
-      /Credential workspace owner is invalid/,
-    );
+    await expect(
+      chain.resolve("groq", { organizationId: "org-a", workspaceId: " " }),
+    ).rejects.toThrow(/Credential workspace owner is invalid/);
   });
+
 
   it("prefers a more specific scope over platform (priority order)", async () => {
     const { chain, store, encryptor } = buildChain();

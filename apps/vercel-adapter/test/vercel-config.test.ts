@@ -32,10 +32,14 @@ describe("loadVercelConfigFromEnv", () => {
   });
 
   it("rejects malformed credential fallback policy configuration", () => {
-    expect(() => loadVercelConfigFromEnv({
-      ...VALID_ENV,
-      CREDENTIAL_FALLBACK_POLICY_JSON: JSON.stringify({ fallbacks: { organization: ["unknown"] } }),
-    })).toThrow(/CREDENTIAL_FALLBACK_POLICY_JSON is invalid/);
+    expect(() =>
+      loadVercelConfigFromEnv({
+        ...VALID_ENV,
+        CREDENTIAL_FALLBACK_POLICY_JSON: JSON.stringify({
+          fallbacks: { organization: ["unknown"] },
+        }),
+      }),
+    ).toThrow(/CREDENTIAL_FALLBACK_POLICY_JSON is invalid/);
   });
 
   it("requires durable PostgreSQL identity and a managed HMAC pepper in production", () => {

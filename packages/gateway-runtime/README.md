@@ -160,8 +160,6 @@ an `http` field but never referenced it. Making that pre-existing fact
 explicit (by giving the shared config type no such field at all) isn't a
 behavior change; `apps/gateway-server`'s own config loader still parses
 `HOST`/`PORT` for its own `createServer().listen()` call, just no longer
-threads them through `bootstrap()`.
-
 
 ## R-21 — Credential ownership and fallback policy
 
@@ -183,4 +181,4 @@ Both hosting adapters accept an optional `CREDENTIAL_FALLBACK_POLICY_JSON` envir
 ```
 
 The `platform` scope must be listed explicitly for each owner that may use it, and `allowPlatformFallback` must be `true`; otherwise it is denied. Invalid, sibling, narrower, duplicate, or out-of-order transitions fail closed during bootstrap. If the environment variable is absent, the `GatewayConfig.credentialFallbackPolicy` value is used, defaulting to tenant-local transitions only. Resolution audit detail records the owner, attempted scopes, policy-blocked scopes, and selected scope; it never records a secret or credential reference.
-
+threads them through `bootstrap()`.

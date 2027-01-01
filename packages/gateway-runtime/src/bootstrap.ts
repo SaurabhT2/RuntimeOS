@@ -6,8 +6,8 @@ import {
   gatewayConfigSchema,
   loadConfig,
   type ConfigSource,
-  type CredentialScope,
   type CredentialFallbackPolicyConfig,
+  type CredentialScope,
   type GatewayConfig,
 } from "@ai-gateway/config";
 import {
@@ -123,8 +123,8 @@ export interface GatewayRuntimeConfig {
     groq: string;
     "nvidia-nim": string;
   };
-  credentialPriority: CredentialScope[];
   credentialFallbackPolicy?: CredentialFallbackPolicyConfig;
+  credentialPriority: CredentialScope[];
   apiKeys: ApiKeyRecord[];
   /** Tenant, role and principal model allowlists. Missing rules deny in production. */
   modelAccessPolicies?: ModelAccessRule[];
@@ -345,8 +345,9 @@ export async function bootstrap(
   const resolutionChain = new DefaultResolutionChain({
     resolvers,
     sources: [new EnvSecretSource(), new DbSecretSource(credentialStore, encryptor)],
+    fallbackPolicy:
+      runtimeConfig.credentialFallbackPolicy ?? parsedGatewayConfig.data.credentialFallbackPolicy,
     priority: credentialPriority,
-    fallbackPolicy: runtimeConfig.credentialFallbackPolicy ?? parsedGatewayConfig.data.credentialFallbackPolicy,
   });
   const credentialResolver = new DefaultCredentialResolver({
     chain: resolutionChain,

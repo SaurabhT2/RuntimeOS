@@ -122,7 +122,6 @@ describe("bootstrap", () => {
       "platform",
     ]);
   });
-
   it("denies global platform credentials by default even when platform is in priority", async () => {
     const previous = process.env.GROQ_PLATFORM_API_KEY;
     process.env.GROQ_PLATFORM_API_KEY = "sk-r21-platform";
@@ -136,9 +135,9 @@ describe("bootstrap", () => {
           },
         }),
       );
-      await expect(app.credentialResolver.resolve("groq", { organizationId: "org-r21" })).rejects.toThrow(
-        /No credential available/,
-      );
+      await expect(
+        app.credentialResolver.resolve("groq", { organizationId: "org-r21" }),
+      ).rejects.toThrow(/No credential available/);
     } finally {
       if (previous === undefined) delete process.env.GROQ_PLATFORM_API_KEY;
       else process.env.GROQ_PLATFORM_API_KEY = previous;
@@ -166,6 +165,7 @@ describe("bootstrap", () => {
       else process.env.GROQ_PLATFORM_API_KEY = previous;
     }
   });
+
 
   it("prefers the runtime config's own credentialPriority over GatewayConfig's default when non-empty", async () => {
     const app = await bootstrap(testRuntimeConfig({ credentialPriority: ["platform"] }));

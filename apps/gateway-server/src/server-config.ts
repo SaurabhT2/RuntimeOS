@@ -474,7 +474,9 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
       "nvidia-nim": nimEnvVarName,
     },
     credentialPriority: credentialPriorityParse.data ?? [],
-    ...(credentialFallbackPolicy ? { credentialFallbackPolicy: credentialFallbackPolicy.data } : {}),
+    ...(credentialFallbackPolicy
+      ? { credentialFallbackPolicy: credentialFallbackPolicy.data }
+      : {}),
     apiKeys,
     rateLimit: {
       requestsPerWindow: parseOptionalPositiveInt(

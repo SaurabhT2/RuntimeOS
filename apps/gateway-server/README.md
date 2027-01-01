@@ -309,7 +309,6 @@ fail closed. Policy changes currently take effect after gateway restart.
 See `packages/policy-engine/README.md` for the complete capability vocabulary
 and an example policy document.
 
-
 ## R-21 — Credential ownership and fallback policy
 
 Credential ownership is resolved from the most-specific authenticated tenant owner (`user` → `project` → `workspace` → `organization`). `CREDENTIAL_PRIORITY` is only a candidate-scope allow-list; it cannot authorize a fallback that the ownership policy forbids. The safe default permits user → project → workspace → organization, project → workspace → organization, and workspace → organization. It does not permit organization-to-platform fallback.
@@ -330,4 +329,3 @@ Both hosting adapters accept an optional `CREDENTIAL_FALLBACK_POLICY_JSON` envir
 ```
 
 The `platform` scope must be listed explicitly for each owner that may use it, and `allowPlatformFallback` must be `true`; otherwise it is denied. Invalid, sibling, narrower, duplicate, or out-of-order transitions fail closed during bootstrap. If the environment variable is absent, the `GatewayConfig.credentialFallbackPolicy` value is used, defaulting to tenant-local transitions only. Resolution audit detail records the owner, attempted scopes, policy-blocked scopes, and selected scope; it never records a secret or credential reference.
-

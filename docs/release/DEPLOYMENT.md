@@ -360,8 +360,6 @@ The ones most relevant to a deployment operator specifically are: §1.1
 §7.1 (no telemetry exporter registered by default), §9.2 (`switch_provider`
 budget actions don't affect routing), §9.3 (`apps/gateway-server` has no
 configuration surface for Budget Governance at all), and §10.1 (no
-in-repo staging/load-test validation path for `ENABLE_STRATEGY_LAYER`).
-
 
 ## R-21 — Credential ownership and fallback policy
 
@@ -383,4 +381,4 @@ Both hosting adapters accept an optional `CREDENTIAL_FALLBACK_POLICY_JSON` envir
 ```
 
 The `platform` scope must be listed explicitly for each owner that may use it, and `allowPlatformFallback` must be `true`; otherwise it is denied. Invalid, sibling, narrower, duplicate, or out-of-order transitions fail closed during bootstrap. If the environment variable is absent, the `GatewayConfig.credentialFallbackPolicy` value is used, defaulting to tenant-local transitions only. Resolution audit detail records the owner, attempted scopes, policy-blocked scopes, and selected scope; it never records a secret or credential reference.
-
+in-repo staging/load-test validation path for `ENABLE_STRATEGY_LAYER`).

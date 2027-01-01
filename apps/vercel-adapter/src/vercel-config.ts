@@ -303,7 +303,9 @@ export function loadVercelConfigFromEnv(
       "nvidia-nim": nimEnvVarName,
     },
     credentialPriority: credentialPriorityParse.data ?? [],
-    ...(credentialFallbackPolicy ? { credentialFallbackPolicy: credentialFallbackPolicy.data } : {}),
+    ...(credentialFallbackPolicy
+      ? { credentialFallbackPolicy: credentialFallbackPolicy.data }
+      : {}),
     apiKeys,
     capabilityAccessPolicies: capabilityAccessPolicies.data,
     requireCapabilityAccessPolicy: identityStoreStorage === "postgres",
