@@ -16,6 +16,7 @@ export function toPolicyAuthorizationContext(
   return {
     principalId,
     principalType,
+    ...(auth.role ? { role: auth.role } : {}),
     keyId: auth.keyId,
     tenant: {
       organizationId: tenant.organizationId,
