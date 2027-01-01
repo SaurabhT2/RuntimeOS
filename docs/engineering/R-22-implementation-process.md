@@ -26,4 +26,4 @@ The two deployment applications do not yet supply a verified durable budget-ledg
 
 ## Changed areas
 
-apps/gateway-server/src/server-config.ts, apps/vercel-adapter/src/vercel-config.ts, their configuration tests, packages/gateway-runtime/src/bootstrap.ts, packages/gateway-runtime/test/bootstrap.test.ts, and deployment/runtime documentation.
+apps/gateway-server/src/server-config.ts, apps/vercel-adapter/src/vercel-config.ts, their configuration tests, packages/gateway-runtime/src/bootstrap.ts, packages/gateway-runtime/test/bootstrap.test.ts, and the R-22 process record, roadmap addendum, and autonomous handoff.
