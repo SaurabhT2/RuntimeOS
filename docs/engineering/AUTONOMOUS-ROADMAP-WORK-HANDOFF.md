@@ -33,12 +33,12 @@ rely only on a sandbox snapshot.
 
 ## 2. Existing process records
 
-- R-01: docs/engineering/R-01-implementation-process.md — PostgreSQL model
+- R-01: docs/engineering/R-01-implementation-process.md â PostgreSQL model
   registry, implementation sequence, CI corrections, merge evidence and
   hosted-workspace publication recovery.
-- R-02: docs/engineering/R-02-implementation-process.md — durable credential
+- R-02: docs/engineering/R-02-implementation-process.md â durable credential
   store, production encryption policy, schema migration and validation procedure.
-- R-03: docs/engineering/R-03-implementation-process.md — Redis shared state,
+- R-03: docs/engineering/R-03-implementation-process.md â Redis shared state,
   environment-propagation root cause, corrective commits and executed test
   evidence.
 
@@ -47,7 +47,7 @@ source and CI rather than copying historical assumptions blindly.
 
 ## 3. Consolidated R-01/R-02/R-03 position
 
-### R-01 — Durable model registry
+### R-01 â Durable model registry
 
 - PR #11, merge commit
   d36dfadd4e53ba994215d376eb2f124f30e7da77.
@@ -57,7 +57,7 @@ source and CI rather than copying historical assumptions blindly.
 - Caveat: the R-01 process note records schema-qualification and
   production-deployment evidence gaps. Do not mark VERIFIED until closed.
 
-### R-02 — Durable credential store
+### R-02 â Durable credential store
 
 - Implementation commit cbcaa25; Actions run #300 passed.
 - Evidence covers encrypted persistence, tenant isolation, compare-and-swap
@@ -67,7 +67,7 @@ source and CI rather than copying historical assumptions blindly.
 - Caveat: live Vault Transit smoke testing is an external operational check.
   Never claim it ran without endpoint-backed evidence.
 
-### R-03 — Shared distributed state
+### R-03 â Shared distributed state
 
 - Final implementation commit af1afebaf6ffab9e216582700f166fc0cf57c0d8.
 - Actions run #316, ID 52975976481, passed.
@@ -110,7 +110,7 @@ For each open requirement:
    dated evidence trail with exact SHA, PR, workflow run number/ID, tests,
    counts and remaining caveats.
 9. **Continue:** Move to the next open requirement without waiting for the user
-   to say “continue” when autonomous execution is in scope. Reassess
+   to say âcontinueâ when autonomous execution is in scope. Reassess
    dependencies and do not close dependent work prematurely.
 
 ## 5. Evidence and status discipline
@@ -184,7 +184,7 @@ The user should not have to reconstruct the work or repeat the strategy in
 another window. Keep this handoff and the per-requirement process notes current
 after every meaningful completion.
 
-## R-04 — Application/service identity (VERIFIED)
+## R-04 â Application/service identity (VERIFIED)
 
 - **Final tested main commit:** `b70afede9eb8f32757be31237849d6f74fb97e7e`.
 - **CI evidence:** [Run #328 / ID 53018478444](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53018478444) passed against that exact commit.
@@ -196,7 +196,7 @@ after every meaningful completion.
 - Operator provisioning and lifecycle commands are provided by `pnpm --filter @ai-gateway/gateway-server identity:admin`; see the R-04 process note for safe key overlap/rotation.
 - R-04 closes repository-level principal identity and credential lifecycle acceptance. It does **not** close the full R-05 RBAC action/resource matrix or R-06 cross-tenant policy suite. Continue those separately.
 
-## R-05 — Complete action/resource RBAC (VERIFIED)
+## R-05 â Complete action/resource RBAC (VERIFIED)
 
 - **Implementation commit:** `39c27eab749073bb31ba1aaa4a63a743b71a7fc4`; **latest main commit:** `42e270278344166d0401104fa63f554d264cbd74`.
 - Implemented the ADR-0030/ADR-0036 default-deny action/resource evaluator for inference, execution history, usage, policy, project, gateway keys, credentials, audit and principal resources. Unknown actions, mismatched resource types, malformed ancestry, missing grants and cross-scope requests deny.
@@ -206,9 +206,9 @@ after every meaningful completion.
 - **Vercel production builds:** runtime-studio and gateway both reached READY for the tested main commit. Gateway `GET /v1/health` returned HTTP 500 at bootstrap because the gateway Vercel project has no project-level `REDIS_URL`, which production config requires. Do not fabricate or create a Redis URL; configure the existing shared Redis service under separate R-03/R-08 deployment work before production request-path smoke.
 - **GitHub Actions:** run [#340](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53094547641) succeeded end-to-end. Format, build, all migration steps, dependency graph, lint, typecheck, test-with-coverage and coverage upload passed. Middleware: 114 passed; gateway-server: 47 passed including all 3 PostgreSQL-backed identity-store integration tests; gateway-runtime: 120 passed. R-05 is VERIFIED.
 - **Separate live deployment blocker (R-03/R-08):** gateway `GET /v1/health` returns HTTP 500 because project-level `REDIS_URL` is absent. Do not invent a value; configure the existing Redis service before production request-path smoke.
-- **Next requirement:** R-06 — exhaustive cross-route application isolation. Keep R-05 policy as the single authorization source; R-06 must verify organization/workspace/project/application/user scope across execute, stream, pipeline, credential resolution and usage without weakening R-05.
+- **Next requirement:** R-06 â exhaustive cross-route application isolation. Keep R-05 policy as the single authorization source; R-06 must verify organization/workspace/project/application/user scope across execute, stream, pipeline, credential resolution and usage without weakening R-05.
 
-## R-06 — Tenant/application isolation (VERIFIED)
+## R-06 â Tenant/application isolation (VERIFIED)
 
 - R-05's `AuthorizationService` remains the single authorization authority. Execute, stream and pipeline bind body tenant assertions to the authenticated tenant and authorize before provider execution.
 - Audit found a real application isolation defect: response cache keys omitted principal identity. R-06 passes `AuthContext` into cache get/set and keys on stable principal identity in addition to tenant scope and request content. Tenant-independent cache mode still preserves principal isolation. Tenant/principal tuple encoding is structured to avoid delimiter collisions.
@@ -218,7 +218,7 @@ after every meaningful completion.
 - Current process note: `docs/engineering/R-06-implementation-process.md`. Main implementation commit: `c516aa0ad0310ac3152c338fd72bdaf560362e7b`; final R-06 documentation commit follows this verification record.
 - Usage authorization is present in the policy matrix, but there is no public usage HTTP route in the current route table. Future usage endpoints must call `authorizeResource` before data access.
 
-## R-07 — Secret manager integrations (VERIFIED)
+## R-07 â Secret manager integrations (VERIFIED)
 
 - The production gateway composes PostgreSQL credential storage with EnvelopeEncryptor and VaultTransitKeyEncryptionProvider. Startup performs an actual Transit wrap/unwrap probe before bootstrap/listen; missing or unusable Vault configuration fails closed.
 - CI [run #353](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53102126994) passed the full repository workflow, including a separate direct-Vitest live Vault Transit integration step. The generated least-privilege token successfully encrypts/decrypts and is denied key rotation; admin rotation, old-envelope decrypt and rewrap to the new key version all passed.
@@ -226,7 +226,7 @@ after every meaningful completion.
 - Vercel Gateway and Runtime Studio checks both report SUCCESS for implementation commit a1fca6807825b65c684d79061599893353c3c306.
 - Process note: docs/engineering/R-07-implementation-process.md. R-07 is VERIFIED for repository implementation and CI acceptance. Production still needs deployment-owned Vault configuration. AWS/Azure/GCP KMS adapters are not shipped; the provider-neutral interface is the extension seam.
 
-## R-08 — Runtime configuration control (IMPLEMENTED_UNVERIFIED)
+## R-08 â Runtime configuration control (IMPLEMENTED_UNVERIFIED)
 
 The R-08 implementation and operating procedure are recorded in
 `docs/engineering/R-08-implementation-process.md`. PostgreSQL-backed versioned
@@ -238,7 +238,7 @@ in the process note. PostgreSQL service-backed integration and the full CI run
 remain the verification gate; do not mark R-08 `VERIFIED` until those tests
 execute (not skip) and the workflow passes on the exact published commit.
 
-## R-10 — RuntimeOS client SDK (VERIFIED)
+## R-10 â RuntimeOS client SDK (VERIFIED)
 
 - Current baseline: R-09 merge `4ebc4764802d9b953efc1f8fcf711c0a4d31ef90`.
 - Implementation: `packages/client-sdk` (`@ai-gateway/client-sdk`), a typed TypeScript Fetch client over `@ai-gateway/core-contracts`.
@@ -247,12 +247,11 @@ execute (not skip) and the workflow passes on the exact published commit.
 - Validation: 7/7 focused unit tests passed; package lint, typecheck and build passed. Full GitHub Actions run #382 passed: format, build, database migrations, Vault Transit integration, dependency graph, lint, typecheck, full coverage suite and live R-07 integration.
 - Publication: PR #14 squash-merged to `main` as `0c97f72dedf12e3d669c5a770f297842ec56ff30`. Verified merged main contents and successful CI on exact PR head.
 
-
-## R-11 — Ollama provider adapter (IMPLEMENTED; full CI pending)
+## R-11 â Ollama provider adapter (IMPLEMENTED; full CI pending)
 
 - Added `packages/providers/ollama` (`@ai-gateway/ollama`) implementing the existing `ProviderAdapter` contract.
 - Native Ollama `/api/chat` request/response and NDJSON streaming; `/api/tags` health check; normalized usage, tool calls, finish reason and typed errors; timeout/early-stream cancellation; operator-configurable capabilities and local cost estimates.
 - Added ADR-0040 and `docs/engineering/R-11-implementation-process.md`.
-- Focused validation: 9 adapter unit tests passed; shared conformance suite 9 passed / 3 intentionally skipped (optional failure-injection hook scenarios); package coverage 99.56% statements/lines, 87.62% branches and 100% functions; package lint, typecheck and build passed.
+- Focused validation: 9 adapter unit tests passed; shared conformance suite 9 passed / 3 intentionally skipped (optional failure-injection hook scenarios); package coverage 99.56% statements/lines, 87.62% branches, 100% functions; package lint, typecheck and build passed.
 - No live Ollama daemon/model or GPU deployment is claimed; fixtures are the CI provider contract test.
 - Full workspace CI, merge and main-branch verification are still required before marking R-11 VERIFIED.
