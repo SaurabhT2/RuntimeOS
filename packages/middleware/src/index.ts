@@ -32,3 +32,11 @@ export {
   type CreatePrincipalInput,
   type GrantPrincipalInput,
 } from "./identity-store.js";
+
+export {
+  AuthorizationService,
+  AUTHORIZATION_ACTIONS,
+  type AuthorizationAction,
+  type ResourceType,
+  type AuthorizationRequest,
+} from "./authorization.js";

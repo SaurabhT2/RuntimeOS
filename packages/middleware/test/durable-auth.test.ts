@@ -18,6 +18,13 @@ const principal = {
       projectId: "project-r04",
       permission: "inference.execute",
     },
+    {
+      grantId: "44444444-4444-4444-8444-444444444444",
+      organizationId: "org-r04",
+      workspaceId: "workspace-r04",
+      projectId: "project-r04",
+      permission: "credential.resolve",
+    },
   ],
 };
 
@@ -45,10 +52,10 @@ describe("AuthMiddleware durable service identity", () => {
         workspaceId: "workspace-r04",
         projectId: "project-r04",
       },
-      permissions: ["inference.execute"],
+      permissions: ["inference.execute", "credential.resolve"],
     });
     expect(context.tenant.userId).toBeUndefined();
-    expect(() => auth.authorize(context, "inference.execute", context.tenant)).not.toThrow();
+    expect(() => auth.authorizeExecution(context, context.tenant)).not.toThrow();
   });
 
   it("does not fall back to environment keys when durable identity is configured", async () => {

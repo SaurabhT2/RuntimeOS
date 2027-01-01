@@ -38,7 +38,7 @@ export class MiddlewarePipeline {
       tenant: resolveAuthenticatedTenant(req.tenant, auth.tenant),
     };
 
-    this.auth.authorize(auth, "inference.execute", effectiveRequest.tenant);
+    this.auth.authorizeExecution(auth, effectiveRequest.tenant);
     await this.rateLimit.checkOrThrow(effectiveRequest.tenant);
 
     const cached = await this.cache.get(effectiveRequest);

@@ -5,9 +5,11 @@ architecture §17's `A`–`D` request-lifecycle nodes, §20.4/§20.5.
 
 ## Public API
 
-- `AuthMiddleware` — `authenticate(apiKey)`: resolves an API key to an
-  `AuthContext` (`{ tenant, role, keyId }`), or throws a non-retryable
-  `GatewayError("CREDENTIAL_INVALID", ...)`.
+- `AuthMiddleware` — `authenticate(apiKey)` / `authenticateAsync(apiKey, requestedTenant)`:
+  resolve an API key to a trusted `AuthContext`, or throw a non-retryable
+  `GatewayError("CREDENTIAL_INVALID", ...)`. `authorizeResource(context, request)`
+  enforces a typed action/resource request; `authorizeExecution(context, tenant)`
+  checks inference execution and, for application principals, credential resolution.
 - `RateLimitMiddleware` — `check(tenant)` / `checkOrThrow(tenant)`: a
   continuously-refilling token bucket keyed by tenant scope. Throws a
   retryable `GatewayError("RATE_LIMITED", ...)` once exhausted.
@@ -20,19 +22,38 @@ architecture §17's `A`–`D` request-lifecycle nodes, §20.4/§20.5.
   `(req, auth) => Promise<ExecuteResponse>` function — see Engineering
   Decision 1.
 
-## Scope Verification
+## Authorization and Scope Verification
 
-Per the Engineering Blueprint's EM-4 section, this package implements
-**only**: `auth.ts`, `rate-limit.ts`, `cache.ts`, `pipeline.ts`
-(architecture §20.5's stated feature list). It does **not** implement: the
-RBAC _policy-check_ step (§20.5's own sentence names this as a separate
-concern from `AuthMiddleware` — "authorization logic can evolve without
-touching orchestration logic" implies a step that consumes
-`AuthContext.role`, which does not exist as a Blueprint-named EM-4
-deliverable), any HTTP framework integration/header parsing (no HTTP
-framework dependency exists anywhere in this codebase yet — that is
-`apps/gateway-server`'s job, EM-5), or a persistent auth-key store (see
-ADR-0009, Option B).
+The middleware now implements the accepted ADR-0030/ADR-0036 default-deny
+resource/action authorization model. `AuthorizationService` evaluates every
+request against the authenticated principal, action, resource type, and
+organization/workspace/project/user scope. `AuthMiddleware.authorize` is the
+compatibility entry point; `authorizeResource` accepts the explicit
+`AuthorizationRequest` contract.
+
+- Unknown actions, action/resource mismatches, malformed resource scopes,
+  missing roles, missing application permissions, ownership mismatches, and
+  cross-scope requests are denied with a non-enumerating `FORBIDDEN` response.
+- Human roles implement the ADR matrix for `org_admin`, `workspace_admin`,
+  and `member`. A narrower project grant cannot authorize its parent or sibling.
+  Organization/workspace inheritance is action-specific, never implicit.
+- Application principals do not inherit human roles. They require explicit
+  action permissions at the exact authenticated grant scope. Inference
+  execution requires both `inference.execute` and `credential.resolve` before
+  any provider credential lookup. `credential.resolve` is an execution
+  capability and does not expose credential material.
+- `*_own` access requires an authenticated principal identity and an exact
+  owner-principal match. Caller-supplied `userId` is not delegation evidence.
+- Authorization denials emit a redacted security log and metric; tenant/resource
+  identifiers and secrets are excluded from the event fields.
+- The currently exposed execution, streaming, and pipeline routes authorize
+  the complete inference capability set before invoking the execution path.
+  Future protected routes must declare an action/resource pair before route
+  registration.
+
+The complete role and application-permission matrix is exercised in
+`test/authorization.test.ts`; the authentication boundary and redacted denial
+signal are covered in `test/auth.test.ts`.
 
 ## Design notes / Engineering Decisions
 

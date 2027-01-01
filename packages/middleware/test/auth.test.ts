@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { isGatewayError } from "@ai-gateway/core-contracts";
 import { AuthMiddleware } from "../src/auth.js";
 import { fakeTelemetry } from "./fixtures.js";
@@ -101,21 +101,42 @@ describe("AuthMiddleware.authorize", () => {
         organizationId: "org-1",
         workspaceId: "ws-any",
         projectId: "project-any",
-        userId: "user-any",
       }),
     ).not.toThrow();
     expect(() =>
       auth.authorize(context, "inference.execute", {
         organizationId: "org-2",
       }),
-    ).toThrow(/outside the authenticated scope/);
+    ).toThrow(/not authorized/);
+  });
+
+  it("emits a redacted authorization denial audit signal", () => {
+    const telemetry = fakeTelemetry();
+    const auth = new AuthMiddleware({
+      keys: [{ apiKey: "audit-key-123456", tenant, role: "member" }],
+      telemetry,
+    });
+    const context = auth.authenticate("audit-key-123456");
+    expect(() =>
+      auth.authorize(context, "principal.manage", { organizationId: "org-1" }),
+    ).toThrow();
+    expect(telemetry.log).toHaveBeenCalledWith("warn", "middleware.authorization.denied", {
+      action: "principal.manage",
+      resourceType: "principal",
+      principalType: "legacy",
+      keyId: context.keyId,
+      reason: "policy_denied",
+    });
+    const fields = vi.mocked(telemetry.log).mock.calls[0]?.[2];
+    expect(JSON.stringify(fields)).not.toContain("org-1");
+    expect(JSON.stringify(fields)).not.toContain("audit-key-123456");
   });
 
   it("denies a resource in another organization", () => {
     const context = middleware().authenticate("sk-valid-key-12345");
     expect(() =>
       middleware().authorize(context, "inference.execute", { organizationId: "org-2" }),
-    ).toThrow(/outside the authenticated scope/);
+    ).toThrow(/not authorized/);
   });
 
   it("denies a resource in another workspace", () => {
@@ -125,7 +146,7 @@ describe("AuthMiddleware.authorize", () => {
         organizationId: "org-1",
         workspaceId: "ws-other",
       }),
-    ).toThrow(/outside the authenticated scope/);
+    ).toThrow(/not authorized/);
   });
 
   it("denies a resource in another project or user scope", () => {
@@ -152,7 +173,7 @@ describe("AuthMiddleware.authorize", () => {
         projectId: "project-2",
         userId: "user-1",
       }),
-    ).toThrow(/outside the authenticated scope/);
+    ).toThrow(/not authorized/);
     expect(() =>
       scoped.authorize(context, "inference.execute", {
         organizationId: "org-1",
@@ -160,7 +181,7 @@ describe("AuthMiddleware.authorize", () => {
         projectId: "project-1",
         userId: "user-2",
       }),
-    ).toThrow(/outside the authenticated scope/);
+    ).toThrow(/not authorized/);
   });
 
   it("denies member inference when no workspace or project grant exists", () => {

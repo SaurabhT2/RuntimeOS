@@ -2,6 +2,11 @@ import { GatewayError } from "@ai-gateway/core-contracts";
 import type { Telemetry } from "@ai-gateway/telemetry";
 import type { AuthenticatedPrincipalRecord, PostgresIdentityStore } from "./identity-store.js";
 import type { ApiKeyRecord, AuthContext, TenantContext } from "./types.js";
+import {
+  AuthorizationService,
+  type AuthorizationRequest,
+  type ResourceType,
+} from "./authorization.js";
 
 export interface AuthMiddlewareOptions {
   /** Bootstrap/test-only key mappings. Production uses the durable identity store. */
@@ -16,6 +21,7 @@ export class AuthMiddleware {
   private readonly telemetry: Telemetry;
   private readonly identityStore?: Pick<PostgresIdentityStore, "authenticate">;
   private readonly audience: string;
+  private readonly authorization = new AuthorizationService();
 
   constructor(options: AuthMiddlewareOptions) {
     this.byKey = new Map(options.keys.map((record) => [record.apiKey, record]));
@@ -116,65 +122,98 @@ export class AuthMiddleware {
     };
   }
 
-  /** Default-deny authorization for currently exposed inference operations. */
-  authorize(context: AuthContext, action: string, resourceTenant: TenantContext): void {
-    if (action !== "inference.execute") {
-      throw new GatewayError("FORBIDDEN", "The requested action is not authorized.", false);
-    }
+  /** Default-deny authorization. Existing callers may pass a tenant and optional resource type. */
+  authorize(
+    context: AuthContext,
+    action: string,
+    resourceTenant: TenantContext,
+    resourceType: ResourceType = inferResourceType(action),
+    ownerPrincipalId?: string,
+  ): void {
+    this.authorizeResource(context, {
+      action,
+      resourceType,
+      tenant: resourceTenant,
+      ownerPrincipalId,
+    });
+  }
+
+  /** Authorizes the complete inference capability set before any provider credential lookup. */
+  authorizeExecution(context: AuthContext, tenant: TenantContext): void {
+    this.authorizeResource(context, {
+      action: "inference.execute",
+      resourceType: "inference",
+      tenant,
+    });
     if (context.principalType === "application") {
-      if (!context.permissions?.includes(action)) {
-        throw new GatewayError(
-          "FORBIDDEN",
-          "The application principal lacks the required permission.",
-          false,
-        );
-      }
-      if (!sameScope(context.tenant, resourceTenant)) {
-        throw new GatewayError(
-          "FORBIDDEN",
-          "The requested resource is outside the authenticated scope.",
-          false,
-        );
-      }
-      return;
+      this.authorizeResource(context, {
+        action: "credential.resolve",
+        resourceType: "credential",
+        tenant,
+      });
     }
-    if (
-      resourceTenant.organizationId !== context.tenant.organizationId ||
-      (context.role !== "org_admin" &&
-        ((resourceTenant.workspaceId !== undefined &&
-          resourceTenant.workspaceId !== context.tenant.workspaceId) ||
-          (resourceTenant.projectId !== undefined &&
-            resourceTenant.projectId !== context.tenant.projectId) ||
-          (resourceTenant.userId !== undefined && resourceTenant.userId !== context.tenant.userId)))
-    ) {
-      throw new GatewayError(
-        "FORBIDDEN",
-        "The requested resource is outside the authenticated scope.",
-        false,
-      );
+  }
+
+  authorizeResource(context: AuthContext, request: AuthorizationRequest): void {
+    try {
+      this.authorization.authorize(context, request);
+    } catch (error) {
+      // Redacted security audit signal: no resource IDs, user IDs, secrets or
+      // caller-controlled tenant fields are written to telemetry.
+      this.telemetry.log("warn", "middleware.authorization.denied", {
+        action: request.action,
+        resourceType: request.resourceType,
+        principalType: context.principalType ?? "legacy",
+        keyId: context.keyId,
+        reason: "policy_denied",
+      });
+      this.telemetry.recordMetric("middleware.authorization.denied", 1, {
+        action: request.action,
+        resourceType: request.resourceType,
+      });
+      throw error;
     }
-    switch (context.role) {
-      case "org_admin":
-        return;
-      case "workspace_admin":
-      case "member":
-        if (
-          context.tenant.workspaceId &&
-          resourceTenant.workspaceId === context.tenant.workspaceId &&
-          (!context.tenant.projectId || resourceTenant.projectId === context.tenant.projectId)
-        ) {
-          return;
-        }
-        break;
-      default:
-        break;
-    }
-    throw new GatewayError("FORBIDDEN", "The requested action is not authorized.", false);
   }
 
   private invalidCredential(reason: string, message: string): never {
     this.telemetry.recordMetric("middleware.auth.failure", 1, { reason });
     throw new GatewayError("CREDENTIAL_INVALID", message, false);
+  }
+}
+
+function inferResourceType(action: string): ResourceType {
+  switch (action) {
+    case "inference.execute":
+      return "inference";
+    case "execution.read_own":
+      return "execution";
+    case "usage.read_own":
+    case "usage.read_organization":
+    case "usage.read_workspace":
+      return "usage";
+    case "policy.manage_organization":
+      return "organization_policy";
+    case "policy.manage_workspace":
+      return "workspace_policy";
+    case "project.manage":
+      return "project";
+    case "gateway_key.manage_organization":
+      return "organization_gateway_key";
+    case "gateway_key.manage_workspace":
+      return "workspace_gateway_key";
+    case "credential.resolve":
+    case "credential.manage":
+    case "credential.manage_organization":
+    case "credential.manage_workspace":
+      return "credential";
+    case "audit.read_organization":
+      return "organization_audit";
+    case "audit.read_workspace":
+      return "workspace_audit";
+    case "principal.manage":
+      return "principal";
+    default:
+      return "inference";
   }
 }
 
@@ -192,15 +231,6 @@ function grantMatchesAssertion(
       return false;
   }
   return true;
-}
-
-function sameScope(left: TenantContext, right: TenantContext): boolean {
-  return (
-    left.organizationId === right.organizationId &&
-    left.workspaceId === right.workspaceId &&
-    left.projectId === right.projectId &&
-    left.userId === right.userId
-  );
 }
 
 function maskKey(apiKey: string): string {

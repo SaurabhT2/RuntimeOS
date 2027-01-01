@@ -23,10 +23,8 @@ export const ROLES = ["org_admin", "workspace_admin", "member"] as const;
 export type Role = (typeof ROLES)[number];
 
 /**
- * What `AuthMiddleware.authenticate` produces from a caller-supplied API
- * key: the tenant scope the rest of the pipeline (rate limiting, caching)
- * keys off of, plus the role a future RBAC policy-check step (architecture
- * §20.5 — not itself EM-4 scope, see this package's README) gates on.
+ * Trusted identity and selected grant scope produced by AuthMiddleware.
+ * Authorization is evaluated separately for every action/resource pair.
  */
 export interface AuthContext {
   tenant: TenantContext;

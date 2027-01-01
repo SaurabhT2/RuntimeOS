@@ -32,7 +32,7 @@ export async function handleExecutePipeline(
 
     const auth = await app.auth.authenticateAsync(apiKey, pipeline.tenant);
     const tenant = resolveAuthenticatedTenant(pipeline.tenant, auth.tenant);
-    app.auth.authorize(auth, "inference.execute", tenant);
+    app.auth.authorizeExecution(auth, tenant);
     await app.rateLimit.checkOrThrow(tenant);
 
     const result = await app.pipelineOrchestrator.executePipeline({

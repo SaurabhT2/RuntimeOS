@@ -66,6 +66,12 @@ describe("MiddlewarePipeline.run", () => {
             workspaceId: tenant.workspaceId,
             permission: "inference.execute",
           },
+          {
+            grantId: "44444444-4444-4444-8444-444444444444",
+            organizationId: tenant.organizationId,
+            workspaceId: tenant.workspaceId,
+            permission: "credential.resolve",
+          },
         ],
       }),
     };
@@ -82,6 +88,35 @@ describe("MiddlewarePipeline.run", () => {
     });
     await expect(pipeline.run(req(), VALID_KEY, downstream)).resolves.toEqual(res());
     expect(identityStore.authenticate).toHaveBeenCalledWith(VALID_KEY, "runtimeos.gateway");
+  });
+
+  it("denies application execution before downstream when credential.resolve is not granted", async () => {
+    const telemetry = fakeTelemetry();
+    const identityStore = {
+      authenticate: vi.fn().mockResolvedValue({
+        keyId: "11111111-1111-4111-8111-111111111111",
+        principalId: "22222222-2222-4222-8222-222222222222",
+        principalType: "application",
+        displayName: "pipeline service",
+        enabled: true,
+        grants: [
+          {
+            grantId: "33333333-3333-4333-8333-333333333333",
+            organizationId: tenant.organizationId,
+            workspaceId: tenant.workspaceId,
+            permission: "inference.execute",
+          },
+        ],
+      }),
+    };
+    const pipeline = new MiddlewarePipeline({
+      auth: new AuthMiddleware({ keys: [], telemetry, identityStore }),
+      rateLimit: new RateLimitMiddleware({ telemetry }),
+      cache: new CacheMiddleware({ telemetry }),
+    });
+    const downstream = vi.fn(async () => res());
+    await expect(pipeline.run(req(), VALID_KEY, downstream)).rejects.toThrow(/not authorized/);
+    expect(downstream).not.toHaveBeenCalled();
   });
 
   it("calls downstream and returns its response on a cache miss", async () => {

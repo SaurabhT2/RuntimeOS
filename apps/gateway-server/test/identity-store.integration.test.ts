@@ -35,6 +35,13 @@ async function createApplication(): Promise<{ principalId: string; organizationI
     projectId: "project-r04",
     permission: "inference.execute",
   });
+  await storeA.grant({
+    principalId,
+    organizationId,
+    workspaceId: "workspace-r04",
+    projectId: "project-r04",
+    permission: "credential.resolve",
+  });
   return { principalId, organizationId };
 }
 
@@ -83,6 +90,12 @@ describeWithPostgres("PostgresIdentityStore integration (R-04)", () => {
             projectId: "project-r04",
             permission: "inference.execute",
           },
+          {
+            organizationId,
+            workspaceId: "workspace-r04",
+            projectId: "project-r04",
+            permission: "credential.resolve",
+          },
         ],
       });
 
@@ -99,9 +112,9 @@ describeWithPostgres("PostgresIdentityStore integration (R-04)", () => {
       });
       expect(authContext.principalId).toBe(principalId);
       expect(authContext.principalType).toBe("application");
-      expect(authContext.permissions).toContain("inference.execute");
+      expect(authContext.permissions).toEqual(["inference.execute", "credential.resolve"]);
       expect(() =>
-        authMiddleware.authorize(authContext, "inference.execute", authContext.tenant),
+        authMiddleware.authorizeExecution(authContext, authContext.tenant),
       ).not.toThrow();
 
       const persisted = await pool.query<{ verifier: string; last_used_at: Date | null }>(

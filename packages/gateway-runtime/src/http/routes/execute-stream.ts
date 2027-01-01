@@ -22,7 +22,7 @@ export async function handleExecuteStream(
 
     const auth = await app.auth.authenticateAsync(apiKey, body.tenant);
     const tenant = resolveAuthenticatedTenant(body.tenant, auth.tenant);
-    app.auth.authorize(auth, "inference.execute", tenant);
+    app.auth.authorizeExecution(auth, tenant);
     await app.rateLimit.checkOrThrow(tenant);
 
     requestId = body.requestId ?? randomUUID();

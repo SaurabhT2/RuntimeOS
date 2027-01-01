@@ -52,7 +52,7 @@ describe("handleExecuteStream error-event cancellation", () => {
     const app = {
       auth: {
         authenticateAsync: async () => ({ tenant: { organizationId: "org-1" } }),
-        authorize: () => {},
+        authorizeExecution: () => {},
       },
       rateLimit: { checkOrThrow: () => {} },
       orchestrator: {
@@ -97,7 +97,7 @@ describe("handleExecuteStream error-event cancellation", () => {
     const app = {
       auth: {
         authenticateAsync: async () => ({ tenant: { organizationId: "org-1" } }),
-        authorize: () => {},
+        authorizeExecution: () => {},
       },
       rateLimit: { checkOrThrow: () => {} },
       orchestrator: {
