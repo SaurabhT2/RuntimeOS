@@ -1,7 +1,7 @@
 # R-19 Implementation and Validation Record
 
 **Requirement:** Model access policy
-**Status:** Implemented locally; awaiting publication and main-branch CI
+**Status:** VERIFIED on GitHub main
 **Baseline:** RuntimeOS main at c14a9408ee510a676d0cd2655375de1b805aaaf3 (R-18 verified)
 **Date:** 2027-01-01
 
@@ -62,3 +62,10 @@ Set MODEL_ACCESS_POLICIES_JSON to a JSON array. A tenant baseline is mandatory; 
   }
 ]
 ```
+
+## GitHub main verification
+
+- Published main commit: 056b5159d48e4b05a191adabafbbe9898c1acdb2.
+- GitHub Actions workflow run #406: PASSED.
+- Confirmed checks: format, build, dependency graph, lint, typecheck, full test with coverage, database migrations and live Vault Transit integration.
+- Main-branch verification completed on 2027-01-01. Seven Gateway Server tests that require separate external PostgreSQL integration setup remained skipped; the workflow's database-backed migrations and Vault integration checks passed.
