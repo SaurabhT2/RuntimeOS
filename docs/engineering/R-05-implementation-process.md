@@ -4,7 +4,7 @@
 **Repository:** `SaurabhT2/RuntimeOS`  
 **Requirement:** Complete action/resource role-based access control.  
 **Normative decisions:** ADR-0030 and ADR-0036.  
-**Status:** IMPLEMENTED — full local repository validation passed; GitHub CI publication evidence is pending.
+**Status:** IMPLEMENTED — full local repository validation passed and main commit is published. Final service-backed verification remains externally blocked: PostgreSQL integration tests did not execute in this workspace, and the Vercel gateway health smoke is blocked by missing `REDIS_URL` in the project environment.
 
 ## 1. Initial audit and actual gap
 
@@ -102,4 +102,7 @@ R-05 completes the authorization evaluator and enforcement for currently exposed
 - Gateway-server suite: 42 passed, 5 skipped because PostgreSQL-backed integration services are unavailable in this local workspace.
 - Full repository command `pnpm format:check && pnpm graph:check:ci && pnpm build && pnpm lint && pnpm typecheck && pnpm test`: passed. Dependency graph check covered 454 modules and 916 dependencies with no violations.
 - Initial full gateway-runtime run exposed a timeout in the streaming cancellation test. Root cause was the test double implementing the old `authorize` method while the route now calls `authorizeExecution`; the test double was updated and the full gateway-runtime suite subsequently passed.
-- No GitHub CI run is claimed by this local evidence; CI must confirm the PostgreSQL-backed integration cases.
+- Main commit: `39c27eab749073bb31ba1aaa4a63a743b71a7fc4`.
+- Vercel production builds for `runtime-os-runtime-studio` and `runtime-os-gateway`: both READY for the tested commit.
+- Protected gateway health smoke (`GET /v1/health`) returned HTTP 500 during bootstrap. The Vercel gateway project has no project-level `REDIS_URL`, and `loadVercelConfigFromEnv` explicitly rejects production startup without it. This is an existing R-03/R-08 deployment configuration dependency; no Redis URL was invented or added. Production request-path smoke remains blocked until the owner configures the existing Redis service.
+- No GitHub Actions workflow run was returned for this commit. The local full repository suite passed, but the PostgreSQL-backed identity/credential integration tests were skipped because this workspace has no PostgreSQL endpoint or container runtime. Under the handoff's closure rule, skipped service-backed tests are not a pass; R-05 is therefore IMPLEMENTED, not yet VERIFIED.
