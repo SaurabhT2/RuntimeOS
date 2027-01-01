@@ -22,7 +22,7 @@ function createStore(): PostgresIdentityStore {
   );
 }
 
-async function createApplication(): Promise<{ principalId: string; organizationId: string }> {
+async function createApplication(options: { includeCredentialResolve?: boolean } = {}): Promise<{ principalId: string; organizationId: string }> {
   const principalId = await storeA.createPrincipal({
     principalType: "application",
     displayName: `R-04 integration ${randomUUID()}`,
@@ -35,13 +35,15 @@ async function createApplication(): Promise<{ principalId: string; organizationI
     projectId: "project-r04",
     permission: "inference.execute",
   });
-  await storeA.grant({
-    principalId,
-    organizationId,
-    workspaceId: "workspace-r04",
-    projectId: "project-r04",
-    permission: "credential.resolve",
-  });
+  if (options.includeCredentialResolve) {
+    await storeA.grant({
+      principalId,
+      organizationId,
+      workspaceId: "workspace-r04",
+      projectId: "project-r04",
+      permission: "credential.resolve",
+    });
+  }
   return { principalId, organizationId };
 }
 
@@ -70,7 +72,7 @@ describeWithPostgres("PostgresIdentityStore integration (R-04)", () => {
   });
 
   it("persists immutable application identity, scoped grants and only a one-way key verifier", async () => {
-    const { principalId, organizationId } = await createApplication();
+    const { principalId, organizationId } = await createApplication({ includeCredentialResolve: true });
     try {
       const issued = await storeA.issueKey({
         principalId,
