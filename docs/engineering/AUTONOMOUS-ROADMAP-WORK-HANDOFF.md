@@ -29,6 +29,4 @@ decisions, not ask the user to restate the strategy or perform routine work.
 
 The named sandbox is persistent, but sessions can stop or expire. Resume it when
 needed. GitHub is the durable source of truth. Publish important work; do not
-rely only on a sandbox snapshot.
-
-+kºwµç
+rely only on a 
