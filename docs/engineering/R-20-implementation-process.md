@@ -32,6 +32,7 @@ Policy changes currently require a gateway restart. Dynamic policy-management AP
 - Local `@ai-gateway/gateway-server`: 47 tests passed; 7 external PostgreSQL integration tests were skipped because local PostgreSQL services were not configured. GitHub CI ran all 54 gateway-server tests successfully, including PostgreSQL identity-store (3), runtime-config (2), model-registry (1) and credential-store (1) integration tests.
 - `@ai-gateway/vercel-adapter`: 28/28 tests passed, including matching `CAPABILITY_ACCESS_POLICIES_JSON` parsing and production enforcement defaults.
 - Full workspace: format check passed; dependency graph passed (494 modules / 983 dependencies); build passed (32 tasks); lint passed; typecheck passed; full coverage passed (55 tasks).
+
 ## GitHub main verification
 
 - Code-bearing main commit: `22284eb777217653948db153bfb2a66746900bca`.
