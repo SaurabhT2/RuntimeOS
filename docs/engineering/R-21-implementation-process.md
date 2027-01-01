@@ -1,6 +1,6 @@
 # R-21 — Credential Ownership and Fallback Policy
 
-**Status:** Implemented; full-workspace validation and hosted CI verification pending.
+**Status:** VERIFIED — published on `main`; full GitHub Actions CI passed on the final commit.
 
 ## Requirement
 
@@ -42,6 +42,14 @@ Define the credential ownership hierarchy and allowed fallback transitions, prev
 
 No production environment variables or tenant credentials were changed. If a deployment intentionally needs shared platform credentials, configure `CREDENTIAL_FALLBACK_POLICY_JSON` explicitly for the approved owner scopes. Otherwise retain the safe default, which disables platform fallback.
 
-## Publication and CI
+## Publication and CI — VERIFIED
 
-Pending final full-workspace validation, publication to `main`, and hosted CI verification. Update this section and the roadmap/handoff only after the final CI run succeeds.
+- **Published branch:** `main` (direct-main workflow; no feature branch or PR).
+- **Final tested/published commit:** `c470009eb8a9e9fa747b8e982b67d6e054bc6af6`.
+- **GitHub Actions:** [Run #417 / ID 53164971319](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53164971319) completed successfully against that exact commit.
+- All workflow steps passed: frozen dependency install, format check, workspace build, model-registry/configuration/credential/identity migrations, Vault Transit service setup, dependency graph, lint, typecheck, full test-with-coverage, live Vault Transit verification and coverage artifact upload.
+- Focused CI evidence: Credential Resolver **195 passed / 1 skipped**; Gateway Runtime **136/136 passed**; Gateway Server **56/56 passed**; Vercel Adapter **30/30 passed**. The one Credential Resolver skip is an existing optional conformance/failure-injection scenario, not an R-21 acceptance test.
+- The dedicated Vault Transit command reports 1 passed / 21 filtered tests; this is expected filtering, not a suite-wide skip.
+- R-21 acceptance is covered by the owner hierarchy, monotonic fallback, invalid-owner/policy rejection, default platform-deny and explicit platform opt-in tests, plus runtime/audit integration tests. CI logs show policy-blocked and selected-scope trace detail without credential key/reference values.
+- No production credential, policy environment variable, database or deployment was changed. Shared platform fallback remains disabled unless explicitly configured.
+- **Closure:** R-21 is `VERIFIED` (100% implementation / 100% validation) for repository-level acceptance. This does not claim that a production tenant has opted into platform fallback or that production deployment configuration was changed. Update this section and the roadmap/handoff only after the final CI run succeeds.
