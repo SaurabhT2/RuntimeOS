@@ -33,6 +33,7 @@ describe("statusForGatewayError", () => {
     ["ALL_PROVIDERS_UNAVAILABLE", 503],
     ["INTERNAL_ERROR", 500],
     ["BUDGET_EXCEEDED", 402],
+    ["MODEL_SELECTION_REJECTED", 400],
   ] as const)("maps %s to %d", (code, expected) => {
     const error = new GatewayError(code, "test", false);
     expect(statusForGatewayError(error)).toBe(expected);
@@ -45,6 +46,7 @@ describe("toErrorResponseBody", () => {
     const { status, body } = toErrorResponseBody(error);
     expect(status).toBe(429);
     expect(body.error).toEqual({
+      contractVersion: "1.1",
       name: "GatewayError",
       code: "RATE_LIMITED",
       message: "slow down",

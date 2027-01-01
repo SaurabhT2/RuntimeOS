@@ -18,6 +18,7 @@ export const GATEWAY_ERROR_CODES = [
   "CONTENT_FILTERED",
   "INTERNAL_ERROR",
   "BUDGET_EXCEEDED",
+  "MODEL_SELECTION_REJECTED",
 ] as const;
 
 export type GatewayErrorCode = (typeof GATEWAY_ERROR_CODES)[number];
@@ -38,6 +39,7 @@ export class GatewayError extends Error {
   }
 
   toJSON(): {
+    contractVersion: "1.1";
     name: string;
     code: GatewayErrorCode;
     message: string;
@@ -45,6 +47,7 @@ export class GatewayError extends Error {
     details?: Record<string, unknown>;
   } {
     return {
+      contractVersion: "1.1",
       name: this.name,
       code: this.code,
       message: this.message,
@@ -59,6 +62,7 @@ export function isGatewayError(value: unknown): value is GatewayError {
 }
 
 export const gatewayErrorPayloadSchema = z.object({
+  contractVersion: z.literal("1.1").optional(),
   name: z.literal("GatewayError"),
   code: gatewayErrorCodeSchema,
   message: z.string(),

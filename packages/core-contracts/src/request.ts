@@ -30,6 +30,8 @@ export const chatMessageSchema: z.ZodType<ChatMessage> = z.object({
  * architecture §10.3
  */
 export interface ExecuteRequest {
+  /** Optional additive contract marker; omission means legacy v1 automatic-routing semantics. */
+  contractVersion?: "1.1";
   /** What the caller wants done. NEVER a model name. */
   task: TaskType;
 
@@ -65,6 +67,12 @@ export interface ExecuteRequest {
     executionProfileOverride?: string;
   };
 
+  /**
+   * Optional hard provider/model constraint. Omission preserves automatic
+   * task/capability routing for existing v1 callers. A model pin is provider-scoped.
+   */
+  selection?: { mode: "automatic" } | { mode: "pinned"; providerId: string; modelId?: string };
+
   /** Multi-tenant scoping — used for credential resolution, rate limits, telemetry. */
   tenant: {
     organizationId: string;
@@ -79,6 +87,7 @@ export interface ExecuteRequest {
 }
 
 export const executeRequestSchema: z.ZodType<ExecuteRequest> = z.object({
+  contractVersion: z.literal("1.1").optional(),
   task: taskTypeSchema,
   input: z.object({
     text: z.string().optional(),
@@ -100,6 +109,16 @@ export const executeRequestSchema: z.ZodType<ExecuteRequest> = z.object({
       prioritize: z.enum(["cost", "latency", "quality"]).optional(),
       executionProfileOverride: z.string().optional(),
     })
+    .optional(),
+  selection: z
+    .discriminatedUnion("mode", [
+      z.object({ mode: z.literal("automatic") }),
+      z.object({
+        mode: z.literal("pinned"),
+        providerId: z.string().min(1),
+        modelId: z.string().min(1).optional(),
+      }),
+    ])
     .optional(),
   tenant: z.object({
     organizationId: z.string().min(1),

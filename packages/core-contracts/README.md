@@ -4,21 +4,19 @@ Public request/response/error contracts for AI Gateway. **Zero internal
 dependencies** — this is the one package every other package, and every
 external SDK consumer, depends on (architecture §9).
 
-Status: **`1.0.0`**, frozen per EM-0's acceptance criteria (Engineering
-Blueprint §3.7, §7). Changes to any exported type require an ADR
-(`docs/adr/`), following the same process used for architecture-level
-contract changes (Blueprint §6.3; architecture §28/§39/§46).
+Contract evolution: **v1 remains backward compatible; additive v1.1 fields are defined by ADR-0038**. Changes to exported types require an ADR (`docs/adr/`) and fixture-backed compatibility tests.
 
 ## What's here
 
-| File             | Exports                                                                           | Architecture reference |
-| ---------------- | --------------------------------------------------------------------------------- | ---------------------- |
-| `task.ts`        | `TaskType`, `KNOWN_TASK_TYPES`, `isKnownTaskType`, `taskTypeSchema`               | §10.3                  |
-| `json-schema.ts` | `JSONSchema`, `jsonSchemaSchema`                                                  | §10.3, §12.2           |
-| `request.ts`     | `ExecuteRequest`, `ChatMessage`, `executeRequestSchema`, `chatMessageSchema`      | §10.3                  |
-| `response.ts`    | `ExecuteResponse`, `ToolCall`, `FinishReason`, and their schemas                  | §10.4                  |
-| `streaming.ts`   | `StreamChunk`, `streamChunkSchema`                                                | §10.4, §12.1           |
-| `errors.ts`      | `GatewayError`, `GatewayErrorCode`, `isGatewayError`, `gatewayErrorPayloadSchema` | §10.5, §19             |
+| File                   | Exports                                                                                                              | Architecture reference |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `task.ts`              | `TaskType`, `KNOWN_TASK_TYPES`, `isKnownTaskType`, `taskTypeSchema`                                                  | §10.3                  |
+| `json-schema.ts`       | `JSONSchema`, `jsonSchemaSchema`                                                                                     | §10.3, §12.2           |
+| `request.ts`           | `ExecuteRequest`, `ChatMessage`, `executeRequestSchema`, `chatMessageSchema`; optional hard provider/model selection | §10.3                  |
+| `response.ts`          | `ExecuteResponse`, `ToolCall`, `FinishReason`, and their schemas                                                     | §10.4                  |
+| `streaming.ts`         | `StreamChunk`, `streamChunkSchema`                                                                                   | §10.4, §12.1           |
+| `errors.ts`            | `GatewayError`, `GatewayErrorCode`, `isGatewayError`, `gatewayErrorPayloadSchema`                                    | §10.5, §19             |
+| `execution-context.ts` | Trusted `AuthenticatedExecutionContext` and schema (internal; never request-body identity)                           | ADR-0036, ADR-0038     |
 
 Every type has a companion [Zod](https://zod.dev) schema so callers — and,
 critically, the test suite here — can validate a value at a trust boundary
@@ -27,9 +25,8 @@ rather than trusting a TypeScript type that erases at runtime.
 
 ## Design notes worth knowing before you extend this package
 
-- **No field ever accepts a provider or model name from the caller**
-  (architecture §10.1). If you're tempted to add one, it belongs in
-  `model-registry` or `policy-engine`, not here.
+- Automatic task/capability routing remains the default. Optional `selection` pins are hard constraints: a model pin requires its provider, and routing must reject rather than silently fall back outside the pin. See ADR-0038.
+- Caller tenant assertions are not authenticated identity. `AuthenticatedExecutionContext` is produced by the gateway authentication boundary and is never parsed from a request body.
 - **`TaskType` is intentionally not a closed enum.** `KNOWN_TASK_TYPES` lists
   the task types the gateway ships routing support for, but the wire type
   accepts any non-empty string, because deployments can register custom task

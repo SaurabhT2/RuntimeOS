@@ -39,6 +39,7 @@ export const finishReasonSchema = z.enum(FINISH_REASONS);
  * dashboards without having chosen any of it (architecture §10.1).
  */
 export interface ExecuteResponse {
+  contractVersion?: "1.1";
   requestId: string;
   output: {
     text?: string;
@@ -60,10 +61,20 @@ export interface ExecuteResponse {
     retries: number;
     failedOver: boolean;
   };
+  /** Route-selection outcome; optional for compatibility with older gateways. */
+  selection?: {
+    mode: "automatic" | "pinned";
+    requestedProviderId?: string;
+    requestedModelId?: string;
+    selectedProviderId: string;
+    selectedModelId: string;
+    decisionReason: string;
+  };
   finishReason: FinishReason;
 }
 
 export const executeResponseSchema: z.ZodType<ExecuteResponse> = z.object({
+  contractVersion: z.literal("1.1").optional(),
   requestId: z.string().min(1),
   output: z.object({
     text: z.string().optional(),
@@ -82,5 +93,15 @@ export const executeResponseSchema: z.ZodType<ExecuteResponse> = z.object({
     retries: z.number().int().nonnegative(),
     failedOver: z.boolean(),
   }),
+  selection: z
+    .object({
+      mode: z.enum(["automatic", "pinned"]),
+      requestedProviderId: z.string().min(1).optional(),
+      requestedModelId: z.string().min(1).optional(),
+      selectedProviderId: z.string().min(1),
+      selectedModelId: z.string().min(1),
+      decisionReason: z.string().min(1),
+    })
+    .optional(),
   finishReason: finishReasonSchema,
 });
