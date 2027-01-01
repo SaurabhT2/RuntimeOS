@@ -74,7 +74,9 @@ describeWithPostgres("PostgresIdentityStore integration (R-04)", () => {
   });
 
   it("persists immutable application identity, scoped grants and only a one-way key verifier", async () => {
-    const { principalId, organizationId } = await createApplication({ includeCredentialResolve: true });
+    const { principalId, organizationId } = await createApplication({
+      includeCredentialResolve: true,
+    });
     try {
       const issued = await storeA.issueKey({
         principalId,
