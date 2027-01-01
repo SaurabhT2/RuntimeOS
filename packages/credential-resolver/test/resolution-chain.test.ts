@@ -31,6 +31,7 @@ function buildChain(fallbackPolicy?: CredentialFallbackPolicy) {
       new PlatformScopeResolver({ groq: "GROQ_PLATFORM_KEY" }),
     ],
     sources: [new EnvSecretSource(), new DbSecretSource(store, encryptor)],
+    priority: DEFAULT_PRIORITY,
     fallbackPolicy: fallbackPolicy ?? {
       fallbacks: {
         user: ["project", "workspace", "organization", "platform"],
@@ -41,7 +42,6 @@ function buildChain(fallbackPolicy?: CredentialFallbackPolicy) {
       },
       allowPlatformFallback: true,
     },
-    priority: DEFAULT_PRIORITY,
   });
 
   return { chain, store, encryptor };
@@ -67,6 +67,7 @@ describe("DefaultResolutionChain", () => {
     const result = await chain.resolve("groq", tenant);
     expect(result).toEqual({ key: "sk-platform", scope: "platform", ttl: undefined });
   });
+
   it("denies platform fallback by default", async () => {
     const chain = new DefaultResolutionChain({
       resolvers: [
@@ -139,7 +140,6 @@ describe("DefaultResolutionChain", () => {
       chain.resolve("groq", { organizationId: "org-a", workspaceId: " " }),
     ).rejects.toThrow(/Credential workspace owner is invalid/);
   });
-
 
   it("prefers a more specific scope over platform (priority order)", async () => {
     const { chain, store, encryptor } = buildChain();

@@ -166,7 +166,6 @@ describe("bootstrap", () => {
     }
   });
 
-
   it("prefers the runtime config's own credentialPriority over GatewayConfig's default when non-empty", async () => {
     const app = await bootstrap(testRuntimeConfig({ credentialPriority: ["platform"] }));
     // Not directly observable on GatewayApp, but resolving a platform-only

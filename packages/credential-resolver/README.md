@@ -109,6 +109,7 @@ see Deferred Work below.
   seam for AWS KMS, Azure Key Vault, GCP KMS or another approved provider.
   Those cloud-specific adapters are not currently shipped; Vault Transit is
   the selected production implementation.
+
 ## Credential ownership and fallback policy (R-21)
 
 Credential resolution starts from the most-specific owner present in the authenticated tenant context (`user` → `project` → `workspace` → `organization`). The configured `priority` is an allow-list; it cannot reorder the ownership hierarchy or introduce a scope that the fallback policy does not permit. Fallback transitions may only move to a broader owner, never to a sibling or narrower scope. Every tenant-scoped lookup requires its corresponding non-empty owner ID, and the DB resolver independently rechecks tenant scope before returning a reference.
@@ -116,7 +117,6 @@ Credential resolution starts from the most-specific owner present in the authent
 The default fallback policy permits user → project → workspace → organization, project → workspace → organization, and workspace → organization. Organization-owned credentials do not fall back to another tenant. Platform credentials are global and are **not** an implicit fallback: enable them only by setting `allowPlatformFallback: true` and explicitly listing `platform` in the relevant owner's `fallbacks` array. Invalid transitions fail during chain construction.
 
 `DefaultResolutionChain.resolveWithTrace` returns the owner scope, attempted scopes and policy-blocked scopes without secret material. `DefaultCredentialResolver` writes this non-secret path to the existing `resolve` audit event, including successful fallback and exhausted lookup paths. The raw key and credential reference are never included in the trace detail. Callers still receive the same redacted `CREDENTIAL_NOT_FOUND` response.
-
 
 ## Usage example
 
@@ -149,6 +149,7 @@ const chain = new DefaultResolutionChain({
     new PlatformScopeResolver({ groq: "GROQ_PLATFORM_API_KEY" }),
   ],
   sources: [new EnvSecretSource(), new DbSecretSource(store, encryptor)],
+  priority: ["user", "project", "workspace", "organization", "platform"],
   // Safe default: tenant-local fallbacks only. Platform fallback is opt-in.
   fallbackPolicy: {
     fallbacks: {
@@ -160,7 +161,6 @@ const chain = new DefaultResolutionChain({
     },
     allowPlatformFallback: false,
   },
-  priority: ["user", "project", "workspace", "organization", "platform"],
 });
 
 const resolver = new DefaultCredentialResolver({ chain, auditLogger });

@@ -1,7 +1,7 @@
 import type { CredentialScope } from "@ai-gateway/config";
 import type {
-  CredentialResolutionTrace,
   CredentialReference,
+  CredentialResolutionTrace,
   ResolutionChain,
   ScopedCredential,
   ScopeResolver,
@@ -10,6 +10,7 @@ import type {
 } from "./types.js";
 import { parseCredentialReference } from "./types.js";
 import { GatewayError } from "@ai-gateway/core-contracts";
+
 /**
  * Explicit owner-to-fallback transitions. A fallback may only move toward a
  * broader owner; sibling scopes and cross-tenant lookups are never permitted.
@@ -40,14 +41,13 @@ const OWNER_ORDER: readonly CredentialScope[] = [
   "platform",
 ];
 
-
 export interface DefaultResolutionChainOptions {
   resolvers: ScopeResolver[];
   sources: SecretSource[];
   /** Configured scopes are an allow-list; policy determines their safe order. */
+  priority: CredentialScope[];
   /** Explicit ownership/fallback transitions. Defaults to safe tenant-local fallback only. */
   fallbackPolicy?: CredentialFallbackPolicy;
-  priority: CredentialScope[];
   /** Optional per-credential TTL (seconds) attached to every resolved `ScopedCredential`. */
   ttlSeconds?: number;
 }
@@ -55,9 +55,9 @@ export interface DefaultResolutionChainOptions {
 /** Resolves only within the caller's owner hierarchy and records the scopes tried. */
 export class DefaultResolutionChain implements ResolutionChain {
   private readonly resolversByScope: Map<CredentialScope, ScopeResolver>;
+  private readonly sourcesById: Map<string, SecretSource>;
   private readonly priority: Set<CredentialScope>;
   private readonly fallbackPolicy: CredentialFallbackPolicy;
-  private readonly sourcesById: Map<string, SecretSource>;
   private readonly ttlSeconds: number | undefined;
 
   constructor(options: DefaultResolutionChainOptions) {
@@ -76,8 +76,8 @@ export class DefaultResolutionChain implements ResolutionChain {
       ) as Partial<Record<CredentialScope, readonly CredentialScope[]>>,
       allowPlatformFallback: suppliedPolicy.allowPlatformFallback === true,
     };
-    this.validateFallbackPolicy(this.fallbackPolicy);
     this.ttlSeconds = options.ttlSeconds;
+    this.validateFallbackPolicy(this.fallbackPolicy);
   }
 
   async resolve(provider: string, tenant: TenantContext): Promise<ScopedCredential | null> {
