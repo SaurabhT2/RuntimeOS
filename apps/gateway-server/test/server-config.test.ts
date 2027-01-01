@@ -34,4 +34,314 @@ describe("loadServerConfigFromEnv", () => {
         GATEWAY_IDENTITY_PEPPER: "r04-test-pepper-with-at-least-32-bytes",
         VAULT_ADDR: "https://vault.example.test",
         VAULT_TOKEN: "r04-test-token",
-        VAULT_TRANSIT_KE¶»§q«^
+        VAULT_TRANSIT_KEY_NAME: "runtimeos",
+      }),
+    ).toThrow(/GATEWAY_API_KEYS_JSON is bootstrap-only/);
+  });
+
+  it("requires PostgreSQL-backed versioned configuration in production", () => {
+    expect(() =>
+      loadServerConfigFromEnv({ ...VALID_ENV, GATEWAY_CONFIG_STORAGE: "defaults" }),
+    ).not.toThrow();
+    expect(() =>
+      loadServerConfigFromEnv({
+        NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
+        DATABASE_URL: "postgres://localhost/runtimeos",
+        GATEWAY_IDENTITY_PEPPER: "runtimeos-test-pepper-with-at-least-32-bytes",
+        VAULT_ADDR: "https://vault.example.test",
+        VAULT_TOKEN: "r04-test-token",
+        VAULT_TRANSIT_KEY_NAME: "runtimeos",
+        GATEWAY_CONFIG_STORAGE: "file",
+        GATEWAY_CONFIG_PATH: "/tmp/runtimeos-config.json",
+      }),
+    ).toThrow(/Production requires GATEWAY_CONFIG_STORAGE=postgres/);
+  });
+
+  it("requires Redis in production to prevent process-local distributed-state fallback", () => {
+    expect(() => loadServerConfigFromEnv({ ...VALID_ENV, NODE_ENV: "production" })).toThrow(
+      /REDIS_URL is required in production/,
+    );
+  });
+
+  it("applies documented defaults when only the required fields are set", () => {
+    const config = loadServerConfigFromEnv(VALID_ENV);
+    expect(config.configStore).toEqual({
+      storage: "defaults",
+      configKey: "gateway",
+      pollIntervalMs: 1_000,
+    });
+    expect(config.http).toEqual({ host: "0.0.0.0", port: 3000 });
+    expect(config.providerPlatformKeyEnvVars).toEqual({
+      groq: "GROQ_PLATFORM_API_KEY",
+      "nvidia-nim": "NVIDIA_NIM_PLATFORM_API_KEY",
+    });
+    expect(config.apiKeys).toHaveLength(1);
+    expect(config.credentialPriority).toEqual([]);
+    expect(config.gatewayConfigPath).toBeUndefined();
+  });
+
+  it("reads every overridable field from the environment", () => {
+    const config = loadServerConfigFromEnv({
+      ...VALID_ENV,
+      HOST: "127.0.0.1",
+      PORT: "8080",
+      GATEWAY_CONFIG_PATH: "/etc/ai-gateway/config.json",
+      GROQ_PLATFORM_API_KEY_ENV_VAR: "MY_GROQ_KEY",
+      NVIDIA_NIM_PLATFORM_API_KEY_ENV_VAR: "MY_NIM_KEY",
+      CREDENTIAL_PRIORITY: "user, platform",
+      RATE_LIMIT_REQUESTS_PER_WINDOW: "10",
+      RATE_LIMIT_WINDOW_MS: "1000",
+      CACHE_TTL_MS: "5000",
+      CACHE_INCLUDE_TENANT: "false",
+    });
+    expect(config.http).toEqual({ host: "127.0.0.1", port: 8080 });
+    expect(config.gatewayConfigPath).toBe("/etc/ai-gateway/config.json");
+    expect(config.providerPlatformKeyEnvVars).toEqual({
+      groq: "MY_GROQ_KEY",
+      "nvidia-nim": "MY_NIM_KEY",
+    });
+    expect(config.credentialPriority).toEqual(["user", "platform"]);
+    expect(config.rateLimit).toEqual({ requestsPerWindow: 10, windowMs: 1000 });
+    expect(config.cache).toEqual({ ttlMs: 5000, includeTenantInKey: false });
+  });
+
+  it("uses PostgreSQL by default in production and requires DATABASE_URL", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
+      }),
+    ).toThrow(/DATABASE_URL is required/);
+    const config = loadServerConfigFromEnv({
+      NODE_ENV: "production",
+      REDIS_URL: "redis://localhost:6379",
+      DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      GATEWAY_IDENTITY_PEPPER: "r04-production-pepper-with-at-least-32-bytes",
+      VAULT_ADDR: "https://vault.example.test",
+      VAULT_TOKEN: "test-vault-token",
+      VAULT_TRANSIT_KEY_NAME: "runtimeos-credentials",
+    });
+    expect(config.modelRegistry).toEqual({
+      storage: "postgres",
+      databaseUrl: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      poolMax: 10,
+    });
+    expect(config.identityStore?.storage).toBe("postgres");
+    expect(config.apiKeys).toEqual([]);
+  });
+
+  it("rejects in-memory model storage in production", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
+        MODEL_REGISTRY_STORAGE: "memory",
+      }),
+    ).toThrow(/Production requires MODEL_REGISTRY_STORAGE=postgres/);
+  });
+
+  it("requires durable encryption when PostgreSQL credential storage is enabled", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        CREDENTIAL_STORE_STORAGE: "postgres",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      }),
+    ).toThrow(/Durable credential storage requires Vault Transit/);
+
+    const config = loadServerConfigFromEnv({
+      ...VALID_ENV,
+      CREDENTIAL_STORE_STORAGE: "postgres",
+      DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      CREDENTIAL_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 7).toString("base64"),
+    });
+    expect(config.credentialStore.storage).toBe("postgres");
+    expect(config.credentialEncryption.provider).toBe("static-aes");
+  });
+
+  it("requires Vault Transit rather than a static key in production", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+        CREDENTIAL_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 7).toString("base64"),
+      }),
+    ).toThrow(/Production credential storage requires Vault Transit/);
+  });
+
+  it("allows explicit in-memory storage outside production", () => {
+    const config = loadServerConfigFromEnv({ ...VALID_ENV, MODEL_REGISTRY_STORAGE: "memory" });
+    expect(config.modelRegistry.storage).toBe("memory");
+  });
+
+  it("throws when GATEWAY_API_KEYS_JSON is missing and dev defaults are not allowed", () => {
+    expect(() => loadServerConfigFromEnv({})).toThrow(GatewayServerConfigError);
+  });
+
+  it("falls back to a single insecure dev key when GATEWAY_ALLOW_DEV_DEFAULTS=true", () => {
+    const config = loadServerConfigFromEnv({ GATEWAY_ALLOW_DEV_DEFAULTS: "true" });
+    expect(config.apiKeys).toEqual([
+      {
+        apiKey: "dev-local-only-insecure-key",
+        tenant: { organizationId: "dev-org" },
+        role: "org_admin",
+      },
+    ]);
+  });
+
+  it("throws for malformed GATEWAY_API_KEYS_JSON (not JSON)", () => {
+    expect(() => loadServerConfigFromEnv({ GATEWAY_API_KEYS_JSON: "{not json" })).toThrow(
+      GatewayServerConfigError,
+    );
+  });
+
+  it("throws for GATEWAY_API_KEYS_JSON that doesn't match ApiKeyRecord[]", () => {
+    expect(() =>
+      loadServerConfigFromEnv({ GATEWAY_API_KEYS_JSON: JSON.stringify([{ apiKey: "k1" }]) }),
+    ).toThrow(GatewayServerConfigError);
+  });
+
+  it("throws for an empty GATEWAY_API_KEYS_JSON array", () => {
+    expect(() => loadServerConfigFromEnv({ GATEWAY_API_KEYS_JSON: "[]" })).toThrow(
+      GatewayServerConfigError,
+    );
+  });
+
+  it("throws for a non-positive-integer PORT", () => {
+    expect(() => loadServerConfigFromEnv({ ...VALID_ENV, PORT: "not-a-number" })).toThrow(
+      GatewayServerConfigError,
+    );
+    expect(() => loadServerConfigFromEnv({ ...VALID_ENV, PORT: "-1" })).toThrow(
+      GatewayServerConfigError,
+    );
+  });
+
+  it("throws for an invalid CREDENTIAL_PRIORITY entry", () => {
+    expect(() =>
+      loadServerConfigFromEnv({ ...VALID_ENV, CREDENTIAL_PRIORITY: "not-a-real-scope" }),
+    ).toThrow(GatewayServerConfigError);
+  });
+
+  it("throws for a non-boolean CACHE_INCLUDE_TENANT", () => {
+    expect(() => loadServerConfigFromEnv({ ...VALID_ENV, CACHE_INCLUDE_TENANT: "maybe" })).toThrow(
+      GatewayServerConfigError,
+    );
+  });
+
+  it("ENABLE_STRATEGY_LAYER is undefined when unset (GatewayConfig governs, ADR-0017)", () => {
+    const config = loadServerConfigFromEnv(VALID_ENV);
+    expect(config.enableStrategyLayer).toBeUndefined();
+  });
+
+  it("parses ENABLE_STRATEGY_LAYER=true", () => {
+    const config = loadServerConfigFromEnv({ ...VALID_ENV, ENABLE_STRATEGY_LAYER: "true" });
+    expect(config.enableStrategyLayer).toBe(true);
+  });
+
+  it("parses ENABLE_STRATEGY_LAYER=false", () => {
+    const config = loadServerConfigFromEnv({ ...VALID_ENV, ENABLE_STRATEGY_LAYER: "false" });
+    expect(config.enableStrategyLayer).toBe(false);
+  });
+
+  it("throws for a non-boolean ENABLE_STRATEGY_LAYER", () => {
+    expect(() => loadServerConfigFromEnv({ ...VALID_ENV, ENABLE_STRATEGY_LAYER: "yes" })).toThrow(
+      GatewayServerConfigError,
+    );
+  });
+
+  it("throws for a non-positive-integer RATE_LIMIT_REQUESTS_PER_WINDOW", () => {
+    expect(() =>
+      loadServerConfigFromEnv({ ...VALID_ENV, RATE_LIMIT_REQUESTS_PER_WINDOW: "0" }),
+    ).toThrow(GatewayServerConfigError);
+  });
+  it("rejects missing required gateway API key configuration", () => {
+    expect(() => loadServerConfigFromEnv({})).toThrow(/GATEWAY_API_KEYS_JSON/);
+  });
+
+  it("rejects invalid model-registry storage values", () => {
+    expect(() =>
+      loadServerConfigFromEnv({ ...VALID_ENV, MODEL_REGISTRY_STORAGE: "redis" }),
+    ).toThrow(/MODEL_REGISTRY_STORAGE must be/);
+  });
+
+  it("rejects invalid, in-memory, or unconfigured PostgreSQL credential storage", () => {
+    expect(() =>
+      loadServerConfigFromEnv({ ...VALID_ENV, CREDENTIAL_STORE_STORAGE: "redis" }),
+    ).toThrow(/CREDENTIAL_STORE_STORAGE must be/);
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+        VAULT_ADDR: "https://vault.example.test",
+        VAULT_TOKEN: "test-vault-token",
+        VAULT_TRANSIT_KEY_NAME: "runtimeos-credentials",
+        CREDENTIAL_STORE_STORAGE: "memory",
+      }),
+    ).toThrow(/Production requires CREDENTIAL_STORE_STORAGE=postgres/);
+    expect(() =>
+      loadServerConfigFromEnv({ ...VALID_ENV, CREDENTIAL_STORE_STORAGE: "postgres" }),
+    ).toThrow(/DATABASE_URL is required when CREDENTIAL_STORE_STORAGE=postgres/);
+  });
+
+  it("rejects partial or malformed Vault Transit configuration", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        CREDENTIAL_STORE_STORAGE: "postgres",
+        VAULT_ADDR: "https://vault.example.test",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      }),
+    ).toThrow(/must be configured together/);
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        CREDENTIAL_STORE_STORAGE: "postgres",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+        VAULT_ADDR: "not-a-url",
+        VAULT_TOKEN: "token",
+        VAULT_TRANSIT_KEY_NAME: "credentials",
+      }),
+    ).toThrow(/VAULT_ADDR must be a valid absolute URL/);
+  });
+
+  it("requires HTTPS for Vault Transit except explicitly allowed non-production HTTP", () => {
+    const base = {
+      ...VALID_ENV,
+      CREDENTIAL_STORE_STORAGE: "postgres",
+      DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+      VAULT_ADDR: "http://vault.example.test",
+      VAULT_TOKEN: "token",
+      VAULT_TRANSIT_KEY_NAME: "credentials",
+    };
+    expect(() => loadServerConfigFromEnv(base)).toThrow(/Vault Transit requires HTTPS/);
+    expect(
+      loadServerConfigFromEnv({ ...base, VAULT_ALLOW_INSECURE_HTTP: "true" }).credentialEncryption,
+    ).toMatchObject({ provider: "vault-transit", allowInsecureHttp: true });
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...base,
+        NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
+        VAULT_ALLOW_INSECURE_HTTP: "true",
+      }),
+    ).toThrow(/Vault Transit requires HTTPS/);
+  });
+
+  it("rejects a malformed static credential encryption key", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        CREDENTIAL_STORE_STORAGE: "postgres",
+        DATABASE_URL: "postgres://runtimeos:secret@localhost:5432/runtimeos",
+        CREDENTIAL_ENCRYPTION_KEY_BASE64: Buffer.alloc(12, 7).toString("base64"),
+      }),
+    ).toThrow(/must decode to exactly 32 bytes/);
+  });
+});

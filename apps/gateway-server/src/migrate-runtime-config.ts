@@ -34,4 +34,25 @@ async function migrateRuntimeConfig(): Promise<void> {
       if (existing.rowCount === 0) {
         const migrationPath = fileURLToPath(new URL(migration.path, import.meta.url));
         await client.query(await readFile(migrationPath, "utf8"));
-        await client.query("INSERT INTO runtimeos_schema_migrat¶»§q«^
+        await client.query("INSERT INTO runtimeos_schema_migrations (migration_id) VALUES ($1)", [
+          migration.id,
+        ]);
+        console.info(`[gateway-server] applied migration ${migration.id}`);
+      } else {
+        console.info(`[gateway-server] migration ${migration.id} already applied`);
+      }
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
+migrateRuntimeConfig().catch((error: unknown) => {
+  console.error("[gateway-server] runtime-config migration failed", error);
+  process.exitCode = 1;
+});

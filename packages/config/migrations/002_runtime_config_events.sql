@@ -35,4 +35,41 @@ BEGIN
     FROM runtimeos_config_heads
     WHERE config_key = requested_config_key
     FOR UPDATE;
-  SELEC¶»§q«^
+  SELECT version INTO target_version
+    FROM runtimeos_config_versions
+    WHERE config_key = requested_config_key AND version = requested_version;
+  IF target_version IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  INSERT INTO runtimeos_config_heads (config_key, active_version)
+  VALUES (requested_config_key, target_version)
+  ON CONFLICT (config_key)
+  DO UPDATE SET active_version = EXCLUDED.active_version, activated_at = now();
+
+  INSERT INTO runtimeos_config_events
+    (config_key, event_type, actor, change_summary, from_version, to_version)
+  VALUES
+    (requested_config_key, requested_event_type, requested_actor,
+     requested_summary, previous_version, target_version);
+
+  RETURN target_version;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION runtimeos_reject_config_history_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'runtime configuration history is immutable';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS runtimeos_config_versions_immutable ON runtimeos_config_versions;
+CREATE TRIGGER runtimeos_config_versions_immutable
+  BEFORE UPDATE OR DELETE ON runtimeos_config_versions
+  FOR EACH ROW EXECUTE FUNCTION runtimeos_reject_config_history_mutation();
+
+DROP TRIGGER IF EXISTS runtimeos_config_events_immutable ON runtimeos_config_events;
+CREATE TRIGGER runtimeos_config_events_immutable
+  BEFORE UPDATE OR DELETE ON runtimeos_config_events
+  FOR EACH ROW EXECUTE FUNCTION runtimeos_reject_config_history_mutation();
