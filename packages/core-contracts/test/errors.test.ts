@@ -81,3 +81,16 @@ describe("gatewayErrorPayloadSchema", () => {
     expect(gatewayErrorPayloadSchema.safeParse(invalid).success).toBe(false);
   });
 });
+
+describe("versioned gateway error contract", () => {
+  it("serializes the additive v1.1 marker and model-selection rejection code", () => {
+    const error = new GatewayError(
+      "MODEL_SELECTION_REJECTED",
+      "requested selection is not eligible",
+      false,
+    );
+    const payload = error.toJSON();
+    expect(payload.contractVersion).toBe("1.1");
+    expect(gatewayErrorPayloadSchema.safeParse(payload).success).toBe(true);
+  });
+});

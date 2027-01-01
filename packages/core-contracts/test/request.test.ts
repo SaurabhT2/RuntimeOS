@@ -77,3 +77,52 @@ describe("chatMessageSchema", () => {
     expect(chatMessageSchema.safeParse({ role: "narrator", content: "hi" }).success).toBe(false);
   });
 });
+
+describe("explicit model selection", () => {
+  const base = { task: "classification", input: {}, tenant: { organizationId: "org_1" } };
+
+  it("preserves automatic routing when selection is omitted", () => {
+    expect(executeRequestSchema.parse(base).selection).toBeUndefined();
+  });
+
+  it("accepts explicit automatic routing", () => {
+    expect(
+      executeRequestSchema.safeParse({ ...base, selection: { mode: "automatic" } }).success,
+    ).toBe(true);
+  });
+
+  it("accepts a provider pin and a provider-scoped model pin", () => {
+    expect(
+      executeRequestSchema.safeParse({
+        ...base,
+        selection: { mode: "pinned", providerId: "openai" },
+      }).success,
+    ).toBe(true);
+    expect(
+      executeRequestSchema.safeParse({
+        ...base,
+        selection: { mode: "pinned", providerId: "openai", modelId: "gpt-4.1" },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a model pin without its provider", () => {
+    expect(
+      executeRequestSchema.safeParse({ ...base, selection: { mode: "pinned", modelId: "gpt-4.1" } })
+        .success,
+    ).toBe(false);
+  });
+
+  it("rejects empty provider and model identifiers", () => {
+    expect(
+      executeRequestSchema.safeParse({ ...base, selection: { mode: "pinned", providerId: "" } })
+        .success,
+    ).toBe(false);
+    expect(
+      executeRequestSchema.safeParse({
+        ...base,
+        selection: { mode: "pinned", providerId: "openai", modelId: "" },
+      }).success,
+    ).toBe(false);
+  });
+});

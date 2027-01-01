@@ -14,6 +14,7 @@ const STATUS_BY_CODE: Record<GatewayErrorCode, number> = {
   ALL_PROVIDERS_UNAVAILABLE: 503,
   INTERNAL_ERROR: 500,
   BUDGET_EXCEEDED: 402,
+  MODEL_SELECTION_REJECTED: 400,
 };
 
 export function statusForGatewayError(error: GatewayError): number {

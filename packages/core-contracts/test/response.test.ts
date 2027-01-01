@@ -65,3 +65,32 @@ describe("finishReasonSchema", () => {
     expect(finishReasonSchema.safeParse("exploded").success).toBe(false);
   });
 });
+
+describe("versioned route-selection response metadata", () => {
+  it("accepts an auditable selected provider/model decision", () => {
+    const fixture = loadFixture("execute-response.valid.json") as Record<string, unknown>;
+    const parsed = executeResponseSchema.safeParse({
+      ...fixture,
+      contractVersion: "1.1",
+      selection: {
+        mode: "pinned",
+        requestedProviderId: "openai",
+        requestedModelId: "gpt-4.1",
+        selectedProviderId: "openai",
+        selectedModelId: "gpt-4.1",
+        decisionReason: "explicit_pin_eligible",
+      },
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects incomplete selected-route metadata", () => {
+    const fixture = loadFixture("execute-response.valid.json") as Record<string, unknown>;
+    expect(
+      executeResponseSchema.safeParse({
+        ...fixture,
+        selection: { mode: "pinned", selectedProviderId: "openai" },
+      }).success,
+    ).toBe(false);
+  });
+});
