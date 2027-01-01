@@ -34,4 +34,33 @@ function affinityForTask(task: TaskType): {
     return { creativityAffinity: 0.2, reasoningAffinity: 0.9 };
   }
   if (EXTRACTION_TASKS.has(task)) {
-    return { crea¶»§q«^
+    return { creativityAffinity: 0.1, reasoningAffinity: 0.3 };
+  }
+  if (task === "json_generation") {
+    return { creativityAffinity: 0.1, reasoningAffinity: 0.4 };
+  }
+  return DEFAULT_AFFINITY;
+}
+
+/**
+ * Classifies an `ExecuteRequest` into the capability set the Candidate
+ * Query (`candidate-query.ts`) filters the Model Registry by, and the
+ * affinity signals the `ModelScorer`'s quality term consults.
+ */
+export function classifyTask(req: ExecuteRequest): CapabilityRequirement {
+  const { creativityAffinity, reasoningAffinity } = affinityForTask(req.task);
+
+  return {
+    requiresJsonMode: Boolean(req.constraints?.requiredSchema) || req.task === "json_generation",
+    // core-contracts has no per-request tool-declaration field yet (tools
+    // are declared adapter/provider-side, architecture Â§12.1's
+    // `NormalizedInvocation.tools`) â€” no v1.0 request signal maps to this
+    // today, so it is always `false` until a future milestone adds one.
+    requiresToolCalling: false,
+    requiresStreaming: req.constraints?.streaming ?? false,
+    minContextTokens: req.constraints?.minContextTokens,
+    maxCostUsd: req.constraints?.maxCostUsd,
+    creativityAffinity,
+    reasoningAffinity,
+  };
+}

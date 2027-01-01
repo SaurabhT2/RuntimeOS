@@ -38,4 +38,25 @@
     "@ai-gateway/reliability": "workspace:*",
     "@ai-gateway/policy-engine": "workspace:*",
     "@ai-gateway/streaming": "workspace:*",
-    "@ai-gateway/¶»§q«^
+    "@ai-gateway/orchestrator": "workspace:*",
+    "@ai-gateway/middleware": "workspace:*",
+    "@ai-gateway/groq": "workspace:*",
+    "@ai-gateway/nvidia-nim": "workspace:*",
+    "@ai-gateway/strategy-layer": "workspace:*",
+    "@ai-gateway/budget-governance": "workspace:*",
+    "@ai-gateway/pipeline-orchestrator": "workspace:*",
+    "@ai-gateway/capability-registry": "workspace:*",
+    "@ai-gateway/execution-profile-registry": "workspace:*",
+    "@ai-gateway/runtime-profiles": "workspace:*",
+    "@ai-gateway/cost-optimizer": "workspace:*",
+    "@ai-gateway/prompt-optimizer": "workspace:*",
+    "@ai-gateway/learning": "workspace:*",
+    "redis": "^4.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.1",
+    "@vitest/coverage-v8": "^2.1.5",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.5"
+  }
+}

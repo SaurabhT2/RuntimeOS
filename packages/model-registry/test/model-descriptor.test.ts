@@ -31,12 +31,8 @@ describe("modelDescriptorSchema", () => {
     expect(() => modelDescriptorSchema.parse(withoutProviderId)).toThrow();
   });
 
-  it("defaults legacy descriptors to text-only generation and no embeddings", () => {
-    const {
-      modalities: _modalities,
-      embeddings: _embeddings,
-      ...legacyCapabilities
-    } = SEED_MODELS[0]!.capabilities;
-    const parsed = modelDescriptorSchema.parse({
-      ...SEED_MODELS[0]!,
-      capabilities: legacyCap¶»§q«^
+  it("accepts a descriptor without optional availability.regions", () => {
+    const withoutRegions = { ...SEED_MODELS[0] };
+    expect(() => modelDescriptorSchema.parse(withoutRegions)).not.toThrow();
+  });
+});

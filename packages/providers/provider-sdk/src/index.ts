@@ -29,9 +29,3 @@ export type { CostEstimate } from "./cost.js";
 export { MockAdapter, type MockAdapterMode, type MockAdapterBehavior } from "./mock-adapter.js";
 
 export { createGatewayError, withTimeout, delay } from "./internal/errors.js";
-
-export {
-  discoverProviderHealth,
-  type ProviderDiscoveryResult,
-  type ProviderHealthReporter,
-} from "./discovery.js";

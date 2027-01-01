@@ -15,8 +15,6 @@
 export type {
   ExecutionPlan,
   PolicyContext,
-  PolicyAuthorizationContext,
-  PolicyAuthorizationDecision,
   RoutingOverrideLike,
   StrategyDecisionLike,
   CapabilitySetLike,
@@ -49,4 +47,10 @@ export {
   deriveExecutionPlanOverrides,
   deriveOptimizedMessages,
   deriveStrategySignals,
-  type ExecutionPlan¶»§q«^
+  type ExecutionPlanOverrides,
+} from "./strategy-signals.js";
+export {
+  type PolicyEngine,
+  DefaultPolicyEngine,
+  type DefaultPolicyEngineOptions,
+} from "./policy-engine.js";
