@@ -218,7 +218,6 @@ after every meaningful completion.
 - Current process note: `docs/engineering/R-06-implementation-process.md`. Main implementation commit: `c516aa0ad0310ac3152c338fd72bdaf560362e7b`; final R-06 documentation commit follows this verification record.
 - Usage authorization is present in the policy matrix, but there is no public usage HTTP route in the current route table. Future usage endpoints must call `authorizeResource` before data access.
 
-
 ## R-07 — Secret manager integrations (VERIFIED)
 
 - The production gateway composes PostgreSQL credential storage with EnvelopeEncryptor and VaultTransitKeyEncryptionProvider. Startup performs an actual Transit wrap/unwrap probe before bootstrap/listen; missing or unusable Vault configuration fails closed.
