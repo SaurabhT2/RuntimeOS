@@ -17,6 +17,7 @@ export const CREDENTIAL_SCOPES = [
 ] as const;
 
 export type CredentialScope = (typeof CREDENTIAL_SCOPES)[number];
+
 /** Explicit credential owner-to-fallback policy. Platform fallback is opt-in. */
 export interface CredentialFallbackPolicyConfig {
   fallbacks: Partial<Record<CredentialScope, CredentialScope[]>>;
@@ -38,7 +39,6 @@ export const credentialFallbackPolicySchema = z.object({
   fallbacks: z.record(z.enum(CREDENTIAL_SCOPES), z.array(z.enum(CREDENTIAL_SCOPES))),
   allowPlatformFallback: z.boolean().default(false),
 });
-
 
 export const ROUTING_STRATEGIES = [
   "cost_optimized",
@@ -75,8 +75,8 @@ export type BackoffStrategy = (typeof BACKOFF_STRATEGIES)[number];
  * hot-reload.
  */
 export interface GatewayConfig {
-  credentialFallbackPolicy: CredentialFallbackPolicyConfig;
   credentialPriority: CredentialScope[];
+  credentialFallbackPolicy: CredentialFallbackPolicyConfig;
   routing: {
     defaultStrategy: RoutingStrategy;
     perTaskOverrides?: Partial<Record<TaskType, RoutingOverride>>;
@@ -116,10 +116,10 @@ export interface GatewayConfig {
 export const gatewayConfigSchema = z.object({
   credentialPriority: z
     .array(z.enum(CREDENTIAL_SCOPES))
+    .min(1, "credentialPriority must list at least one scope"),
   credentialFallbackPolicy: credentialFallbackPolicySchema.default(
     DEFAULT_CREDENTIAL_FALLBACK_POLICY_CONFIG,
   ),
-    .min(1, "credentialPriority must list at least one scope"),
   routing: z.object({
     defaultStrategy: z.enum(ROUTING_STRATEGIES),
     perTaskOverrides: z.record(routingOverrideSchema).optional(),
@@ -139,8 +139,8 @@ export const gatewayConfigSchema = z.object({
  * supply every field explicitly.
  */
 export const DEFAULT_GATEWAY_CONFIG: GatewayConfig = {
-  credentialFallbackPolicy: DEFAULT_CREDENTIAL_FALLBACK_POLICY_CONFIG,
   credentialPriority: ["user", "project", "workspace", "organization", "platform"],
+  credentialFallbackPolicy: DEFAULT_CREDENTIAL_FALLBACK_POLICY_CONFIG,
   routing: {
     defaultStrategy: "quality_optimized",
   },
