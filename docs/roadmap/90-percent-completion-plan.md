@@ -516,6 +516,9 @@ The SDK supports canonical typed execution, dynamic/static bearer auth, request 
 | R-16 | VERIFIED | 100% | 100% | Credential-injected provider health discovery and shared conformance; Groq 66, NVIDIA NIM 52, Ollama 15, Mistral 66 tests; full CI #399. |
 | R-17 | VERIFIED | 100% | 100% | Independently packaged Mistral adapter, gateway registration and conformance; Mistral 66 tests; full CI #399. |
 | R-18 | VERIFIED | 100% | 100% | Principal-aware default-deny policy enforced for execute, stream and pipeline; stable denial reasons and audit telemetry; full CI #399. |
+| R-19 | VERIFIED | 100% | 100% | Tenant/application/role model allowlists and explicit-model checks; corrected CI evidence recorded in the R-19 process note. |
+| R-20 | VERIFIED | 100% | 100% | Default-deny capability grants, capability registry resolution, reasoning/context ceilings and redacted decision telemetry; Actions #410. |
+| R-21 | VERIFIED | 100% | 100% | Credential owner hierarchy, monotonic explicit fallback policy, platform-deny default, fail-closed validation and secret-free audit trace; Actions #417 on final main commit. |
 
 R-14–R-18 are now reconciled to VERIFIED (100% implementation / 100% validation) against their requirement-specific engineering records and successful GitHub Actions run #399 on main commit 03b9b080276bcf433257c771ca812c8cb2d751dc. Scores for R-19–R-41 remain at their existing item-level register estimates pending their next requirement-specific audit; they have not been inflated based on general CI success.
 
@@ -547,3 +550,15 @@ These are register-derived, unweighted progress indicators, not a weighted progr
 |---|---|---|---|---|
 | 2027-01-01 | R-01–R-13; aggregate R-01–R-41 | Reconciled item status and percentages against dated verification records; recalculated full-programme and platform-core arithmetic means; explicitly superseded the prior baseline. | main / commits 695a4c9, d22718e | R-01 PostgreSQL CI #294; R-02 #300; R-03 #316; R-04 #328; R-05 #340; R-06 #345; R-10 #382; R-11 #389; R-12/R-13 engineering records and current-main CI #392. |
 | 2027-01-01 | R-14–R-18; aggregate R-01–R-41 | Marked R-14–R-18 VERIFIED at 100% implementation / 100% validation based on requirement-specific tests and successful full CI; recalculated means. | main / implementation 03b9b080276bcf433257c771ca812c8cb2d751dc; evidence d5c3512bc8265f75171d945b92f72b970f327c77 | GitHub Actions #399 (ID 53149655100) passed on implementation commit; CI #400 (ID 53150247615) passed on subsequent documentation commit. |
+
+
+### R-21 credential ownership and fallback policy — 2027-01-01
+
+- **Status:** VERIFIED — 100% implementation / 100% validation for repository-level acceptance.
+- **Implementation:** credential resolution derives the most-specific authenticated owner (`user → project → workspace → organization`). Explicit fallback transitions may only move to broader scopes. `CREDENTIAL_PRIORITY` is an allow-list and cannot reorder or widen the configured policy.
+- **Platform credential protection:** platform fallback is denied by default. It requires both `allowPlatformFallback: true` and an explicit `platform` transition for the relevant owner. Both gateway-server and Vercel adapter accept `CREDENTIAL_FALLBACK_POLICY_JSON`; otherwise the versioned `GatewayConfig` policy applies.
+- **Fail-closed behaviour:** invalid transitions, duplicate/out-of-order transitions and blank owner identifiers are rejected. Policy is snapshotted at chain construction. Tenant-scoped resolvers continue to require the exact owner ID and the database resolver independently enforces tenant scope.
+- **Audit:** resolution trace and existing audit event record owner scope, attempted scopes, policy-blocked scopes and selected scope. Credential keys and credential references are not included.
+- **CI evidence:** GitHub Actions [run #417 / ID 53164971319](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53164971319) passed on final `main` commit `c470009eb8a9e9fa747b8e982b67d6e054bc6af6`. Format, build, all database migrations, dependency graph, lint, typecheck, full coverage tests, live Vault Transit verification and coverage upload passed. Focused suites: Credential Resolver 195 passed / 1 skipped; Gateway Runtime 136/136; Gateway Server 56/56; Vercel Adapter 30/30. The single Credential Resolver skip is an optional conformance scenario and is not an R-21 acceptance test.
+- **Publication:** direct to `main`; no feature branch or PR. No production credentials, deployment variables, tenant policies, databases or deployments were changed. Shared platform fallback remains opt-in.
+- **Process record:** `docs/engineering/R-21-implementation-process.md`.
