@@ -68,7 +68,7 @@ export class RuntimeOSClient {
 
   constructor(private readonly options: RuntimeOSClientOptions) {
     if (!options.baseUrl.trim()) throw new Error("baseUrl is required");
-    this.baseUrl = options.baseUrl.replace(/\\/+$/, "");
+    this.baseUrl = options.baseUrl.replace(/\/+$/, "");
     this.fetchImpl = options.fetch ?? fetch;
   }
 
