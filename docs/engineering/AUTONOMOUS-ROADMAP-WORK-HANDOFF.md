@@ -208,7 +208,6 @@ after every meaningful completion.
 - **Separate live deployment blocker (R-03/R-08):** gateway `GET /v1/health` returns HTTP 500 because project-level `REDIS_URL` is absent. Do not invent a value; configure the existing Redis service before production request-path smoke.
 - **Next requirement:** R-06 — exhaustive cross-route application isolation. Keep R-05 policy as the single authorization source; R-06 must verify organization/workspace/project/application/user scope across execute, stream, pipeline, credential resolution and usage without weakening R-05.
 
-
 ## R-06 — Tenant/application isolation (IN_PROGRESS)
 
 - R-05's `AuthorizationService` remains the single authorization authority. Execute, stream and pipeline bind body tenant assertions to the authenticated tenant and authorize before provider execution.
