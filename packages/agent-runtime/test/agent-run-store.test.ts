@@ -73,7 +73,7 @@ describe("PostgresAgentRunStore", () => {
 
   it("fails closed when a compare-and-swap update affects no row", async () => {
     const db: AgentRunSqlExecutor = {
-      async query<Row>() { return { rows: [], rowCount: 0 }; },
+      async query<_Row>() { return { rows: [], rowCount: 0 }; },
     };
     const store = new PostgresAgentRunStore(db);
     await expect(store.save({ ...checkpoint, revision: 1 }, 0))
