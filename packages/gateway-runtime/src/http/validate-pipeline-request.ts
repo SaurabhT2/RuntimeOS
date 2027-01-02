@@ -65,8 +65,8 @@ const pipelineStepWireSchema = z
     when: pipelineConditionWireSchema.optional(),
     required: z.boolean().optional(),
   })
-  .refine((step) => step.input !== undefined || step.inputFrom !== undefined, {
-    message: "each pipeline step must supply either `input` or `inputFrom`",
+  .refine((step) => (step.input !== undefined) !== (step.inputFrom !== undefined), {
+    message: "each pipeline step must supply exactly one of `input` or `inputFrom`",
   });
 
 const pipelineWireSchema = z.object({
