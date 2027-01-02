@@ -649,7 +649,7 @@ For an apples-to-apples comparison immediately before the R-22–R-26 upgrades, 
 | Requirement | Status | Implementation | Validation | Evidence |
 |---|---|---:|---:|---|
 | R-27 | VERIFIED | 100% | 100% | Bounded execution lifecycle and orchestrator integration; lifecycle tests; final main commit b11f6f742c464f13b5cb1fc030b730cb89b5161f; Actions #445. See docs/engineering/R-27-implementation-process.md. |
-| R-28 | VERIFIED | 100% | 100% | Deadline-aware retry engine, per-attempt timeout recomputation, retry/backoff validation and orchestrator recovery tests; reliability 53 passed / 2 skipped and orchestrator 68 passed; full workspace build/lint/typecheck/test/dependency graph/format checks passed locally. Hosted Actions evidence is recorded in the final publication update below. See docs/engineering/R-28-implementation-process.md. |
+| R-28 | VERIFIED | 100% | 100% | Deadline-aware retry engine, per-attempt timeout recomputation, retry/backoff validation and orchestrator recovery tests; reliability 53 passed / 2 skipped and orchestrator 68 passed; full workspace build/lint/typecheck/test/dependency graph/format checks passed locally. GitHub Actions run #449 (ID 53254757180) passed on final R-28 implementation commit 038905f9642c262c5c71bae6326aed375a18c8cb. See docs/engineering/R-28-implementation-process.md. |
 
 #### Updated full-programme arithmetic
 
@@ -673,4 +673,4 @@ R-28 does not claim distributed retry coordination, cross-replica circuit-breake
 
 | Date | Items | Change | Branch / commit | Evidence |
 |---|---|---|---|---|
-| 2027-01-02 | R-27, R-28; R-01–R-41 aggregate | Reconciled R-27 and R-28 to VERIFIED at 100%/100%; corrected stale row scores and recalculated full-register/platform-core arithmetic means. | main / pending final R-28 publication commit | Local full workspace validation passed; hosted Actions evidence to be added after publication. |
+| 2027-01-02 | R-27, R-28; R-01–R-41 aggregate | Reconciled R-27 and R-28 to VERIFIED at 100%/100%; corrected stale row scores and recalculated full-register/platform-core arithmetic means. | main / 038905f9642c262c5c71bae6326aed375a18c8cb | GitHub Actions #449 (ID 53254757180) passed: format, build, migrations, dependency graph, lint, typecheck, full coverage tests, live Vault Transit integration and coverage upload. |

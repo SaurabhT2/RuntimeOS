@@ -22,7 +22,7 @@ Validate and close the existing retry/recovery path against transient and perman
 - Reliability package: 53 passed, 2 skipped. Includes deterministic deadline expiry, backoff-budget refusal, post-sleep deadline recheck, transient recovery within budget, invalid policy/deadline inputs, retry classification and backoff property tests.
 - Orchestrator package: 68 passed. Includes retry recovery, retry exhaustion/fallback, permanent-failure no-retry behavior and a new integration test proving per-attempt provider timeout shrinks from the original request budget to the remaining budget.
 - Full workspace build, lint, typecheck, test suite, dependency-graph check and Prettier format check passed locally.
-- Hosted GitHub Actions evidence is recorded in the roadmap after publication.
+- Hosted GitHub Actions run #449 (ID 53254757180) passed on final R-28 implementation commit 038905f9642c262c5c71bae6326aed375a18c8cb. Format, build, migrations, dependency graph, lint, typecheck, full coverage tests, live Vault Transit integration and coverage upload all passed.
 
 ## Scope boundary
 
