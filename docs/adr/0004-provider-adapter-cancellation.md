@@ -181,7 +181,6 @@ The orchestrator's structural adapter contract is updated without adding a depen
 
 ### Verification boundary
 
-
 Deterministic tests verify:
 - Caller abort and already-aborted signals.
 - Timeout remains distinguishable from caller cancellation.

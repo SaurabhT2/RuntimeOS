@@ -30,10 +30,10 @@ describe("OllamaAdapter cancellation", () => {
   it("aborts an in-flight non-streaming provider request and reports CANCELLED", async () => {
     const adapter = new OllamaAdapter({ fetchImpl: abortableFetch() });
     const caller = new AbortController();
-
     const pending = adapter.invoke(invocation, credential, caller.signal);
 
     caller.abort();
+
     await expect(pending).rejects.toMatchObject({ code: "CANCELLED" });
   });
 
@@ -44,8 +44,8 @@ describe("OllamaAdapter cancellation", () => {
       .invokeStream({ ...invocation, stream: true }, credential, caller.signal)
       .next();
 
-
     caller.abort();
+
     await expect(pending).rejects.toMatchObject({ code: "CANCELLED" });
   });
 });
