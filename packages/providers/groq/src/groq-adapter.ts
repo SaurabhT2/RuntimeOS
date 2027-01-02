@@ -1,6 +1,7 @@
 import { isGatewayError } from "@ai-gateway/core-contracts";
 import {
   createGatewayError,
+  createProviderAbortContext,
   type CostEstimate,
   type NormalizedChunk,
   type NormalizedInvocation,
@@ -109,20 +110,18 @@ export class GroqAdapter implements ProviderAdapter {
       });
   }
 
-  async invoke(req: NormalizedInvocation, cred: ScopedCredential): Promise<NormalizedResult> {
+  async invoke(req: NormalizedInvocation, cred: ScopedCredential, signal?: AbortSignal): Promise<NormalizedResult> {
     assertCredential(cred);
     await this.rateLimiter.acquire(estimateTokens(req), req.timeoutMs);
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), req.timeoutMs);
-    timer.unref?.();
+    const abortContext = createProviderAbortContext(req.timeoutMs, signal);
 
     try {
       const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
         method: "POST",
         headers: { Authorization: `Bearer ${cred.key}`, "Content-Type": "application/json" },
         body: JSON.stringify(toGroqRequestBody({ ...req, stream: false }, false)),
-        signal: controller.signal,
+        signal: abortContext.signal,
       });
 
       if (!res.ok) {
@@ -132,19 +131,21 @@ export class GroqAdapter implements ProviderAdapter {
       const json = (await res.json()) as GroqChatCompletionResponse;
       return fromGroqResponse(json);
     } catch (error) {
-      if (isAbortError(error)) {
-        throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
-      }
+      if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+      if (abortContext.timedOut() || isAbortError(error))
+        throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
       if (isGatewayError(error)) throw error;
       throw createGatewayError("INTERNAL_ERROR", `Groq request failed: ${errorMessage(error)}`);
     } finally {
-      clearTimeout(timer);
+      abortContext.abort();
+      abortContext.cleanup();
     }
   }
 
   async *invokeStream(
     req: NormalizedInvocation,
     cred: ScopedCredential,
+    signal?: AbortSignal,
   ): AsyncIterable<NormalizedChunk> {
     assertCredential(cred);
     await this.rateLimiter.acquire(estimateTokens(req), req.timeoutMs);
@@ -165,8 +166,9 @@ export class GroqAdapter implements ProviderAdapter {
           signal: controller.signal,
         });
       } catch (error) {
-        if (isAbortError(error))
-          throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
+        if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+        if (abortContext.timedOut() || isAbortError(error))
+          throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
         throw createGatewayError(
           "INTERNAL_ERROR",
           `Groq streaming request failed: ${errorMessage(error)}`,
@@ -201,8 +203,9 @@ export class GroqAdapter implements ProviderAdapter {
         throw createGatewayError("INTERNAL_ERROR", "Groq stream ended without a terminal chunk.");
       }
     } catch (error) {
-      if (isAbortError(error))
-        throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
+      if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+        if (abortContext.timedOut() || isAbortError(error))
+          throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
       if (isGatewayError(error)) throw error;
       throw createGatewayError("INTERNAL_ERROR", `Groq stream failed: ${errorMessage(error)}`);
     } finally {

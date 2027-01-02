@@ -1,18 +1,10 @@
 # ADR-0004: `ProviderAdapter` has no cancellation primitive — architecture §11 vs. §18.4/§24
 
-**Status:** Proposed (draft — raised by independent EM-1 review, not yet decided)
-**Date:** 2026-07-05
+**Status:** Accepted — R-26 implementation (2027-01-02)
+**Date:** 2026-07-05; decision accepted 2027-01-02
 **Format:** Context / Decision / Consequences / Alternatives
 
-> **Note on this draft:** This ADR documents a pre-existing inconsistency in
-> the approved Architecture Specification. It is **not** an EM-1
-> implementation defect — the frozen `ProviderAdapter` interface (§11) was
-> implemented verbatim, and EM-1 correctly did not add an out-of-spec
-> `abort()`/`AbortSignal` on its own initiative. This document exists to
-> put the inconsistency, and candidate resolutions, on record for the
-> Architecture Review Board's decision before the affected future
-> milestones begin. It does not itself decide the outcome, and no
-> implementation change accompanies it.
+**Historical context:** This ADR records an inconsistency in the approved Architecture Specification. EM-1 implemented the frozen ProviderAdapter interface (§11) verbatim; later architecture sections assumed an adapter-level cancellation primitive that the frozen interface did not provide. The Architecture Review Board accepted the resolution below on 2027-01-02, and R-26 implements that decision.
 
 ## Context
 
@@ -163,3 +155,37 @@ the propagation mechanism directly. Final choice is left to the Board.
   interface and the shared conformance suite (§19.2's "every adapter must
   pass identically" guarantee) — cancellation would then be adapter-
   specific and untestable by the shared suite.
+
+
+## Decision (accepted 2027-01-02)
+
+Adopt the backward-compatible optional-signal extension:
+
+- ProviderAdapter.invoke(req, cred, signal?)
+- ProviderAdapter.invokeStream(req, cred, signal?)
+
+The optional third parameter preserves existing callers and adapter implementations while allowing a consumer to cancel provider work. RuntimeOS adapters combine the caller signal with their existing request timeout; they preserve the distinction between CANCELLED and TIMEOUT when translating abort failures.
+
+The provider SDK owns the shared abort-context implementation. Groq, Mistral, NVIDIA NIM and Ollama pass its signal to their HTTP fetch calls. The context removes its timeout and caller listener during cleanup.
+
+DefaultStreamManager owns one AbortController per active stream. cancel(requestId) aborts provider work, and the returned async iterator aborts before processing return() so a downstream disconnect can interrupt an in-flight provider read. A cancellation that interrupts a stream is represented by a terminal chunk with finishReason "cancelled"; ordinary provider failures continue to propagate.
+
+The orchestrator's structural adapter contract is updated without adding a dependency on the concrete provider SDK. The change does not introduce a provider-specific dependency into orchestration.
+
+### Verification boundary
+
+Deterministic tests verify:
+- Caller abort and already-aborted signals.
+- Timeout remains distinguishable from caller cancellation.
+- Provider fetch cancellation for both streaming and non-streaming requests across all four shipped HTTP adapters.
+- StreamManager explicit cancellation and consumer iterator closure while a provider read is in flight.
+
+These tests use injected fetch implementations; they prove signal propagation and abort handling without making paid or live provider API calls. They do not claim that a remote provider has stopped server-side computation after the client connection is aborted.
+
+### Consequences
+
+- Existing integrations remain source-compatible because the signal parameter is optional.
+- New integrations can pass an AbortSignal directly to provider adapters.
+- StreamManager cancellation now interrupts network I/O rather than only suppressing later chunks.
+- Timeout and caller cancellation have separate normalized error codes.
+- Providers that do not support cancellation at their transport boundary remain subject to their own implementation limits; no stronger server-side cancellation guarantee is implied.

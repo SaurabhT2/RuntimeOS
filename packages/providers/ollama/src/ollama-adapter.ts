@@ -1,6 +1,7 @@
 import { isGatewayError, type ExecuteResponse, type ToolCall } from "@ai-gateway/core-contracts";
 import {
   createGatewayError,
+  createProviderAbortContext,
   type CostEstimate,
   type NormalizedChunk,
   type NormalizedInvocation,
@@ -111,17 +112,15 @@ export class OllamaAdapter implements ProviderAdapter {
     this.capabilities = { ...DEFAULT_CAPABILITIES, ...options.capabilities };
     this.pricing = options.pricing ?? DEFAULT_PRICING;
   }
-  async invoke(req: NormalizedInvocation, cred: ScopedCredential): Promise<NormalizedResult> {
+  async invoke(req: NormalizedInvocation, cred: ScopedCredential, signal?: AbortSignal): Promise<NormalizedResult> {
     assertCredential(cred);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), req.timeoutMs);
-    timer.unref?.();
+    const abortContext = createProviderAbortContext(req.timeoutMs, signal);
     try {
       const response = await this.fetchImpl(`${this.baseUrl}/api/chat`, {
         method: "POST",
         headers: this.headers(cred),
         body: JSON.stringify(toOllamaBody(req, false)),
-        signal: controller.signal,
+        signal: abortContext.signal,
       });
       if (!response.ok) throw mapHttpError(response.status, await response.text());
       const result = (await response.json()) as OllamaChatResponse;
@@ -134,17 +133,20 @@ export class OllamaAdapter implements ProviderAdapter {
         raw: result,
       };
     } catch (error) {
-      if (isAbortError(error))
-        throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
+      if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+        if (abortContext.timedOut() || isAbortError(error))
+          throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
       if (isGatewayError(error)) throw error;
       throw createGatewayError("INTERNAL_ERROR", `Ollama request failed: ${errorMessage(error)}`);
     } finally {
-      clearTimeout(timer);
+      abortContext.abort();
+      abortContext.cleanup();
     }
   }
   async *invokeStream(
     req: NormalizedInvocation,
     cred: ScopedCredential,
+    signal?: AbortSignal,
   ): AsyncIterable<NormalizedChunk> {
     assertCredential(cred);
     const controller = new AbortController();
@@ -208,12 +210,13 @@ export class OllamaAdapter implements ProviderAdapter {
       if (!terminal)
         throw createGatewayError("INTERNAL_ERROR", "Ollama stream ended without a terminal event.");
     } catch (error) {
-      if (isAbortError(error))
-        throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
+      if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+        if (abortContext.timedOut() || isAbortError(error))
+          throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
       if (isGatewayError(error)) throw error;
       throw createGatewayError("INTERNAL_ERROR", `Ollama stream failed: ${errorMessage(error)}`);
     } finally {
-      controller.abort();
+      abortContext.abort();
       clearTimeout(timer);
     }
   }

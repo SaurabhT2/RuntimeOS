@@ -80,3 +80,17 @@ suite run against `MockAdapter` both with and without the
 cleanly rather than fail when an adapter can't yet simulate every failure
 mode (`test/conformance.*.test.ts`); and the EM-1 vertical-slice HTTP
 integration test described above.
+
+
+## Cancellation
+
+Both ProviderAdapter.invoke and ProviderAdapter.invokeStream accept an optional
+third AbortSignal argument. Adapters combine this caller signal with the
+configured request timeout and report caller cancellation as CANCELLED while
+preserving TIMEOUT for the adapter deadline. Existing callers remain
+compatible because the signal is optional.
+
+DefaultStreamManager owns and propagates the signal for managed streams. Call
+cancel(requestId), or close the returned async iterator, to abort upstream
+provider work. Cancellation tests use injected fetch implementations and do
+not require provider credentials or live API calls.

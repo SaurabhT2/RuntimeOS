@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- R-26: propagate optional AbortSignal through provider adapters and abort in-flight streaming provider work on cancellation or consumer disconnect; distinguish CANCELLED from TIMEOUT.
+
 All notable changes to the AI Gateway platform are documented in this file,
 most recent release first.
 

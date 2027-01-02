@@ -35,3 +35,5 @@ export {
   type ProviderDiscoveryResult,
   type ProviderHealthReporter,
 } from "./discovery.js";
+
+export { createProviderAbortContext, type ProviderAbortContext } from "./internal/abort-context.js";
