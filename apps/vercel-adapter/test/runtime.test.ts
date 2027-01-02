@@ -22,6 +22,10 @@ afterEach(() => {
 describe("runtime.getWarmInstance (warm-instance bootstrap + router singleton)", () => {
   it("bootstraps once and reuses the same GatewayApp and Router across calls", async () => {
     process.env = { ...process.env, ...VALID_ENV };
+    delete process.env.DATABASE_URL;
+    delete process.env.GATEWAY_CONFIG_STORAGE;
+    delete process.env.IDENTITY_STORE_STORAGE;
+    delete process.env.BUDGET_ENFORCEMENT_MODE;
     const { getWarmInstance } = await import("../src/runtime.js");
 
     const first = await getWarmInstance();
@@ -92,6 +96,7 @@ describe("runtime.getWarmInstance (warm-instance bootstrap + router singleton)",
       NODE_ENV: "test",
       GATEWAY_CONFIG_STORAGE: "postgres",
       DATABASE_URL: "postgres://runtimeos:runtimeos@localhost:5432/runtimeos_test",
+      GATEWAY_API_KEYS_JSON: VALID_ENV.GATEWAY_API_KEYS_JSON,
     };
     delete process.env.GATEWAY_API_KEYS_JSON;
     const poolQuery = vi.fn(async (text: string) => {
@@ -126,6 +131,7 @@ describe("runtime.getWarmInstance (warm-instance bootstrap + router singleton)",
       ...process.env,
       NODE_ENV: "test",
       BUDGET_ENFORCEMENT_MODE: "enforcing",
+      GATEWAY_API_KEYS_JSON: VALID_ENV.GATEWAY_API_KEYS_JSON,
     };
     delete process.env.DATABASE_URL;
     delete process.env.GATEWAY_API_KEYS_JSON;
