@@ -16,10 +16,9 @@ afterEach(async () => {
 describe("POST /v1/execute/pipeline", () => {
   it("executes a multi-step pipeline end-to-end, threading each step's output into the next", async () => {
     server = await startTestDispatchServer();
-    expect(server.app.auth.authenticate("test-key-org-1").tenant.organizationId).toBe("org-1");
     const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "***" },
+      headers: { "content-type": "application/json", "x-api-key": "test-key-org-1" },
       body: JSON.stringify({
         id: "pipeline-1",
         tenant: { organizationId: "org-1" },
@@ -29,9 +28,6 @@ describe("POST /v1/execute/pipeline", () => {
         ],
       }),
     });
-    if (res.status !== 200) {
-      console.error("pipeline smoke auth response", await res.clone().text());
-    }
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.completed).toBe(true);
@@ -46,7 +42,7 @@ describe("POST /v1/execute/pipeline", () => {
     server = await startTestDispatchServer();
     const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "***" },
+      headers: { "content-type": "application/json", "x-api-key": "test-key-org-1" },
       body: JSON.stringify({
         id: "cross-tenant-pipeline",
         tenant: { organizationId: "org-2" },
@@ -86,7 +82,7 @@ describe("POST /v1/execute/pipeline", () => {
     );
     const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "***" },
+      headers: { "content-type": "application/json", "x-api-key": "test-key-org-1" },
       body: JSON.stringify({
         id: "pipeline-1",
         tenant: { organizationId: "org-1" },
@@ -116,7 +112,7 @@ describe("POST /v1/execute/pipeline", () => {
       server = await startTestDispatchServer();
       const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: "***" },
+        headers: { "content-type": "application/json", "x-api-key": "test-key-org-1" },
         body: JSON.stringify({
           id: "cross-scope-pipeline",
           tenant,
@@ -146,7 +142,7 @@ describe("POST /v1/execute/pipeline", () => {
     server = await startTestDispatchServer();
     const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "***" },
+      headers: { "content-type": "application/json", "x-api-key": "test-key-org-1" },
       body: "{not valid json",
     });
     expect(res.status).toBe(400);
@@ -156,7 +152,7 @@ describe("POST /v1/execute/pipeline", () => {
     server = await startTestDispatchServer();
     const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "***" },
+      headers: { "content-type": "application/json", "x-api-key": "test-key-org-1" },
       body: JSON.stringify({ id: "pipeline-1", tenant: { organizationId: "org-1" }, steps: [] }),
     });
     expect(res.status).toBe(400);
@@ -166,7 +162,7 @@ describe("POST /v1/execute/pipeline", () => {
     server = await startTestDispatchServer();
     const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "***" },
+      headers: { "content-type": "application/json", "x-api-key": "test-key-org-1" },
       body: JSON.stringify({
         id: "pipeline-1",
         tenant: { organizationId: "org-1" },
@@ -180,7 +176,7 @@ describe("POST /v1/execute/pipeline", () => {
     server = await startTestDispatchServer();
     const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "***" },
+      headers: { "content-type": "application/json", "x-api-key": "test-key-org-1" },
       body: JSON.stringify({
         id: "pipeline-1",
         tenant: { organizationId: "org-1" },
@@ -194,7 +190,7 @@ describe("POST /v1/execute/pipeline", () => {
     server = await startTestDispatchServer({ maxPipelineSteps: 1 });
     const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "***" },
+      headers: { "content-type": "application/json", "x-api-key": "test-key-org-1" },
       body: JSON.stringify({
         id: "pipeline-1",
         tenant: { organizationId: "org-1" },
@@ -213,7 +209,7 @@ describe("POST /v1/execute/pipeline", () => {
     server = await startTestDispatchServer();
     const res = await fetch(`${server.baseUrl}/v1/execute`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "***" },
+      headers: { "content-type": "application/json", "x-api-key": "test-key-org-1" },
       body: JSON.stringify({
         task: "summarization",
         input: { text: "hello" },
@@ -231,7 +227,7 @@ describe("conditional pipeline execution over HTTP", () => {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: "***",
+        "x-api-key": "test-key-org-1",
       },
       body: JSON.stringify({
         id: "conditional-pipeline",
@@ -329,7 +325,7 @@ describe("per-step budget enforcement in pipelines", () => {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: "***",
+        "x-api-key": "test-key-org-1",
       },
       body: JSON.stringify({
         id: "budgeted-pipeline",
