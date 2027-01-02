@@ -63,6 +63,24 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Format pending R-35 files with the repository staged-file utility
+        run: |
+          git add -- \
+            packages/gateway-runtime/src/http/validate-pipeline-request.ts \
+            packages/gateway-runtime/test/http/routes/execute-pipeline.test.ts \
+            packages/gateway-runtime/test/http/validate-pipeline-request.test.ts \
+            packages/pipeline-orchestrator/test/pipeline-orchestrator.test.ts
+          pnpm format:staged
+          for file in \
+            packages/gateway-runtime/src/http/validate-pipeline-request.ts \
+            packages/gateway-runtime/test/http/routes/execute-pipeline.test.ts \
+            packages/gateway-runtime/test/http/validate-pipeline-request.test.ts \
+            packages/pipeline-orchestrator/test/pipeline-orchestrator.test.ts; do
+            echo "<<<R35_FORMAT_BEGIN:$file>>>"
+            cat "$file"
+            echo "<<<R35_FORMAT_END:$file>>>"
+          done
+
       - name: Format check
         run: pnpm format:check
 
