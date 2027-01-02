@@ -70,7 +70,7 @@ jobs:
             packages/gateway-runtime/test/http/routes/execute-pipeline.test.ts \
             packages/gateway-runtime/test/http/validate-pipeline-request.test.ts \
             packages/pipeline-orchestrator/test/pipeline-orchestrator.test.ts; do
-            printf '\\n' >> "$file"
+            printf '\n' >> "$file"
           done
           git add -- \
             packages/gateway-runtime/src/http/validate-pipeline-request.ts \
