@@ -6,7 +6,10 @@ import type { GatewayPlugin } from "./plugin-contract.js";
 /** architecture §11's `GatewayPlugin` has no explicit lifecycle field — this is this package's own bookkeeping, not part of the frozen contract. */
 export type PluginLifecycleState = "registered" | "unregistered";
 
-export type PluginPermission = "request:transform" | "response:transform" | "provider:observe";
+export type PluginPermission =
+  | "request:transform"
+  | "response:transform"
+  | "provider:observe";
 
 export interface PluginRecord {
   plugin: GatewayPlugin;
@@ -45,6 +48,7 @@ export interface PluginExecutionError {
 export interface PluginHostOptions {
   /** Called for every individual plugin-hook failure. Defaults to a no-op — errors are isolated, never rethrown, per this milestone's "isolation" requirement. */
   onPluginError?: (err: PluginExecutionError) => void;
+  /** When supplied, every plugin must receive at least one explicit grant. */
   permissionGrants?: Readonly<Record<string, readonly PluginPermission[]>>;
 }
 
@@ -63,11 +67,23 @@ export interface PluginHostOptions {
 export class PluginHost {
   private readonly plugins = new Map<string, PluginRecord>();
   private readonly onPluginError: (err: PluginExecutionError) => void;
-  private readonly permissionGrants: Readonly<Record<string, readonly PluginPermission[]>> | undefined;
+  private readonly permissionGrants:
+    | Readonly<Record<string, readonly PluginPermission[]>>
+    | undefined;
 
   constructor(options: PluginHostOptions = {}) {
     this.onPluginError = options.onPluginError ?? (() => undefined);
-    this.permissionGrants = options.permissionGrants;
+    this.permissionGrants =
+      options.permissionGrants === undefined
+        ? undefined
+        : Object.freeze(
+            Object.fromEntries(
+              Object.entries(options.permissionGrants).map(([name, grants]) => [
+                name,
+                Object.freeze([...grants]),
+              ]),
+            ),
+          );
   }
 
   /**
@@ -85,9 +101,17 @@ export class PluginHost {
     }
     if (this.permissionGrants !== undefined) {
       const grants = Object.hasOwn(this.permissionGrants, plugin.name) ? this.permissionGrants[plugin.name] : undefined;
-      if (!grants?.length) throw new InvalidPluginError("no explicit permission grant configured", plugin.name);
-      const allowed = new Set<PluginPermission>(["request:transform", "response:transform", "provider:observe"]);
-      if (grants.some((grant) => !allowed.has(grant))) throw new InvalidPluginError("permission grant contains an unknown permission", plugin.name);
+      if (!grants?.length) {
+        throw new InvalidPluginError("no explicit permission grant configured", plugin.name);
+      }
+      const allowed = new Set<PluginPermission>([
+        "request:transform",
+        "response:transform",
+        "provider:observe",
+      ]);
+      if (grants.some((grant) => !allowed.has(grant))) {
+        throw new InvalidPluginError("permission grant contains an unknown permission", plugin.name);
+      }
     }
     for (const hookName of ["onRequest", "onResponse", "onProviderRegistered"] as const) {
       const hook = plugin[hookName];
@@ -134,11 +158,19 @@ export class PluginHost {
   }
 
   private report(event: PluginExecutionError): void {
-    try { this.onPluginError(event); } catch { /* telemetry failure must not break plugin isolation */ }
+    try {
+      this.onPluginError(event);
+    } catch {
+      // Telemetry failure must not break plugin isolation.
+    }
   }
 
   private hasPermission(pluginName: string, permission: PluginPermission): boolean {
-    return this.permissionGrants === undefined || (Object.hasOwn(this.permissionGrants, pluginName) && this.permissionGrants[pluginName]?.includes(permission) === true);
+    return (
+      this.permissionGrants === undefined ||
+      (Object.hasOwn(this.permissionGrants, pluginName) &&
+        this.permissionGrants[pluginName]?.includes(permission) === true)
+    );
   }
 
   /**
@@ -173,7 +205,7 @@ export class PluginHost {
       try {
         current = await plugin.onResponse(current);
       } catch (error) {
-        this.onPluginError({ pluginName: plugin.name, hook: "onResponse", error });
+        this.report({ pluginName: plugin.name, hook: "onResponse", error });
       }
     }
     return current;
@@ -188,7 +220,7 @@ export class PluginHost {
       try {
         plugin.onProviderRegistered(adapter);
       } catch (error) {
-        this.onPluginError({ pluginName: plugin.name, hook: "onProviderRegistered", error });
+        this.report({ pluginName: plugin.name, hook: "onProviderRegistered", error });
       }
     }
   }

@@ -16,6 +16,7 @@ registered plugins about provider adapters. The host exposes registration,
 unregistration, state and listing lifecycle operations.
 
 Permissions are explicit per plugin name and default-deny in the runtime:
+
 - `request:transform` permits the request hook.
 - `response:transform` permits the response hook.
 - `provider:observe` permits provider-registration notifications.
@@ -33,8 +34,9 @@ plugin contract has no streaming hook.
 This is in-process, trusted-code plugin integration—not an OS/process sandbox.
 Only host-imported plugin factories may be supplied. Per-plugin hook and load
 failures are isolated, grants are least-privilege, and tenant/correlation
-identity is immutable across the request hook, including in-place mutation attempts. Untrusted third-party code
-requires a separate sandboxing design and is not claimed as supported.
+identity is immutable across the request hook, including in-place mutation
+attempts. Untrusted third-party code requires a separate sandboxing design
+and is not claimed as supported.
 
 ## Validation
 
