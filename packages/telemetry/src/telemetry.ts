@@ -1,6 +1,7 @@
 import { GatewayTracer } from "./tracer.js";
 import { GatewayMeter } from "./metrics.js";
-import { StructuredLogger, type LogSink } from "./logger.js";
+import { ConsoleLogSink, StructuredLogger, type LogSink } from "./logger.js";
+import { configureOpenTelemetry, type OpenTelemetryOptions } from "./otel-runtime.js";
 import type { Telemetry, Span, LogLevel } from "./types.js";
 
 export interface CreateTelemetryOptions {
@@ -8,7 +9,19 @@ export interface CreateTelemetryOptions {
   instrumentationName?: string;
   /** Where rendered log lines are written. Defaults to a {@link ConsoleLogSink}. */
   logSink?: LogSink;
+  /** When present, installs OTLP/HTTP trace, metric and log exporters process-wide. */
+  openTelemetry?: OpenTelemetryOptions;
 }
+
+class CompositeLogSink implements LogSink {
+  constructor(private readonly sinks: LogSink[]) {}
+
+  write(line: string): void {
+    for (const sink of this.sinks) sink.write(line);
+  }
+}
+
+let activeOpenTelemetryRuntime: ReturnType<typeof configureOpenTelemetry> | undefined;
 
 class DefaultTelemetry implements Telemetry {
   private readonly tracer: GatewayTracer;
@@ -35,12 +48,22 @@ class DefaultTelemetry implements Telemetry {
   }
 }
 
-/**
- * Constructs the single {@link Telemetry} implementation every other
- * package should depend on (Blueprint §8.3). Does not register any OTel
- * exporter — see {@link GatewayTracer}/{@link GatewayMeter} — so it is safe
- * to construct in any process, including tests, with zero configuration.
- */
-export function createTelemetry(options?: CreateTelemetryOptions): Telemetry {
-  return new DefaultTelemetry(options);
+/** Constructs the single Telemetry implementation used across RuntimeOS. */
+export function createTelemetry(options: CreateTelemetryOptions = {}): Telemetry {
+  const instrumentationName = options.instrumentationName ?? "@ai-gateway";
+  const runtime = options.openTelemetry ? configureOpenTelemetry(options.openTelemetry) : undefined;
+  if (runtime) activeOpenTelemetryRuntime = runtime;
+  const sinks = [options.logSink ?? new ConsoleLogSink()];
+  if (runtime) sinks.push(runtime.logSink);
+  return new DefaultTelemetry({
+    instrumentationName,
+    logSink: sinks.length === 1 ? sinks[0] : new CompositeLogSink(sinks),
+  });
+}
+
+/** Flushes and shuts down the process-wide OTLP exporters installed by createTelemetry. */
+export async function shutdownTelemetry(): Promise<void> {
+  const runtime = activeOpenTelemetryRuntime;
+  activeOpenTelemetryRuntime = undefined;
+  await runtime?.shutdown();
 }

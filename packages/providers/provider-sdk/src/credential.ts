@@ -32,6 +32,8 @@ export interface ScopedCredential {
   key: string;
   /** Which scope in the resolution chain this credential was resolved from. */
   scope: CredentialScope;
+  /** Non-secret pointer used to retrieve this credential; never the decrypted key. */
+  credentialReference?: string;
   /** Seconds until this credential should be considered stale and re-resolved, if applicable. */
   ttl?: number;
 }

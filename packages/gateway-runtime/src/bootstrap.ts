@@ -299,8 +299,51 @@ export async function bootstrap(
     await redis.connect();
   }
 
+  const otlpEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+  const tracesEndpoint = process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT;
+  const metricsEndpoint = process.env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT;
+  const logsEndpoint = process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT;
+  const hasSignalEndpoint = Boolean(tracesEndpoint || metricsEndpoint || logsEndpoint);
+  const hasAllSignalEndpoints = Boolean(tracesEndpoint && metricsEndpoint && logsEndpoint);
+  if (!otlpEndpoint && hasSignalEndpoint && !hasAllSignalEndpoints) {
+    throw new Error(
+      "Configure OTEL_EXPORTER_OTLP_ENDPOINT or all three per-signal OTLP endpoints.",
+    );
+  }
   const telemetry = createTelemetry({
     instrumentationName: overrides.instrumentationName ?? "@ai-gateway/gateway-server",
+    ...(otlpEndpoint || hasAllSignalEndpoints
+      ? {
+          openTelemetry: {
+            endpoint: otlpEndpoint ?? tracesEndpoint!,
+            tracesEndpoint,
+            metricsEndpoint,
+            logsEndpoint,
+            serviceName: process.env.OTEL_SERVICE_NAME ?? "runtimeos-gateway",
+            serviceVersion: process.env.OTEL_SERVICE_VERSION ?? "1.2.0",
+            environment: process.env.DEPLOYMENT_ENVIRONMENT ?? process.env.NODE_ENV ?? "unknown",
+            sampleRatio: process.env.OTEL_TRACES_SAMPLER_ARG
+              ? Number(process.env.OTEL_TRACES_SAMPLER_ARG)
+              : 1,
+            metricExportIntervalMs: process.env.OTEL_METRIC_EXPORT_INTERVAL
+              ? Number(process.env.OTEL_METRIC_EXPORT_INTERVAL)
+              : 30_000,
+            headers: process.env.OTEL_EXPORTER_OTLP_HEADERS
+              ? Object.fromEntries(
+                  process.env.OTEL_EXPORTER_OTLP_HEADERS.split(",").map((entry) => {
+                    const separator = entry.indexOf("=");
+                    return separator < 1
+                      ? [entry.trim(), ""]
+                      : [
+                          entry.slice(0, separator).trim(),
+                          decodeURIComponent(entry.slice(separator + 1).trim()),
+                        ];
+                  }),
+                )
+              : undefined,
+          },
+        }
+      : {}),
   });
 
   const gatewayConfig = await loadGatewayConfig(

@@ -47,6 +47,8 @@ export interface ScopedCredential {
   /** The decrypted secret (e.g. an API key). Handle-with-care: see below. */
   key: string;
   scope: CredentialScope;
+  /** Non-secret pointer used to retrieve this credential; never the decrypted key. */
+  credentialReference?: CredentialReference;
   /** Seconds until this credential should be considered stale and re-resolved, if applicable. */
   ttl?: number;
 }

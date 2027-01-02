@@ -12,6 +12,8 @@ export interface ExecutionMeta {
   failedOver: boolean;
   /** Present when the plan carried an `estimateCost`-derived figure; `0` otherwise (never omitted — `usage.estimatedCostUsd` is a required field). */
   estimatedCostUsd: number;
+  /** Non-secret credential pointer; never the decrypted provider key. */
+  credentialReference?: string;
 }
 
 /**

@@ -19,17 +19,41 @@ package depends on (architecture §21, §11; Blueprint §8.3).
   JSON log line matching the fixed core schema (`timestamp`, `level`,
   `requestId`, `traceId`, `tenant`, `message`, `...context`).
 
-## Design notes
+## OTLP/HTTP exporters
 
-This package does **not** register an OTel `TracerProvider`/`MeterProvider`
-or any exporter. `@opentelemetry/api`'s global-registration pattern means
-every span/metric produced here is a correct, inert no-op until a real SDK
-provider is registered — and that registration is the composition root's
-job (`apps/gateway-server/src/bootstrap.ts`, Blueprint §6.4, built in EM-5),
-never this package's. This is what makes exporters "swappable via OTel's
-own exporter configuration, never via code changes in this package"
-(Blueprint §8.3) literally true, and keeps this package fully testable and
-usable standalone today.
+The createTelemetry API can install process-wide OpenTelemetry SDK providers
+and OTLP/HTTP exporters for traces, metrics and logs. The gateway composition
+root reads standard OTEL environment variables and enables exporters when a base endpoint or all three signal-specific
+endpoints are supplied. Without an endpoint, the API
+remains inert/no-op for traces and metrics and continues writing structured
+JSON logs to stdout.
+
+Supported gateway environment variables:
+
+| Variable                            | Purpose                                                                 |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| OTEL_EXPORTER_OTLP_ENDPOINT         | Base collector URL; /v1/traces, /v1/metrics and /v1/logs are appended.  |
+| OTEL_EXPORTER_OTLP_TRACES_ENDPOINT  | Optional trace endpoint override.                                       |
+| OTEL_EXPORTER_OTLP_METRICS_ENDPOINT | Optional metric endpoint override.                                      |
+| OTEL_EXPORTER_OTLP_LOGS_ENDPOINT    | Optional log endpoint override.                                         |
+| OTEL_EXPORTER_OTLP_HEADERS          | Optional comma-separated HTTP headers, e.g. Authorization=Bearer%20.... |
+| OTEL_SERVICE_NAME                   | service.name resource attribute; defaults to runtimeos-gateway.         |
+| OTEL_SERVICE_VERSION                | service.version; defaults to 1.2.0.                                     |
+| DEPLOYMENT_ENVIRONMENT / NODE_ENV   | deployment.environment.name.                                            |
+| OTEL_TRACES_SAMPLER_ARG             | Parent-based trace sampling ratio in [0, 1]; defaults to 1.             |
+| OTEL_METRIC_EXPORT_INTERVAL         | Metric export interval in milliseconds; defaults to 30000.              |
+
+The SDK applies a parent-based ratio sampler, uses batch processors for
+traces and logs, and a periodic reader for metrics. All three signals share
+the same service resource. shutdownTelemetry() flushes and shuts down the
+process-wide providers for graceful process termination. Use TLS and a
+collector-issued credential for remote production endpoints; do not put
+bearer tokens in source control or logs.
+
+The test suite runs a local OTLP/HTTP receiver and verifies that all three
+signal paths receive payloads carrying the service resource attributes. A
+successful local export proves the exporter pipeline, not availability or
+correctness of any external production collector.
 
 ## Usage example
 

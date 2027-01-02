@@ -211,10 +211,14 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     this.lifecycleRegistry.start(requestId, req.correlationId);
     const span = this.telemetry.startSpan("orchestrator.execute", {
       requestId,
+      correlationId: req.correlationId,
       task: req.task,
       tenant: req.tenant.organizationId,
     });
     const attempts: Array<{ providerId: string; code: GatewayErrorCode; message: string }> = [];
+    let policyDecision = "not_evaluated";
+    const rawTraceId = span.spanContext?.().traceId;
+    const traceId = rawTraceId && !/^0{32}$/.test(rawTraceId) ? rawTraceId : undefined;
     try {
       this.lifecycleRegistry.transition(requestId, "planning");
       const strategyDecision = await this.buildStrategyDecision(req);
@@ -231,6 +235,21 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
         req,
         this.policyContext(strategyDecision, authorization),
       );
+      policyDecision = "allow";
+      span.setAttribute?.("runtimeos.policy.decision", "allow");
+      span.setAttribute?.("runtimeos.policy.selected_provider", plan.providerId);
+      span.setAttribute?.("runtimeos.policy.selected_model", plan.modelId);
+      this.telemetry.log("info", "execution audit: policy decision", {
+        eventType: "runtimeos.execution.policy_decision",
+        requestId,
+        correlationId: req.correlationId,
+        traceId: traceId,
+        tenant: req.tenant.organizationId,
+        decision: "allow",
+        providerId: plan.providerId,
+        modelId: plan.modelId,
+        modelClass: plan.modelClass,
+      });
       const deadlineAt = this.deadlineAt(req);
       const candidates = [plan, ...plan.fallbackPlans];
       this.lifecycleRegistry.transition(requestId, "resolving");
@@ -251,8 +270,19 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
             providerId: meta.providerId,
           });
           this.telemetry.log("info", "execute completed", {
+            eventType: "runtimeos.execution.completed",
             requestId,
+            correlationId: req.correlationId,
+            traceId: traceId,
+            tenant: req.tenant.organizationId,
+            policyDecision: "allow",
             providerId: meta.providerId,
+            modelId: meta.selection.selectedModelId,
+            credentialReference: meta.credentialReference ?? "unavailable",
+            inputTokens: response.usage.inputTokens,
+            outputTokens: response.usage.outputTokens,
+            estimatedCostUsd: response.usage.estimatedCostUsd,
+            outcome: "success",
             retries: meta.retries,
             failedOver: meta.failedOver,
           });
@@ -280,7 +310,13 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
       span.setStatus({ code: SpanStatusCode.ERROR, message: gwErr.message });
       this.telemetry.recordMetric("orchestrator.execute.failure", 1, { code: gwErr.code });
       this.telemetry.log("error", "execute failed", {
+        eventType: "runtimeos.execution.completed",
         requestId,
+        correlationId: req.correlationId,
+        traceId: traceId,
+        tenant: req.tenant.organizationId,
+        policyDecision,
+        outcome: "failure",
         code: gwErr.code,
         message: gwErr.message,
       });
@@ -298,9 +334,13 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     this.validate(req);
     const span = this.telemetry.startSpan("orchestrator.executeStream", {
       requestId,
+      correlationId: req.correlationId,
       task: req.task,
       tenant: req.tenant.organizationId,
     });
+    const rawTraceId = span.spanContext?.().traceId;
+    const traceId = rawTraceId && !/^0{32}$/.test(rawTraceId) ? rawTraceId : undefined;
+    let policyDecision = "not_evaluated";
     const attempts: Array<{ providerId: string; code: GatewayErrorCode; message: string }> = [];
     let yieldedAny = false;
     try {
@@ -319,13 +359,26 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
         req,
         this.policyContext(strategyDecision, authorization),
       );
+      policyDecision = "allow";
+      this.telemetry.log("info", "execution audit: policy decision", {
+        eventType: "runtimeos.execution.policy_decision",
+        requestId,
+        correlationId: req.correlationId,
+        traceId,
+        tenant: req.tenant.organizationId,
+        decision: "allow",
+        providerId: plan.providerId,
+        modelId: plan.modelId,
+        modelClass: plan.modelClass,
+        streaming: true,
+      });
       const deadlineAt = this.deadlineAt(req);
       const candidates = [plan, ...plan.fallbackPlans];
 
       for (const candidate of candidates) {
         let resolved: ResolvedCandidate;
         try {
-          resolved = await this.resolveCandidate(req, candidate, deadlineAt);
+          resolved = await this.resolveCandidate(req, candidate, deadlineAt, requestId);
         } catch (error) {
           if (error instanceof AdvanceToNextPlan) {
             attempts.push({
@@ -357,6 +410,19 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
               this.telemetry.recordMetric("orchestrator.executeStream.cancelled", 1, {
                 providerId: candidate.providerId,
               });
+              this.telemetry.log("info", "execution audit: stream cancelled", {
+                eventType: "runtimeos.execution.completed",
+                requestId,
+                correlationId: req.correlationId,
+                traceId,
+                tenant: req.tenant.organizationId,
+                policyDecision,
+                providerId: candidate.providerId,
+                modelId: candidate.modelId,
+                credentialReference: resolved.cred.credentialReference ?? "unavailable",
+                outcome: "cancelled",
+                streaming: true,
+              });
               return;
             }
             if (chunk.done) {
@@ -366,6 +432,19 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
               });
               this.telemetry.recordMetric("orchestrator.executeStream.success", 1, {
                 providerId: candidate.providerId,
+              });
+              this.telemetry.log("info", "execution audit: stream completed", {
+                eventType: "runtimeos.execution.completed",
+                requestId,
+                correlationId: req.correlationId,
+                traceId,
+                tenant: req.tenant.organizationId,
+                policyDecision,
+                providerId: candidate.providerId,
+                modelId: candidate.modelId,
+                credentialReference: resolved.cred.credentialReference ?? "unavailable",
+                outcome: "success",
+                streaming: true,
               });
               span.setStatus({ code: SpanStatusCode.OK });
               return;
@@ -384,6 +463,19 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
           );
         } catch (error) {
           const gwErr = this.toGatewayError(error);
+          this.telemetry.log("error", "execution audit: stream provider attempt failed", {
+            eventType: "runtimeos.execution.provider_attempt_failed",
+            requestId,
+            correlationId: req.correlationId,
+            traceId,
+            tenant: req.tenant.organizationId,
+            providerId: candidate.providerId,
+            modelId: candidate.modelId,
+            credentialReference: resolved.cred.credentialReference ?? "unavailable",
+            outcome: "failure",
+            code: gwErr.code,
+            streaming: true,
+          });
           await this.circuitBreaker?.recordFailure(resolved.key);
           await this.healthMonitor?.reportFailure(candidate.providerId, {
             code: gwErr.code,
@@ -414,6 +506,17 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     } catch (error) {
       const gwErr = this.toGatewayError(error);
       span.setStatus({ code: SpanStatusCode.ERROR, message: gwErr.message });
+      this.telemetry.log("error", "execution audit: stream failed", {
+        eventType: "runtimeos.execution.completed",
+        requestId,
+        correlationId: req.correlationId,
+        traceId,
+        tenant: req.tenant.organizationId,
+        policyDecision,
+        outcome: "failure",
+        code: gwErr.code,
+        streaming: true,
+      });
       this.telemetry.recordMetric("orchestrator.executeStream.failure", 1, { code: gwErr.code });
       this.telemetry.log("error", "executeStream failed", {
         requestId,
@@ -449,8 +552,19 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     req: ExecuteRequest,
     candidate: ExecutionPlan,
     deadlineAt: number | undefined,
+    requestId: string,
   ): Promise<ResolvedCandidate> {
     const cred = await this.credentialResolver.resolve(candidate.providerId, req.tenant);
+    this.telemetry.log("info", "execution audit: credential resolved", {
+      eventType: "runtimeos.execution.credential_resolved",
+      requestId,
+      correlationId: req.correlationId,
+      tenant: req.tenant.organizationId,
+      providerId: candidate.providerId,
+      modelId: candidate.modelId,
+      credentialScope: cred.scope,
+      credentialReference: cred.credentialReference ?? "unavailable",
+    });
 
     let adapter: ProviderAdapter;
     try {
@@ -501,7 +615,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     deadlineAt: number | undefined,
     strategyDecision: StrategyDecision | undefined,
   ): Promise<{ result: Awaited<ReturnType<ProviderAdapter["invoke"]>>; meta: ExecutionMeta }> {
-    const resolved = await this.resolveCandidate(req, candidate, deadlineAt);
+    const resolved = await this.resolveCandidate(req, candidate, deadlineAt, requestId);
     const invocation = buildNormalizedInvocation(req, candidate, strategyDecision);
     const configuredTimeoutMs = invocation.timeoutMs;
 
@@ -559,10 +673,22 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
           retries: attemptCount - 1,
           failedOver,
           estimatedCostUsd: resolved.adapter.estimateCost(invocation).estimatedCostUsd,
+          credentialReference: resolved.cred.credentialReference,
         },
       };
     } catch (error) {
       const gwErr = this.toGatewayError(error);
+      this.telemetry.log("error", "execution audit: provider attempt failed", {
+        eventType: "runtimeos.execution.provider_attempt_failed",
+        requestId,
+        correlationId: req.correlationId,
+        tenant: req.tenant.organizationId,
+        providerId: candidate.providerId,
+        modelId: candidate.modelId,
+        credentialReference: resolved.cred.credentialReference ?? "unavailable",
+        outcome: "failure",
+        code: gwErr.code,
+      });
       await this.circuitBreaker?.recordFailure(resolved.key);
       await this.healthMonitor?.reportFailure(candidate.providerId, {
         code: gwErr.code,

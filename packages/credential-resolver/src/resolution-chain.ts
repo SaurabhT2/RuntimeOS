@@ -109,7 +109,7 @@ export class DefaultResolutionChain implements ResolutionChain {
       if (reference === null) continue;
       const key = await this.dereference(reference);
       return {
-        credential: { key, scope, ttl: this.ttlSeconds },
+        credential: { key, scope, credentialReference: reference, ttl: this.ttlSeconds },
         ownerScope,
         attemptedScopes,
         policyBlockedScopes,

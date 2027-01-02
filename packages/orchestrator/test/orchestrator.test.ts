@@ -44,6 +44,56 @@ function buildOrchestrator(
   });
 }
 
+describe("DefaultExecutionOrchestrator.execute — audit trail", () => {
+  it("links policy, credential reference, usage and terminal outcome without logging secret material", async () => {
+    const telemetry = fakeTelemetry();
+    const credentialResolver = {
+      resolve: vi.fn(async () => ({
+        key: "do-not-log-this-secret",
+        scope: "organization" as const,
+        credentialReference: "vault://runtimeos/credential/groq-primary",
+      })),
+    };
+    const orchestrator = buildOrchestrator({ telemetry, credentialResolver });
+
+    await orchestrator.execute(baseRequest({ correlationId: "correlation-audit-1" }));
+
+    const events = vi.mocked(telemetry.log).mock.calls.map(([, , fields]) => fields);
+    const policy = events.find(
+      (fields) => fields?.eventType === "runtimeos.execution.policy_decision",
+    );
+    const credential = events.find(
+      (fields) => fields?.eventType === "runtimeos.execution.credential_resolved",
+    );
+    const completed = events.find(
+      (fields) => fields?.eventType === "runtimeos.execution.completed",
+    );
+
+    expect(policy).toMatchObject({
+      requestId: expect.any(String),
+      correlationId: "correlation-audit-1",
+      traceId: "test-trace-id",
+      decision: "allow",
+      providerId: "groq",
+      modelId: "groq-fast-extraction-v1",
+    });
+    expect(credential).toMatchObject({
+      correlationId: "correlation-audit-1",
+      credentialReference: "vault://runtimeos/credential/groq-primary",
+      credentialScope: "organization",
+    });
+    expect(completed).toMatchObject({
+      correlationId: "correlation-audit-1",
+      credentialReference: "vault://runtimeos/credential/groq-primary",
+      outcome: "success",
+      inputTokens: expect.any(Number),
+      outputTokens: expect.any(Number),
+      estimatedCostUsd: expect.any(Number),
+    });
+    expect(JSON.stringify(events)).not.toContain("do-not-log-this-secret");
+  });
+});
+
 describe("DefaultExecutionOrchestrator.execute — happy path", () => {
   it("returns a well-formed ExecuteResponse for a single-candidate success", async () => {
     const orchestrator = buildOrchestrator();

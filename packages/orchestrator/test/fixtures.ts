@@ -66,7 +66,15 @@ export function fakeCredentialResolver(keysByProvider: Record<string, string>): 
 
 export function fakeTelemetry(): Telemetry {
   return {
-    startSpan: vi.fn(() => ({ setStatus: vi.fn(), end: vi.fn() }) as never),
+    startSpan: vi.fn(
+      () =>
+        ({
+          setAttribute: vi.fn(),
+          spanContext: vi.fn(() => ({ traceId: "test-trace-id" })),
+          setStatus: vi.fn(),
+          end: vi.fn(),
+        }) as never,
+    ),
     recordMetric: vi.fn(),
     log: vi.fn(),
   };

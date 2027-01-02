@@ -65,7 +65,12 @@ describe("DefaultResolutionChain", () => {
   it("falls through to platform when no more specific scope has a credential", async () => {
     const { chain } = buildChain();
     const result = await chain.resolve("groq", tenant);
-    expect(result).toEqual({ key: "sk-platform", scope: "platform", ttl: undefined });
+    expect(result).toEqual({
+      key: "sk-platform",
+      scope: "platform",
+      credentialReference: "env://GROQ_PLATFORM_KEY",
+      ttl: undefined,
+    });
   });
 
   it("denies platform fallback by default", async () => {
@@ -88,7 +93,12 @@ describe("DefaultResolutionChain", () => {
     const { chain } = buildChain();
     const trace = await chain.resolveWithTrace("groq", tenant);
     expect(trace).toEqual({
-      credential: { key: "sk-platform", scope: "platform", ttl: undefined },
+      credential: {
+        key: "sk-platform",
+        scope: "platform",
+        credentialReference: "env://GROQ_PLATFORM_KEY",
+        ttl: undefined,
+      },
       ownerScope: "user",
       attemptedScopes: ["user", "workspace", "organization", "platform"],
       policyBlockedScopes: [],
