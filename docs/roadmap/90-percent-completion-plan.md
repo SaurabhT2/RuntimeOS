@@ -57,16 +57,16 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | R-02 | Durable credential store      | Encrypted persistent storage, tenant ownership, rotation, revocation and migration tests.                                                        | VERIFIED       |
 | R-03 | Shared distributed state      | Shared rate-limit, circuit-breaker, provider-health and cache state; multi-instance consistency tests.                                           | AUDIT_REQUIRED |
 | R-04 | Application/service identity  | Service principals with immutable IDs, lifecycle and scoped credentials; PostgreSQL-backed authentication and provisioning are wired and CI-tested. | VERIFIED |
-| R-05 | RBAC and authorization        | Enforced role/scope/resource checks on every protected route and operation; deny-by-default tests; service-backed integration verified in CI.         | VERIFIED       |
-| R-06 | Tenant/application isolation  | Organization/workspace/project/application/user scope binding; cross-tenant negative tests for execute, stream, pipeline, credentials and usage. | VERIFIED |
-| R-07 | Secret manager integrations   | Vault Transit production wiring, fail-closed readiness, envelope lifecycle, least-privilege policy and live service-backed CI; no plaintext secret logging. | VERIFIED |
-| R-08 | Runtime configuration control | Validated, versioned, auditable configuration with safe rollout/rollback and no insecure fallback in production profile.                         | AUDIT_REQUIRED |
+| R-05 | RBAC and authorization                 | VERIFIED | 100% | 100% | `packages/middleware/src/auth.ts`, principal-aware policy engine, protected execute/stream/pipeline routes; CI #340 and #399; `docs/engineering/R-18-implementation-process.md` | Full action/resource RBAC evaluator and enforcement for exposed protected routes, principal-aware default-deny inference policy, stable denial reasons and audit telemetry. CI #340 and #399 passed. Future protected routes must invoke the central authorization path; no claim that unexposed management APIs exist. |
+| R-06 | Tenant/application isolation           | VERIFIED | 100% | 100% | `packages/middleware/src/tenant.ts`, principal identity and route scope enforcement; cross-route negative tests; CI #345; `docs/engineering/R-04-implementation-process.md` and R-06 closeout | Organization/workspace/project/application/user scope binding and cross-route isolation are enforced for execute, stream, pipeline, credentials and usage, with cache-key isolation and negative tests. Production shared database schema/role hardening remains a deployment qualification, not an unimplemented route-isolation feature. |
+| R-07 | Secret manager integrations             | VERIFIED | 100% | 100% | `packages/credential-resolver/src/vault-transit.ts`, envelope encryption and production gateway composition; live Vault Transit service-backed CI #364/#449/#499 | Vault Transit is wired as the production key-encryption provider, with fail-closed behaviour, HTTPS/key-version checks and redacted errors. Service-backed CI verifies the integration. Production Vault endpoint, identity, key and retention configuration remain operator deployment responsibilities; no AWS/Azure/GCP adapter claim. |
+| R-08 | Runtime configuration control          | VERIFIED | 100% | 100% | `packages/config/src/postgres-config-store.ts`, versioned runtime-config migrations, shared gateway bootstrap overrides and gateway-server/Vercel composition roots; CI #364 | PostgreSQL-backed versioned configuration is the production source for both hosts. Production composition roots fail closed if migration/event schema or an operator-approved active version is missing; no file/default fallback. CI #364 passed migrations and full repository gates. Production database provisioning remains external. |
 
 ### Wave 2 — Common application contract and universal inference
 
 | ID   | Item                                   | Acceptance criteria                                                                                                                                              | Initial status |
 | ---- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| R-09 | Canonical execution contract           | Versioned request/response/error schema supports task/capability, context, constraints, explicit model request, automatic selection, tenant and caller identity. | AUDIT_REQUIRED |
+| R-09 | Canonical execution contract            | VERIFIED | 100% | 100% | `packages/core-contracts`; versioned request/response/error/streaming schemas; ADR-0038; `docs/engineering/R-09-implementation-process.md`; CI #366 and regression CI #392 | Canonical contract supports task/capability, context, constraints, explicit model request, automatic selection, tenant and caller identity with backward-compatible versioning. Exact CI #366 passed; later R-13/current-main CI #392 provides regression evidence. |
 | R-10 | RuntimeOS client SDK                   | Typed client with auth, timeout, streaming, cancellation, error mapping, request IDs and telemetry; documented app integration.                                  | VERIFIED        |
 | R-11 | Ollama provider adapter                | Implements ProviderAdapter, health check, generation/chat and streaming as supported; adapter conformance passes.                                                | VERIFIED       |
 | R-12 | Qwen model registration                | Qwen variants registered with capabilities, limits, parameters, local runtime constraints and availability; no Qwen-specific app plumbing.                       | VERIFIED       |
@@ -82,12 +82,12 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | ---- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | R-18 | Policy enforcement engine            | Enforced policy decision at execution boundary; explicit deny reasons and default-deny behaviour.                                   | AUDIT_REQUIRED |
 | R-19 | Model access policy                  | Tenant/application/role-specific allowlists, model aliases and explicit-model request checks.                                       | VERIFIED |
-| R-20 | Capability access policy             | Tenant/role/principal capability grants, default-deny enforcement before model selection, explicit denials, reasoning/context ceilings and redacted decision telemetry. | IMPLEMENTED_AWAITING_CI |
-| R-21 | Credential ownership/fallback policy | Explicit ownership hierarchy, permitted fallback rules and audit trail; no cross-tenant credential fallback.                        | AUDIT_REQUIRED |
-| R-22 | Budget enforcement configuration     | Enforcing mode configurable through supported deployment composition roots; fail closed when durable ledger is required but absent. | AUDIT_REQUIRED |
-| R-23 | Budget action routing                | Alert, block, downgrade and provider-switch actions have observable effects on actual execution and tests.                          | AUDIT_REQUIRED |
-| R-24 | Persistent usage accounting          | Durable usage/cost ledger keyed by tenant, application, model, provider and request; reconciliation and idempotency.                | AUDIT_REQUIRED |
-| R-25 | Usage/reporting APIs                 | Authenticated and authorized usage/reporting endpoints with pagination, filtering and tenant isolation.                             | AUDIT_REQUIRED |
+| R-20 | Capability access policy               | VERIFIED | 100% | 100% | `packages/policy-engine/src/capability-access-policy.ts`; `docs/engineering/R-20-implementation-process.md`; CI #410 | Default-deny capability grants, capability-registry resolution before candidate selection, tenant baseline and role/principal intersection, explicit denials, reasoning/context ceilings and redacted decision telemetry. Both host configuration paths validate policy; CI #410 passed. |
+| R-21 | Credential ownership/fallback policy   | VERIFIED | 100% | 100% | `packages/credential-resolver/src/resolution-chain.ts`, `scope-resolvers.ts`, `resolver.ts`; ADR-0036; `docs/engineering/R-21-implementation-process.md`; CI #417 | Explicit owner hierarchy, monotonic scope fallback, platform fallback denied by default and opt-in only through explicit policy, fail-closed invalid policy handling and secret-free audit trace. CI #417 passed on final main commit `c470009`. |
+| R-22 | Budget enforcement configuration       | VERIFIED | 100% | 100% | `packages/budget-governance`, gateway bootstrap and deployment composition roots; `docs/engineering/R-22-implementation-process.md`; CI #421 | Enforcing/shadow mode configuration, tenant policy validation and fail-closed startup when an enforcing durable ledger is unavailable. CI #421 passed on implementation commit `a8037e8`. |
+| R-23 | Budget action routing                  | VERIFIED | 100% | 100% | `packages/budget-governance`, strategy-layer budget enforcement and provider routing; `docs/engineering/R-23-implementation-process.md`; CI #421 | Alert/block/downgrade/provider-switch actions have observable execution effects; provider-switch dispatch and fail-closed all-candidates-excluded behaviour are integration tested. CI #421 passed. |
+| R-24 | Persistent usage accounting            | VERIFIED | 100% | 100% | PostgreSQL durable usage ledger and idempotent spend writes; `docs/engineering/R-24-implementation-process.md`; CI #424 | Durable usage/cost records keyed by tenant, application, model, provider and request, with idempotency, persistence and aggregation integration tests. CI #424 passed on implementation commit `210534c`. |
+| R-25 | Usage/reporting APIs                   | VERIFIED | 100% | 100% | Authenticated usage list/summary routes, pagination/filtering and tenant isolation; `docs/engineering/R-25-implementation-process.md`; CI #424 | Authenticated, authorized, tenant-scoped usage list and summary APIs with pagination and filters. CI #424 passed on implementation commit `210534c`. |
 
 ### Wave 4 — Reliability, observability and operational readiness
 
@@ -100,8 +100,8 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | R-30 | Streaming failure semantics | Cancellation, disconnect, pre-first-chunk failover and post-first-chunk terminal errors documented and tested.                                  | AUDIT_REQUIRED |
 | R-31 | Execution audit trail       | Trace links caller, policy decision, selected model/provider, credential reference, usage, outcome and correlation IDs without leaking secrets. | AUDIT_REQUIRED |
 | R-32 | OpenTelemetry exporters     | Configured production exporters for traces, metrics and logs with service/resource attributes and sampling policy.                              | AUDIT_REQUIRED |
-| R-33 | Operational API and OpenAPI | Versioned OpenAPI spec, health/readiness semantics and operational endpoints; auth scopes documented and tested. CI validated on `d0f49ac` (run #469). | CI_VALIDATED |
-| R-34 | Deployment acceptance       | Hardened Node 26 container, private gateway behind Caddy TLS, runtime secret injection, probes, immutable-image rollback and CI container smoke. Production-host acceptance remains external. | CI_VALIDATED |
+| R-33 | Operational API and OpenAPI            | VERIFIED | 100% | 100% | `packages/gateway-runtime/src/http/routes/operational.ts`, shared router, `docs/api/openapi.yaml`, operational route tests; `docs/engineering/R-33-to-R-36-implementation-process.md`; Actions #469 on `d0f49ac41e1766d8def33c7297d810ccf3661ab3` | `/live` and `/ready` have distinct process/readiness semantics; provider health remains separate. OpenAPI 3.1 documents operational responses and retains API-key security for protected execution/usage routes. 404/405, readiness and auth contract tests passed in exact-SHA CI #469. |
+| R-34 | Deployment acceptance                  | CI_VALIDATED | 100% | 75% | Hardened Node 26 container, non-root/read-only runtime, private gateway/TLS ingress profile, runtime secret injection, probes, Compose and smoke harness; `docs/engineering/R-34-implementation-process.md`; Actions #474 on `a402cb9aceae6dce547c67e8fdbd53fca7086e91` | CI validated reproducible image construction, pinned Node 26.15.1 runtime, UID 1000, hardened container checks, Compose and disposable-service startup/smoke. Production DNS/certificates, live provider execution, production Vault identity/secrets, external-service health and actual rollback remain unproven; Vercel acceptance is pending access. |
 
 ### Wave 5 — Advanced execution foundations and application acceptance
 
@@ -767,3 +767,50 @@ The detailed R-35 row is now reconciled to its already documented closeout evide
 R-36 remains **VERIFIED — 100%/100%** on main commit `5493d62098468311f87d4e1ec137eec85baf7427`; exact-SHA Actions [#499 / ID 53320523910](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53320523910) passed. Its detailed evidence is in `docs/engineering/R-36-implementation-process.md`. These statuses do not claim production deployment acceptance, durable agent checkpoints (R-38), or governed tool execution (R-37).
 
 The previous aggregate arithmetic predates these closeouts and is not restated here. The historical register contains inconsistent and duplicated scores; a full row-by-row recomputation is required before publishing a current unweighted mean. Weighted programme maturity remains undefined until fixed workstream weights are established.
+
+
+### 9.19 Full-register evidence reconciliation — 2027-01-02
+
+**R-36 is closed.** The detailed row remains VERIFIED at 100% implementation / 100% repository-level validation, backed by exact-SHA Actions #499 on `5493d62098468311f87d4e1ec137eec85baf7427`. Its run-local state boundary is R-38; governed tool execution is R-37; production deployment acceptance is separately scored under R-34.
+
+#### Corrected item-level baseline
+
+The detailed §9.2 register has been reconciled against the requirement-specific engineering records and exact-SHA CI evidence. Corrections include the previously stale R-05–R-09 descriptions, R-20–R-25 scores/statuses, R-33 operational API closeout and R-34 container CI boundary. R-35/R-36 remain verified. R-01 remains IMPLEMENTED_UNVERIFIED at 100%/75% because the explicit schema/role boundary and target production deployment qualification remain outstanding. R-34 is CI_VALIDATED at 100%/75%, not production-verified.
+
+| Requirement cohort | Implementation points | Validation points | Rows |
+|---|---:|---:|---:|
+| R-01–R-26 | 2,600 | 2,575 | 26 |
+| R-27–R-39 | 1,075 | 1,025 | 13 |
+| R-40–R-41 | 0 | 0 | 2 |
+| **R-01–R-41 total** | **3,675** | **3,600** | **41** |
+
+- **Full R-01–R-41 unweighted mean:** 3,675 / 41 = **89.6% implementation**; 3,600 / 41 = **87.8% validation**.
+- **Platform-core R-01–R-39 unweighted mean:** 3,675 / 39 = **94.2% implementation**; 3,600 / 39 = **92.3% validation**.
+- R-40/R-41 consumer acceptance remains 0%/0%; these two rows are included in the full programme mean and excluded from the platform-core mean.
+- The weighted programme maturity score remains undefined because fixed workstream weights have not been agreed. These arithmetic means are register indicators, not weighted programme maturity, code coverage or production deployment percentages.
+
+#### Remaining requirement work
+
+- **R-01:** explicit shared-database schema/role boundary and target deployment qualification.
+- **R-34:** production-host acceptance, production secret/identity and provider validation, rollback evidence; Vercel access boundary remains in the R-34 handoff.
+- **R-37:** governed tool registry, exact capability authorization, argument/result validation and auditable invocation.
+- **R-38:** durable checkpoints, idempotency and restart recovery.
+- **R-39:** plugin-host integration into runtime composition with lifecycle, permissions and isolation.
+- **R-40:** Meeting Intelligence migration to the RuntimeOS SDK/contract and E2E acceptance.
+- **R-41:** second application client proving the same contract and governance path.
+
+R-02–R-33 and R-35–R-36 are repository-level VERIFIED. R-34 is CI_VALIDATED only. No row-level score asserts that production infrastructure or consumer applications have been deployed unless its acceptance evidence explicitly says so.
+
+#### Evidence anchors
+
+- R-33: Actions [#469](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53305473274) passed on exact implementation commit `d0f49ac41e1766d8def33c7297d810ccf3661ab3`.
+- R-34: Actions [#474](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53308262809) passed on exact implementation commit `a402cb9aceae6dce547c67e8fdbd53fca7086e91`; production acceptance remains external.
+- R-35: Actions [#488](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53316239880) passed on exact implementation commit `bb6c310ce1a12c620aa52f20a15dee827db1928d`.
+- R-36: Actions [#499](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53320523910) passed on exact implementation commit `5493d62098468311f87d4e1ec137eec85baf7427`.
+- The immediately preceding roadmap documentation update at `d3d008a3d7b83180525feb70e5e87e1ef5587cef` passed full CI [#502](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53321273170). This run is documentation validation, not a substitute for requirement-specific evidence above.
+
+#### Audit log
+
+| Date | Items | Change | Branch / commit | Evidence |
+|---|---|---|---|---|
+| 2027-01-02 | R-01–R-41; R-36 explicit closeout | Reconciled stale detailed rows to requirement-specific engineering records, corrected R-33/R-34 boundaries, recalculated arithmetic means from all 41 detailed item scores, and retained R-36 VERIFIED at 100%/100%. | main / this reconciliation | R-33 Actions #469; R-34 #474; R-35 #488; R-36 #499; documentation CI #502. |
