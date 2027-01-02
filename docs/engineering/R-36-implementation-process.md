@@ -37,7 +37,18 @@
 
 ## Validation evidence
 
-The exact published SHA and GitHub Actions results will be appended only after the workflow passes on that exact commit. Focused tests cover identity binding, active manifest versions, capability authorization, concurrency, dependency isolation, required/optional failures, timeout, cancellation and aggregate plan limits. Gateway composition tests exercise authorized agent dispatch through the shared execution orchestrator and default-deny behaviour when no policy is configured.
+Focused tests cover identity binding, active manifest versions, capability authorization, concurrency, dependency isolation, required/optional failures, timeout, cancellation and aggregate plan limits. Gateway composition tests exercise authorized agent dispatch through the shared execution orchestrator and default-deny behaviour when no policy is configured.
+
+## Exact-SHA CI evidence — 2027-01-02
+
+- **Published main commit:** `5493d62098468311f87d4e1ec137eec85baf7427`.
+- **GitHub Actions:** [run #499 / ID 53320523910](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53320523910) completed successfully on that exact SHA.
+- The complete CI job passed: dependency installation, R-36 staged-file formatting, Prettier check, build, all database migrations, Vault Transit setup/integration, hardened container build and non-root checks, production Compose validation, container startup/operational smoke, dependency graph, lint, typecheck, full workspace coverage tests and coverage artifact upload.
+- `agent-runtime`: 1 test file, 14/14 tests passed.
+- `gateway-runtime`: 20 test files, 165/165 tests passed, including authorized agent dispatch through the shared orchestrator and default-deny configuration behaviour.
+- The workflow also passed gateway-server and Vercel configuration tests, exercising versioned exact-scope agent policy loading and validation in both hosting configurations.
+
+**R-36 status: VERIFIED — 100% implementation / 100% repository-level validation against its scoped acceptance criteria.** This does not claim durable cross-process state/checkpointing (R-38), external tool execution (R-37), or production policy/deployment acceptance.
 
 ## Final validation evidence
 
