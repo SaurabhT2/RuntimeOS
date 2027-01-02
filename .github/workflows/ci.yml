@@ -77,6 +77,10 @@ jobs:
             echo "<<<R36_DOC_FORMAT_END:$file>>>"
           done
 
+      - name: R-39 Prettier diagnostic
+        run: |
+          pnpm exec prettier packages/plugin-system/src/plugin-host.ts > /tmp/plugin-host-formatted.ts
+          diff -u packages/plugin-system/src/plugin-host.ts /tmp/plugin-host-formatted.ts || true
       - name: Format check
         run: pnpm format:check
 
