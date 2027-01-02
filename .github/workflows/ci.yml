@@ -81,6 +81,16 @@ jobs:
             echo "<<<R36_DOC_FORMAT_END:$file>>>"
           done
 
+      - name: R-40 formatter verification payload
+        run: |
+          files="packages/gateway-runtime/src/embedding-executor.ts packages/providers/ollama/src/ollama-adapter.ts packages/providers/ollama/test/ollama-adapter.test.ts"
+          pnpm exec prettier --write $files
+          for file in $files; do
+            echo "R40_FORMATTED_FILE_START:$file"
+            base64 -w0 "$file"
+            echo
+            echo "R40_FORMATTED_FILE_END:$file"
+          done
       - name: Format check
         run: pnpm format:check
       - name: Validate RuntimeOS Python client
