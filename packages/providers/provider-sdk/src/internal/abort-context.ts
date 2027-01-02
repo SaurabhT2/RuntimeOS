@@ -37,7 +37,7 @@ export function createProviderAbortContext(
   const timer = setTimeout(() => {
     timeoutExpired = true;
     if (!controller.signal.aborted) {
-      controller.abort(new DOMException("Exceeded timeoutMs=" + timeoutMs, "TimeoutError"));
+      controller.abort(new DOMException(`Exceeded timeoutMs=${timeoutMs}`, "TimeoutError"));
     }
   }, timeoutMs);
   timer.unref?.();

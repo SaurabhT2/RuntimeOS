@@ -33,8 +33,16 @@ export interface ProviderAdapter {
   readonly id: string;
   readonly capabilities: ProviderCapabilities;
 
-  invoke(req: NormalizedInvocation, cred: ScopedCredential, signal?: AbortSignal): Promise<NormalizedResult>;
-  invokeStream(req: NormalizedInvocation, cred: ScopedCredential, signal?: AbortSignal): AsyncIterable<NormalizedChunk>;
+  invoke(
+    req: NormalizedInvocation,
+    cred: ScopedCredential,
+    signal?: AbortSignal,
+  ): Promise<NormalizedResult>;
+  invokeStream(
+    req: NormalizedInvocation,
+    cred: ScopedCredential,
+    signal?: AbortSignal,
+  ): AsyncIterable<NormalizedChunk>;
   healthCheck(cred: ScopedCredential): Promise<ProviderHealthSnapshot>;
   estimateCost(req: NormalizedInvocation): CostEstimate;
 }

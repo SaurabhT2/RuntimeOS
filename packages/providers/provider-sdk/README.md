@@ -81,7 +81,6 @@ cleanly rather than fail when an adapter can't yet simulate every failure
 mode (`test/conformance.*.test.ts`); and the EM-1 vertical-slice HTTP
 integration test described above.
 
-
 ## Cancellation
 
 Both ProviderAdapter.invoke and ProviderAdapter.invokeStream accept an optional

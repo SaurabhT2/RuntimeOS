@@ -13,10 +13,14 @@ interface StreamState {
 }
 
 /**
- * Default StreamManager with request-scoped cancellation propagation.
- * It owns the AbortController and passes its signal to the provider adapter.
- * Both explicit cancellation and downstream iterator closure abort upstream
- * HTTP work, including when a provider read is currently pending.
+ * Default `StreamManager` (architecture §11, adapted per `types.ts`'s doc
+ * comment / ADR-0007). Tracks one in-flight stream per `requestId` so a
+ * later `cancel(requestId)` call can reach it.
+ *
+ * Cancellation is propagated to the provider through the optional AbortSignal
+ * added under ADR-0004. Explicit cancellation aborts an in-flight fetch, and
+ * consumer iterator closure aborts upstream work in this generator's finally
+ * block. Adapters classify caller cancellation separately from request timeout.
  */
 export class DefaultStreamManager implements StreamManager {
   private readonly active = new Map<string, StreamState>();
@@ -36,7 +40,9 @@ export class DefaultStreamManager implements StreamManager {
       if (this.active.has(requestId)) {
         throw new GatewayError(
           "INVALID_SCHEMA",
-          'A stream is already open for requestId "' + requestId + '"; each requestId may have at most one open stream.',
+          'A stream is already open for requestId "' +
+            requestId +
+            '"; each requestId may have at most one open stream.',
           false,
           { requestId },
         );
@@ -109,7 +115,7 @@ export class DefaultStreamManager implements StreamManager {
     }
   }
 
-  /** Test/observability seam: whether a stream for requestId is currently tracked as open. */
+  /** Test/observability seam: whether a stream for `requestId` is currently tracked as open. Not part of the `StreamManager` interface itself. */
   isOpen(requestId: string): boolean {
     return this.active.has(requestId);
   }
