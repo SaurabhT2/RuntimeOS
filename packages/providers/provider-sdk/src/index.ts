@@ -15,6 +15,7 @@
  */
 
 export type { ProviderAdapter } from "./provider-adapter.js";
+export type { EmbeddingProviderAdapter, NormalizedEmbeddingRequest, NormalizedEmbeddingResult } from "./embedding.js";
 export type { ProviderCapabilities } from "./capabilities.js";
 export type {
   NormalizedInvocation,

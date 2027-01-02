@@ -13,6 +13,19 @@ const req = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 describe("OllamaAdapter", () => {
+  it("generates validated embedding vectors through the native embed endpoint", async () => {
+    let url = ""; let body: Record<string, unknown> = {};
+    const adapter = new OllamaAdapter({ fetchImpl: (async (input, init) => { url = String(input); body = JSON.parse(String(init?.body)) as Record<string, unknown>; return json({ embeddings: [[0.1, 0.2], [0.3, 0.4]] }); }) as typeof fetch });
+    const result = await adapter.embed({ modelId: "nomic-embed-text", input: ["meeting", "question"], timeoutMs: 1000 }, cred);
+    expect(url).toBe("http://127.0.0.1:11434/api/embed");
+    expect(body).toEqual({ model: "nomic-embed-text", input: ["meeting", "question"], truncate: false });
+    expect(result).toEqual({ embeddings: [[0.1, 0.2], [0.3, 0.4]], dimensions: 2 });
+  });
+  it("rejects malformed embedding vectors", async () => {
+    const adapter = new OllamaAdapter({ fetchImpl: (async () => json({ embeddings: [[0.1], [0.2, Number.NaN]] })) as typeof fetch });
+    await expect(adapter.embed({ modelId: "nomic-embed-text", input: ["one", "two"], timeoutMs: 1000 }, cred)).rejects.toSatisfy((e: unknown) => isGatewayError(e) && e.code === "INVALID_SCHEMA");
+  });
+
   it("maps native chat response, usage and request options", async () => {
     let body: Record<string, unknown> = {};
     const adapter = new OllamaAdapter({
