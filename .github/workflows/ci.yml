@@ -65,33 +65,13 @@ jobs:
 
       - name: Format R-35 documentation with the repository staged-file utility
         run: |
-          for file in \
-            packages/pipeline-orchestrator/README.md \\
-            examples/pipeline-client/src/index.mjs \\
-            docs/api/openapi.yaml \\
-            docs/adr/README.md \\
-            docs/adr/0041-conditional-pipeline-step-execution.md \\
-            docs/engineering/R-35-implementation-process.md \\
-            docs/roadmap/90-percent-completion-plan.md; do
+          files="packages/pipeline-orchestrator/README.md examples/pipeline-client/src/index.mjs docs/api/openapi.yaml docs/adr/README.md docs/adr/0041-conditional-pipeline-step-execution.md docs/engineering/R-35-implementation-process.md docs/roadmap/90-percent-completion-plan.md"
+          for file in $files; do
             printf '\n' >> "$file"
           done
-          git add -- \
-            packages/pipeline-orchestrator/README.md \\
-            examples/pipeline-client/src/index.mjs \\
-            docs/api/openapi.yaml \\
-            docs/adr/README.md \\
-            docs/adr/0041-conditional-pipeline-step-execution.md \\
-            docs/engineering/R-35-implementation-process.md \\
-            docs/roadmap/90-percent-completion-plan.md
+          git add -- $files
           pnpm format:staged
-          for file in \
-            packages/pipeline-orchestrator/README.md \\
-            examples/pipeline-client/src/index.mjs \\
-            docs/api/openapi.yaml \\
-            docs/adr/README.md \\
-            docs/adr/0041-conditional-pipeline-step-execution.md \\
-            docs/engineering/R-35-implementation-process.md \\
-            docs/roadmap/90-percent-completion-plan.md; do
+          for file in $files; do
             echo "<<<R35_DOC_FORMAT_BEGIN:$file>>>"
             cat "$file"
             echo "<<<R35_DOC_FORMAT_END:$file>>>"
