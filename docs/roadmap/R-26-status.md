@@ -1,6 +1,9 @@
 # R-26 — Provider cancellation
 
-**Status:** Implementation and local validation complete; hosted publication evidence pending.  
+**Status:** VERIFIED — published to GitHub main and hosted CI passed.
+
+**Implementation commit:** 419b9b915ab84a1a003103160746f27083d06a7a  
+**GitHub Actions:** [CI run 53224949555 — success](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53224949555)  
 **ADR:** ADR-0004 — Provider adapter cancellation
 
 ## Acceptance evidence
@@ -27,4 +30,12 @@
 
 Tests use injected fetch implementations and do not call live provider APIs. They validate client-side transport cancellation, not remote provider compute termination.
 
-Hosted CI run and final main commit SHA are to be added after publication.
+## Hosted verification
+
+The main-branch CI run passed all gates: format check, build, database migrations,
+Vault Transit service setup, dependency graph check, lint, typecheck, full tests
+with coverage, live Vault Transit integration, and coverage upload.
+
+Vercel's automatic deployment checks reported a separate build-rate-limit
+failure for subsequent main-branch redeployments. No manual production deploy
+was initiated; this does not change the successful GitHub Actions result.
