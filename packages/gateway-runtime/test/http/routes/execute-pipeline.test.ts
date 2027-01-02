@@ -16,6 +16,7 @@ afterEach(async () => {
 describe("POST /v1/execute/pipeline", () => {
   it("executes a multi-step pipeline end-to-end, threading each step's output into the next", async () => {
     server = await startTestDispatchServer();
+    expect(server.app.auth.authenticate("test-key-org-1").tenant.organizationId).toBe("org-1");
     const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "***" },
@@ -28,6 +29,9 @@ describe("POST /v1/execute/pipeline", () => {
         ],
       }),
     });
+    if (res.status !== 200) {
+      console.error("pipeline smoke auth response", await res.clone().text());
+    }
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.completed).toBe(true);
