@@ -47,9 +47,10 @@ export async function handleEmbeddings(
 
     const input = typeof parsed.data.input === "string" ? [parsed.data.input] : parsed.data.input;
     const headerRequestId = req.headers["x-request-id"];
-    const requestId = typeof headerRequestId === "string" && headerRequestId.trim()
-      ? headerRequestId.trim().slice(0, 128)
-      : randomUUID();
+    const requestId =
+      typeof headerRequestId === "string" && headerRequestId.trim()
+        ? headerRequestId.trim().slice(0, 128)
+        : randomUUID();
     const result = await app.embeddingExecutor.execute(
       input,
       tenant,

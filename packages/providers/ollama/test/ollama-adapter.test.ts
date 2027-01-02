@@ -67,31 +67,41 @@ describe("OllamaAdapter", () => {
     });
     await expect(
       empty.embed({ modelId: "nomic-embed-text", input: [], timeoutMs: 1000 }, cred),
-    ).rejects.toSatisfy((error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA");
+    ).rejects.toSatisfy(
+      (error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA",
+    );
     await expect(
       empty.embed({ modelId: "nomic-embed-text", input: [" "], timeoutMs: 1000 }, cred),
-    ).rejects.toSatisfy((error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA");
+    ).rejects.toSatisfy(
+      (error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA",
+    );
 
     const wrongCount = new OllamaAdapter({
       fetchImpl: (async () => json({ embeddings: [] })) as typeof fetch,
     });
     await expect(
       wrongCount.embed({ modelId: "nomic-embed-text", input: ["one"], timeoutMs: 1000 }, cred),
-    ).rejects.toSatisfy((error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA");
+    ).rejects.toSatisfy(
+      (error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA",
+    );
 
     const emptyVector = new OllamaAdapter({
       fetchImpl: (async () => json({ embeddings: [[]] })) as typeof fetch,
     });
     await expect(
       emptyVector.embed({ modelId: "nomic-embed-text", input: ["one"], timeoutMs: 1000 }, cred),
-    ).rejects.toSatisfy((error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA");
+    ).rejects.toSatisfy(
+      (error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA",
+    );
 
     const nonArrayVector = new OllamaAdapter({
       fetchImpl: (async () => json({ embeddings: [null] })) as typeof fetch,
     });
     await expect(
       nonArrayVector.embed({ modelId: "nomic-embed-text", input: ["one"], timeoutMs: 1000 }, cred),
-    ).rejects.toSatisfy((error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA");
+    ).rejects.toSatisfy(
+      (error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA",
+    );
   });
 
   it("maps HTTP errors, provider errors, inconsistent dimensions and transport failures", async () => {
@@ -100,28 +110,41 @@ describe("OllamaAdapter", () => {
     });
     await expect(
       httpFailure.embed({ modelId: "nomic-embed-text", input: ["one"], timeoutMs: 1000 }, cred),
-    ).rejects.toSatisfy((error: unknown) => isGatewayError(error) && error.code === "INTERNAL_ERROR");
+    ).rejects.toSatisfy(
+      (error: unknown) => isGatewayError(error) && error.code === "INTERNAL_ERROR",
+    );
 
     const providerFailure = new OllamaAdapter({
       fetchImpl: (async () => json({ error: "model unavailable" })) as typeof fetch,
     });
     await expect(
       providerFailure.embed({ modelId: "nomic-embed-text", input: ["one"], timeoutMs: 1000 }, cred),
-    ).rejects.toSatisfy((error: unknown) => isGatewayError(error) && error.code === "INTERNAL_ERROR");
+    ).rejects.toSatisfy(
+      (error: unknown) => isGatewayError(error) && error.code === "INTERNAL_ERROR",
+    );
 
     const inconsistent = new OllamaAdapter({
       fetchImpl: (async () => json({ embeddings: [[0.1, 0.2], [0.3]] })) as typeof fetch,
     });
     await expect(
-      inconsistent.embed({ modelId: "nomic-embed-text", input: ["one", "two"], timeoutMs: 1000 }, cred),
-    ).rejects.toSatisfy((error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA");
+      inconsistent.embed(
+        { modelId: "nomic-embed-text", input: ["one", "two"], timeoutMs: 1000 },
+        cred,
+      ),
+    ).rejects.toSatisfy(
+      (error: unknown) => isGatewayError(error) && error.code === "INVALID_SCHEMA",
+    );
 
     const offline = new OllamaAdapter({
-      fetchImpl: (async () => { throw "offline"; }) as typeof fetch,
+      fetchImpl: (async () => {
+        throw "offline";
+      }) as typeof fetch,
     });
     await expect(
       offline.embed({ modelId: "nomic-embed-text", input: ["one"], timeoutMs: 1000 }, cred),
-    ).rejects.toSatisfy((error: unknown) => isGatewayError(error) && error.code === "INTERNAL_ERROR");
+    ).rejects.toSatisfy(
+      (error: unknown) => isGatewayError(error) && error.code === "INTERNAL_ERROR",
+    );
   });
 
   it("distinguishes caller cancellation from provider timeout for embeddings", async () => {
@@ -141,11 +164,12 @@ describe("OllamaAdapter", () => {
     ).rejects.toSatisfy((error: unknown) => isGatewayError(error) && error.code === "CANCELLED");
 
     const timedOut = new OllamaAdapter({
-      fetchImpl: ((_url, init) => new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => {
-          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
-        });
-      })) as typeof fetch,
+      fetchImpl: ((_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+          });
+        })) as typeof fetch,
     });
     await expect(
       timedOut.embed({ modelId: "nomic-embed-text", input: ["one"], timeoutMs: 5 }, cred),
