@@ -260,5 +260,93 @@ describe("DefaultStreamManager cancellation", () => {
 
     const bNext = await iterB.next();
     expect(bNext.value).toEqual({ delta: {}, done: true, finishReason: "stop" }); // req-b unaffected by req-a's cancellation
+  it("aborts the provider operation and yields a cancelled terminal chunk when cancellation interrupts an in-flight read", async () => {
+    const manager = new DefaultStreamManager();
+    let providerSignal: AbortSignal | undefined;
+    const adapter = fakeAdapter([]) as ProviderAdapter;
+    adapter.invokeStream = async function* (_req, _cred, signal) {
+      providerSignal = signal;
+      await new Promise<never>((_resolve, reject) => {
+        if (signal?.aborted) {
+          reject(new DOMException("aborted", "AbortError"));
+          return;
+        }
+        signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), {
+          once: true,
+        });
+      });
+      yield { delta: {}, done: true, finishReason: "stop" };
+    };
+
+    const iterator = manager.openStream(adapter, invocation(), credential, "cancel-in-flight");
+    const pending = iterator.next();
+    await Promise.resolve();
+    manager.cancel("cancel-in-flight");
+
+    await expect(pending).resolves.toMatchObject({
+      value: { delta: {}, done: true, finishReason: "cancelled" },
+      done: false,
+    });
+    expect(providerSignal?.aborted).toBe(true);
+    await expect(iterator.next()).resolves.toMatchObject({ done: true });
+    expect(manager.isOpen("cancel-in-flight")).toBe(false);
+  });
+
+  it("aborts upstream work when the downstream consumer closes the iterator", async () => {
+    const manager = new DefaultStreamManager();
+    let providerSignal: AbortSignal | undefined;
+    const adapter = fakeAdapter([{ delta: { text: "first" }, done: false }]) as ProviderAdapter;
+    adapter.invokeStream = async function* (_req, _cred, signal) {
+      providerSignal = signal;
+      yield { delta: { text: "first" }, done: false };
+      await new Promise<void>((resolve) => {
+        signal?.addEventListener("abort", () => resolve(), { once: true });
+      });
+    };
+
+    const iterator = manager.openStream(adapter, invocation(), credential, "consumer-close");
+    await expect(iterator.next()).resolves.toMatchObject({
+      value: { delta: { text: "first" }, done: false },
+    });
+    await iterator.return(undefined);
+
+    expect(providerSignal?.aborted).toBe(true);
+    expect(manager.isOpen("consumer-close")).toBe(false);
+  });
+  it("aborts an in-flight provider read immediately when the consumer calls return", async () => {
+    const manager = new DefaultStreamManager();
+    let providerSignal: AbortSignal | undefined;
+    const adapter = fakeAdapter([]) as ProviderAdapter;
+    adapter.invokeStream = async function* (_req, _cred, signal) {
+      providerSignal = signal;
+      yield { delta: { text: "first" }, done: false };
+      await new Promise<never>((_resolve, reject) => {
+        if (signal?.aborted) {
+          reject(new DOMException("aborted", "AbortError"));
+          return;
+        }
+        signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), {
+          once: true,
+        });
+      });
+    };
+
+    const iterator = manager.openStream(adapter, invocation(), credential, "return-in-flight");
+    await expect(iterator.next()).resolves.toMatchObject({
+      value: { delta: { text: "first" }, done: false },
+    });
+
+    const pending = iterator.next();
+    await Promise.resolve();
+    const closing = iterator.return(undefined);
+
+    expect(providerSignal?.aborted).toBe(true);
+    await expect(pending).resolves.toMatchObject({
+      value: { delta: {}, done: true, finishReason: "cancelled" },
+      done: false,
+    });
+    await expect(closing).resolves.toMatchObject({ done: true });
+    expect(manager.isOpen("return-in-flight")).toBe(false);
+  });
   });
 });
