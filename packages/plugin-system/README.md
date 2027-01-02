@@ -3,9 +3,7 @@
 The Gateway Plugin framework (architecture §11): the `GatewayPlugin` contract, plus
 registration, lifecycle, discovery, and loading around it.
 
-**STATUS:** implemented (Engineering Milestone EM-7, Blueprint §7, §8.18). **Not yet
-integrated into the Orchestrator** — Blueprint §7 EM-7 is explicit: "Do NOT integrate
-plugins into the Orchestrator yet. That occurs during EM-8."
+**STATUS:** integrated by R-39 through the shared `gateway-runtime` composition root. The EM-7 package remains the plugin contract/host/loader; runtime wiring and execution decoration live in `gateway-runtime`.
 
 ## What's here
 

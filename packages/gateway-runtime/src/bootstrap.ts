@@ -92,6 +92,8 @@ import { AgentExecutionRuntime, AgentExecutionRuntimeError, StaticAgentTaskAutho
 import { BUILT_IN_AGENTS, InMemoryAgentRegistry } from "@ai-gateway/agent-registry";
 import type { AgentTaskExecutor, AgentTaskResult } from "@ai-gateway/agent-runtime";
 import { InMemoryToolRegistry, ToolInvocationRuntime, type ToolInvocationAuthorizer, type ToolAuditSink, type ToolAuditEvent } from "@ai-gateway/tool-runtime";
+import { PluginHost, loadPlugins, type PluginLoadResult, type PluginPermission, type PluginSource } from "@ai-gateway/plugin-system";
+import { PluginExecutionOrchestrator } from "./plugin-execution-orchestrator.js";
 
 /**
  * The RuntimeOS composition root — architecture §6.4's "the only place in
@@ -245,6 +247,8 @@ export interface GatewayApp {
   agentRunStore?: AgentRunStore;
   /** Versioned tool registry and per-invocation authorization runtime. */
   toolRuntime: ToolInvocationRuntime;
+  pluginHost: PluginHost;
+  pluginLoadResult: PluginLoadResult;
 }
 
 /**
@@ -294,6 +298,8 @@ export interface BootstrapOverrides {
   toolInvocationAuthorizer?: ToolInvocationAuthorizer;
   /** Durable production audit sink; omission uses a process-local sink only. */
   toolAuditSink?: ToolAuditSink;
+  pluginSources?: PluginSource[];
+  pluginPermissions?: Readonly<Record<string, PluginPermission[]>>;
 }
 
 async function loadGatewayConfig(
@@ -610,6 +616,21 @@ export async function bootstrap(
   ];
   const adapterRegistry = new InMemoryProviderAdapterRegistry(adapters);
 
+  // --- Governed Plugin System (R-39) -------------------------------------------
+  const pluginHost = new PluginHost({
+    permissionGrants: overrides.pluginPermissions ?? {},
+    onPluginError: (event) => telemetry.log("error", "plugin hook failed", {
+      eventType: "runtimeos.plugin.hook_failed", pluginName: event.pluginName, hook: event.hook,
+      errorType: event.error instanceof Error ? event.error.name : "unknown",
+    }),
+  });
+  const pluginLoadResult = await loadPlugins(pluginHost, overrides.pluginSources ?? []);
+  for (const failure of pluginLoadResult.failures) telemetry.log("error", "plugin load failed", {
+    eventType: "runtimeos.plugin.load_failed", pluginName: failure.pluginName ?? "unknown",
+    errorType: failure.error instanceof Error ? failure.error.name : "unknown",
+  });
+  for (const adapter of adapters) pluginHost.notifyProviderRegistered(adapter);
+
   // --- Streaming ---------------------------------------------------------------
   const streamManager = new DefaultStreamManager();
 
@@ -626,6 +647,7 @@ export async function bootstrap(
     strategyLayer,
     onExecutionCompleted,
   });
+  const governedOrchestrator = new PluginExecutionOrchestrator(orchestrator, pluginHost);
 
   // --- Middleware ---------------------------------------------------------------
   if (runtimeConfig.identityStore?.storage === "postgres" && !overrides.identityStore) {
@@ -657,7 +679,7 @@ export async function bootstrap(
   // Wraps `orchestrator` above — the exact same instance every single-request
   // caller uses, never a second execution engine.
   const pipelineOrchestrator = new DefaultPipelineOrchestrator({
-    orchestrator,
+    orchestrator: governedOrchestrator,
     maxSteps: runtimeConfig.maxPipelineSteps,
   });
 
@@ -702,7 +724,7 @@ export async function bootstrap(
       requestId: envelope.runId + ":" + envelope.taskId,
       correlationId: envelope.trace.correlationId,
     };
-    const response = await orchestrator.execute(request, context.authorization, signal);
+    const response = await governedOrchestrator.execute(request, context.authorization, signal);
     const summary =
       response.output.text ??
       (response.output.json === undefined ? "" : (JSON.stringify(response.output.json) ?? ""));
@@ -771,7 +793,7 @@ export async function bootstrap(
     policyEngine,
     streamManager,
     adapterRegistry,
-    orchestrator,
+    orchestrator: governedOrchestrator,
     auth,
     rateLimit,
     cache,
@@ -787,5 +809,7 @@ export async function bootstrap(
     agentRuntime,
     ...(overrides.agentRunStore ? { agentRunStore: overrides.agentRunStore } : {}),
     toolRuntime,
+    pluginHost,
+    pluginLoadResult,
   };
 }

@@ -100,6 +100,7 @@ const DEPENDENCY_TABLE = {
     // R-36: GatewayApp exposes the bounded agent runtime through the same shared composition root.
     "agent-runtime",
     "agent-registry",
+    "plugin-system",
   ],
   "apps/gateway-server": ["gateway-runtime", "config", "middleware", "telemetry"],
   // EM-5.5: additive second composition root (Vercel target), approved

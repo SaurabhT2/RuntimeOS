@@ -6,6 +6,8 @@ import type { GatewayPlugin } from "./plugin-contract.js";
 /** architecture §11's `GatewayPlugin` has no explicit lifecycle field — this is this package's own bookkeeping, not part of the frozen contract. */
 export type PluginLifecycleState = "registered" | "unregistered";
 
+export type PluginPermission = "request:transform" | "response:transform" | "provider:observe";
+
 export interface PluginRecord {
   plugin: GatewayPlugin;
   state: PluginLifecycleState;
@@ -43,6 +45,7 @@ export interface PluginExecutionError {
 export interface PluginHostOptions {
   /** Called for every individual plugin-hook failure. Defaults to a no-op — errors are isolated, never rethrown, per this milestone's "isolation" requirement. */
   onPluginError?: (err: PluginExecutionError) => void;
+  permissionGrants?: Readonly<Record<string, readonly PluginPermission[]>>;
 }
 
 /**
@@ -60,9 +63,11 @@ export interface PluginHostOptions {
 export class PluginHost {
   private readonly plugins = new Map<string, PluginRecord>();
   private readonly onPluginError: (err: PluginExecutionError) => void;
+  private readonly permissionGrants: Readonly<Record<string, readonly PluginPermission[]>> | undefined;
 
   constructor(options: PluginHostOptions = {}) {
     this.onPluginError = options.onPluginError ?? (() => undefined);
+    this.permissionGrants = options.permissionGrants;
   }
 
   /**
@@ -77,6 +82,12 @@ export class PluginHost {
     }
     if (this.plugins.get(plugin.name)?.state === "registered") {
       throw new InvalidPluginError("a plugin with this name is already registered", plugin.name);
+    }
+    if (this.permissionGrants !== undefined) {
+      const grants = this.permissionGrants[plugin.name];
+      if (!grants?.length) throw new InvalidPluginError("no explicit permission grant configured", plugin.name);
+      const allowed = new Set<PluginPermission>(["request:transform", "response:transform", "provider:observe"]);
+      if (grants.some((grant) => !allowed.has(grant))) throw new InvalidPluginError("permission grant contains an unknown permission", plugin.name);
     }
     for (const hookName of ["onRequest", "onResponse", "onProviderRegistered"] as const) {
       const hook = plugin[hookName];
@@ -122,6 +133,10 @@ export class PluginHost {
     return this.plugins.get(name)?.state;
   }
 
+  private hasPermission(pluginName: string, permission: PluginPermission): boolean {
+    return this.permissionGrants === undefined || this.permissionGrants[pluginName]?.includes(permission) === true;
+  }
+
   /**
    * Threads `req` through every registered plugin's `onRequest` hook, in
    * registration order. A plugin without `onRequest` is skipped. A plugin
@@ -132,7 +147,7 @@ export class PluginHost {
   async runOnRequest(req: ExecuteRequest): Promise<ExecuteRequest> {
     let current = req;
     for (const plugin of this.list()) {
-      if (!plugin.onRequest) {
+      if (!plugin.onRequest || !this.hasPermission(plugin.name, "request:transform")) {
         continue;
       }
       try {
@@ -148,7 +163,7 @@ export class PluginHost {
   async runOnResponse(res: ExecuteResponse): Promise<ExecuteResponse> {
     let current = res;
     for (const plugin of this.list()) {
-      if (!plugin.onResponse) {
+      if (!plugin.onResponse || !this.hasPermission(plugin.name, "response:transform")) {
         continue;
       }
       try {
@@ -163,7 +178,7 @@ export class PluginHost {
   /** Notifies every registered plugin's `onProviderRegistered`, isolating failures the same way as the request/response hooks. */
   notifyProviderRegistered(adapter: ProviderAdapter): void {
     for (const plugin of this.list()) {
-      if (!plugin.onProviderRegistered) {
+      if (!plugin.onProviderRegistered || !this.hasPermission(plugin.name, "provider:observe")) {
         continue;
       }
       try {

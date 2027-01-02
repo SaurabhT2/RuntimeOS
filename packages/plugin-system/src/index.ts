@@ -20,6 +20,7 @@ export {
   type PluginRecord,
   type PluginExecutionError,
   type PluginHostOptions,
+  type PluginPermission,
   PluginHost,
 } from "./plugin-host.js";
 
