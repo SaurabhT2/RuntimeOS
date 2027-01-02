@@ -98,7 +98,6 @@ describe("runtime.getWarmInstance (warm-instance bootstrap + router singleton)",
       DATABASE_URL: "postgres://runtimeos:runtimeos@localhost:5432/runtimeos_test",
       GATEWAY_API_KEYS_JSON: VALID_ENV.GATEWAY_API_KEYS_JSON,
     };
-    delete process.env.GATEWAY_API_KEYS_JSON;
     const poolQuery = vi.fn(async (text: string) => {
       if (text.includes("SELECT v.payload FROM runtimeos_config_heads")) {
         return { rows: [{ payload: DEFAULT_GATEWAY_CONFIG }], rowCount: 1 };
@@ -134,7 +133,6 @@ describe("runtime.getWarmInstance (warm-instance bootstrap + router singleton)",
       GATEWAY_API_KEYS_JSON: VALID_ENV.GATEWAY_API_KEYS_JSON,
     };
     delete process.env.DATABASE_URL;
-    delete process.env.GATEWAY_API_KEYS_JSON;
     const { getWarmInstance } = await import("../src/runtime.js");
     await expect(getWarmInstance()).rejects.toThrow(
       "DATABASE_URL is required for durable budget accounting and usage reporting.",
