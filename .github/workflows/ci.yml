@@ -56,6 +56,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       - name: Enable Corepack (pnpm)
         run: corepack enable
@@ -79,6 +83,10 @@ jobs:
 
       - name: Format check
         run: pnpm format:check
+      - name: Validate RuntimeOS Python client
+        run: |
+          python -m pip install --disable-pip-version-check -e "./sdks/python[test]"
+          python -m pytest -q sdks/python/tests
 
       # Workspace package exports point to dist/ entrypoints. Build first so
       # dependency-cruiser can resolve workspace imports without weakening
