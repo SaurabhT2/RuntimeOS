@@ -501,7 +501,7 @@ it("validates budget enforcement mode and policy schema", () => {
   ).toThrow(/BUDGET_POLICIES_JSON is invalid/);
 });
 
-  it("loads versioned exact-scope agent task access policies", () => {
+it("loads versioned exact-scope agent task access policies", () => {
     const policy = {
       organizationId: "org-1",
       workspaceId: "ws-1",
@@ -520,7 +520,7 @@ it("validates budget enforcement mode and policy schema", () => {
     expect(config.agentTaskPolicyVersion).toBe("agent-policy-v1");
   });
 
-  it("requires a policy version and valid rule shape for agent task access policies", () => {
+it("requires a policy version and valid rule shape for agent task access policies", () => {
     const policy = {
       organizationId: "org-1",
       workspaceId: "ws-1",
@@ -544,4 +544,3 @@ it("validates budget enforcement mode and policy schema", () => {
     })).toThrow(/cannot be set without AGENT_TASK_ACCESS_POLICIES_JSON/);
   });
 
-});
