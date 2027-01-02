@@ -59,7 +59,7 @@ describe("operational endpoints", () => {
 });
 
 describe("R-33 OpenAPI contract", () => {
-  it("documents both operational probes with their exact response payloads and no API-key security", async () => {
+  it("documents operational probes and response contracts", async () => {
     const spec = await readFile(
       new URL("../../../../../docs/api/openapi.yaml", import.meta.url),
       "utf8",

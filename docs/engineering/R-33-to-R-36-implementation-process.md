@@ -98,16 +98,18 @@ No planner-supplied capability list may be treated as an authorization grant. Th
 - Commit: `72fab12e581b7f0d5d898d38128987caa3a86361`.
 - GitHub Actions run #461 / ID `53292110293` passed on that exact commit. It covered format, build, migrations, dependency graph, lint, typecheck, full coverage tests and live Vault Transit integration.
 - Follow-up formatting correction: `89ef0fc62b4ec1748a0ab6322be7e3bdf3aca82e`; GitHub Actions run #463 / ID `53301708124` passed on that exact commit.
-- Neither preceding run alone established the R-33 OpenAPI contract assertions added in this follow-up. Run #464 / ID `53302810542` failed because Prettier still flagged `operational.test.ts`; run #465 / ID `53304004478` reproduced the same single-file formatting failure after the first attempted correction. PostgreSQL and Redis initialized healthy; no build, migration, graph, lint, typecheck or test steps ran because the format gate stopped the job. The remaining long expression has been split into two short statements in the next corrective commit.
+- Neither preceding run alone established the R-33 OpenAPI contract assertions added in this follow-up.
+- Run #464 / ID `53302810542` failed because Prettier flagged `operational.test.ts`.
+- Run #465 / ID `53304004478` reproduced the same test-file formatting failure after the first attempted correction.
+- Run #466 / ID `53304346077` checked commit `a1e8bc07eca3157c4ce7c6079e89f1527594438a` and failed the format gate on **both** `operational.test.ts` and this evidence-ledger document. PostgreSQL and Redis initialized healthy; build, migrations, dependency graph, lint, typecheck and tests were skipped.
+- The next correction shortens the long OpenAPI test description and replaces the evidence table with a bullet ledger to avoid table-alignment drift. The exact changed files must pass the repository Prettier check before R-33 validation can proceed.
 
 ### Follow-up release evidence
 
-| Release | Implementation commit                        | CI run  | Release-specific evidence                                                       | Status      |
-| ------- | -------------------------------------------- | ------- | ------------------------------------------------------------------------------- | ----------- |
-| R-33    | `4db2604cb8c67b835e71a0acdaca344da7283e95` | #465 / 53304004478 (failed format check) | HTTP route and OpenAPI contract tests are present; CI found one remaining Prettier issue in the protected-path test | Formatting correction published; CI rerun pending |
-| R-34    | —                                            | —       | Container/deployment and rollback smoke evidence not yet recorded               | In progress |
-| R-35    | Existing pipeline implementation             | —       | Conditional-step acceptance not yet demonstrated                                | In progress |
-| R-36    | Existing registry/plan/scheduler foundations | —       | Live bounded task executor and lifecycle not yet demonstrated                   | In progress |
+- **R-33:** Route and OpenAPI contract tests are present. Implementation commit `4db2604cb8c67b835e71a0acdaca344da7283e95` did not pass run #465; corrective commit `a1e8bc07eca3157c4ce7c6079e89f1527594438a` did not pass run #466. Formatting correction is in progress; R-33 is not CI-validated.
+- **R-34:** Container/deployment and rollback smoke evidence is not yet recorded. Status: in progress.
+- **R-35:** Conditional-step acceptance is not yet demonstrated. Status: in progress.
+- **R-36:** A live bounded task executor and lifecycle are not yet demonstrated. Status: in progress.
 
 ## 7. Next agent instructions
 
