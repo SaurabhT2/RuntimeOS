@@ -33,7 +33,7 @@ describe("OllamaAdapter", () => {
   });
   it("rejects malformed embedding vectors", async () => {
     const adapter = new OllamaAdapter({
-      fetchImpl: (async () => json({ embeddings: [[0.1, 0.2], [0.2, Number.NaN]] })) as typeof fetch,
+      fetchImpl: (async () => json({ embeddings: [[0.1, 0.2], [0.2, "not-a-number"]] })) as typeof fetch,
     });
     await expect(
       adapter.embed({ modelId: "nomic-embed-text", input: ["one", "two"], timeoutMs: 1000 }, cred),
