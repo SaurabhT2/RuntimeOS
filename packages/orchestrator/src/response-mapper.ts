@@ -12,6 +12,8 @@ export interface ExecutionMeta {
   failedOver: boolean;
   /** Present when the plan carried an `estimateCost`-derived figure; `0` otherwise (never omitted â€” `usage.estimatedCostUsd` is a required field). */
   estimatedCostUsd: number;
+  /** Non-secret credential pointer; never the decrypted provider key. */
+  credentialReference?: string;
 }
 
 /**
@@ -38,12 +40,4 @@ export function buildExecuteResponse(
     },
     execution: {
       providerId: meta.providerId,
-      modelClass: meta.modelClass,
-      latencyMs: meta.latencyMs,
-      retries: meta.retries,
-      failedOver: meta.failedOver,
-    },
-    selection: meta.selection,
-    finishReason: result.finishReason,
-  };
-}
+      modelC¶»§q«^

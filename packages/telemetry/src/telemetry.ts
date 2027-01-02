@@ -1,6 +1,7 @@
 import { GatewayTracer } from "./tracer.js";
 import { GatewayMeter } from "./metrics.js";
-import { StructuredLogger, type LogSink } from "./logger.js";
+import { ConsoleLogSink, StructuredLogger, type LogSink } from "./logger.js";
+import { configureOpenTelemetry, type OpenTelemetryOptions } from "./otel-runtime.js";
 import type { Telemetry, Span, LogLevel } from "./types.js";
 
 export interface CreateTelemetryOptions {
@@ -8,7 +9,19 @@ export interface CreateTelemetryOptions {
   instrumentationName?: string;
   /** Where rendered log lines are written. Defaults to a {@link ConsoleLogSink}. */
   logSink?: LogSink;
+  /** When present, installs OTLP/HTTP trace, metric and log exporters process-wide. */
+  openTelemetry?: OpenTelemetryOptions;
 }
+
+class CompositeLogSink implements LogSink {
+  constructor(private readonly sinks: LogSink[]) {}
+
+  write(line: string): void {
+    for (const sink of this.sinks) sink.write(line);
+  }
+}
+
+let activeOpenTelemetryRuntime: ReturnType<typeof configureOpenTelemetry> | undefined;
 
 class DefaultTelemetry implements Telemetry {
   private readonly tracer: GatewayTracer;
@@ -22,25 +35,4 @@ class DefaultTelemetry implements Telemetry {
     this.logger = new StructuredLogger(options.logSink);
   }
 
-  startSpan(name: string, attrs?: Record<string, unknown>): Span {
-    return this.tracer.startSpan(name, attrs);
-  }
-
-  recordMetric(name: string, value: number, labels?: Record<string, string>): void {
-    this.meter.recordMetric(name, value, labels);
-  }
-
-  log(level: LogLevel, msg: string, fields?: Record<string, unknown>): void {
-    this.logger.log(level, msg, fields);
-  }
-}
-
-/**
- * Constructs the single {@link Telemetry} implementation every other
- * package should depend on (Blueprint Â§8.3). Does not register any OTel
- * exporter â€” see {@link GatewayTracer}/{@link GatewayMeter} â€” so it is safe
- * to construct in any process, including tests, with zero configuration.
- */
-export function createTelemetry(options?: CreateTelemetryOptions): Telemetry {
-  return new DefaultTelemetry(options);
-}
+  startSpan(name:¶»§q«^
