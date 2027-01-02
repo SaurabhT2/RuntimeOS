@@ -48,7 +48,9 @@ export class EmbeddingExecutor {
         throw new Error("Embedding route expectedDimensions must be a positive integer.");
       }
       if (route.credentialMode === "none" && route.providerId !== "ollama") {
-        throw new Error("Credential-free embedding routes are restricted to the local Ollama adapter.");
+        throw new Error(
+          "Credential-free embedding routes are restricted to the local Ollama adapter.",
+        );
       }
       const key = route.organizationId + "|" + (route.workspaceId ?? "");
       if (keys.has(key)) {
@@ -69,10 +71,7 @@ export class EmbeddingExecutor {
     authorization: PolicyAuthorizationContext,
     signal?: AbortSignal,
   ): Promise<EmbeddingExecutionResult> {
-    if (
-      this.requireCapabilityPolicy &&
-      !this.capabilityPolicy
-    ) {
+    if (this.requireCapabilityPolicy && !this.capabilityPolicy) {
       throw new GatewayError("FORBIDDEN", "Embedding capability policy is unavailable.", false);
     }
     if (
@@ -97,9 +96,7 @@ export class EmbeddingExecutor {
     if (
       !input.length ||
       input.length > 256 ||
-      input.some(
-        (item) => typeof item !== "string" || !item.trim() || item.length > 32_000,
-      )
+      input.some((item) => typeof item !== "string" || !item.trim() || item.length > 32_000)
     ) {
       throw new GatewayError(
         "INVALID_SCHEMA",
@@ -116,8 +113,7 @@ export class EmbeddingExecutor {
       ) ??
       this.routes.find(
         (candidate) =>
-          candidate.organizationId === tenant.organizationId &&
-          candidate.workspaceId === undefined,
+          candidate.organizationId === tenant.organizationId && candidate.workspaceId === undefined,
       );
     if (!route) {
       throw new GatewayError(
@@ -163,10 +159,7 @@ export class EmbeddingExecutor {
         false,
       );
     }
-    if (
-      route.expectedDimensions !== undefined &&
-      result.dimensions !== route.expectedDimensions
-    ) {
+    if (route.expectedDimensions !== undefined && result.dimensions !== route.expectedDimensions) {
       throw new GatewayError(
         "INVALID_SCHEMA",
         "Embedding dimensions do not match the configured vector-index contract.",

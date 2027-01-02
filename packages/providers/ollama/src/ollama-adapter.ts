@@ -137,20 +137,32 @@ export class OllamaAdapter implements ProviderAdapter, EmbeddingProviderAdapter 
       const payload = (await response.json()) as { embeddings?: unknown; error?: string };
       if (payload.error) throw createGatewayError("INTERNAL_ERROR", payload.error);
       if (!Array.isArray(payload.embeddings) || payload.embeddings.length !== req.input.length) {
-        throw createGatewayError("INVALID_SCHEMA", "Ollama returned an unexpected embedding batch.");
+        throw createGatewayError(
+          "INVALID_SCHEMA",
+          "Ollama returned an unexpected embedding batch.",
+        );
       }
       const vectors: number[][] = [];
       let dimensions: number | undefined;
       for (const vector of payload.embeddings) {
         if (!Array.isArray(vector) || vector.length === 0) {
-          throw createGatewayError("INVALID_SCHEMA", "Ollama returned an invalid embedding vector.");
+          throw createGatewayError(
+            "INVALID_SCHEMA",
+            "Ollama returned an invalid embedding vector.",
+          );
         }
         const values = vector.map(Number);
         if (!values.every(Number.isFinite)) {
-          throw createGatewayError("INVALID_SCHEMA", "Ollama returned a non-finite embedding value.");
+          throw createGatewayError(
+            "INVALID_SCHEMA",
+            "Ollama returned a non-finite embedding value.",
+          );
         }
         if (dimensions !== undefined && values.length !== dimensions) {
-          throw createGatewayError("INVALID_SCHEMA", "Ollama returned inconsistent embedding dimensions.");
+          throw createGatewayError(
+            "INVALID_SCHEMA",
+            "Ollama returned inconsistent embedding dimensions.",
+          );
         }
         dimensions = values.length;
         vectors.push(values);

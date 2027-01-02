@@ -692,7 +692,6 @@ export async function bootstrap(
   // caller uses, never a second execution engine.
   const pipelineOrchestrator = new DefaultPipelineOrchestrator({
     orchestrator: governedOrchestrator,
-    embeddingExecutor,
     maxSteps: runtimeConfig.maxPipelineSteps,
   });
 
@@ -807,6 +806,7 @@ export async function bootstrap(
     streamManager,
     adapterRegistry,
     orchestrator: governedOrchestrator,
+    embeddingExecutor,
     auth,
     rateLimit,
     cache,
