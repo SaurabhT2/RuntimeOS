@@ -53,6 +53,13 @@ async function main() {
           // No literal `input` here — this step's input is step
           // "summarize"'s ExecuteResponse.output instead.
           inputFrom: "summarize",
+          // The second step runs only if the first response contains this phrase.
+          when: {
+            sourceStepId: "summarize",
+            path: ["output", "text"],
+            operator: "contains",
+            value: "AI Gateway",
+          },
         },
       ],
     }),
@@ -66,14 +73,16 @@ async function main() {
     return;
   }
 
-  console.log(`Pipeline ${body.pipelineId} finished in ${body.durationMs}ms`);
+  console.log(`Pipeline ${body.pipelineId} finished in ${body.totalLatencyMs}ms`);
   console.log(`Total cost: $${body.totalCostUsd.toFixed(4)}`);
 
   for (const [stepId, result] of Object.entries(body.stepResults)) {
-    // A failed/skipped step's entry is a serialized GatewayError — a flat
-    // { name: "GatewayError", code, message, retryable, details } object,
-    // not nested under an `.error` key. A successful step's entry is a
-    // normal ExecuteResponse, which never has a top-level `code` field.
+    // Conditional skips are explicit outcomes, not GatewayErrors.
+    if (result?.status === "skipped") {
+      console.log(`Step "${stepId}" skipped (${result.reason}).`);
+      continue;
+    }
+    // Failed steps are serialized GatewayErrors; successful steps are ExecuteResponses.
     if (result?.code) {
       console.log(`Step "${stepId}" failed (${result.code}):`, result.message);
       continue;

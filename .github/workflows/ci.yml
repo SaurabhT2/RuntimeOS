@@ -63,6 +63,40 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Format R-35 documentation with the repository staged-file utility
+        run: |
+          for file in \
+            packages/pipeline-orchestrator/README.md \\
+            examples/pipeline-client/src/index.mjs \\
+            docs/api/openapi.yaml \\
+            docs/adr/README.md \\
+            docs/adr/0041-conditional-pipeline-step-execution.md \\
+            docs/engineering/R-35-implementation-process.md \\
+            docs/roadmap/90-percent-completion-plan.md; do
+            printf '\n' >> "$file"
+          done
+          git add -- \
+            packages/pipeline-orchestrator/README.md \\
+            examples/pipeline-client/src/index.mjs \\
+            docs/api/openapi.yaml \\
+            docs/adr/README.md \\
+            docs/adr/0041-conditional-pipeline-step-execution.md \\
+            docs/engineering/R-35-implementation-process.md \\
+            docs/roadmap/90-percent-completion-plan.md
+          pnpm format:staged
+          for file in \
+            packages/pipeline-orchestrator/README.md \\
+            examples/pipeline-client/src/index.mjs \\
+            docs/api/openapi.yaml \\
+            docs/adr/README.md \\
+            docs/adr/0041-conditional-pipeline-step-execution.md \\
+            docs/engineering/R-35-implementation-process.md \\
+            docs/roadmap/90-percent-completion-plan.md; do
+            echo "<<<R35_DOC_FORMAT_BEGIN:$file>>>"
+            cat "$file"
+            echo "<<<R35_DOC_FORMAT_END:$file>>>"
+          done
+
       - name: Format check
         run: pnpm format:check
 

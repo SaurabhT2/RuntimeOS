@@ -89,15 +89,21 @@ paths:
   /v1/execute/pipeline:
     post:
       operationId: executePipeline
-      summary: Execute a bounded sequential pipeline
+      summary: Execute a bounded sequential pipeline with conditional steps
       security: [{ ApiKeyAuth: [] }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              $ref: "#/components/schemas/ExecutionPipelineRequest"
       responses:
-        "200": { description: Pipeline result. }
+        "200":
+          description: Pipeline result; conditional skips are explicit step results.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineResult"
         "400": { description: Invalid request. }
         "401": { description: Authentication failed. }
         "403": { description: Policy denied execution. }
@@ -120,6 +126,118 @@ paths:
         "401": { description: Authentication failed. }
         "403": { description: Access denied. }
 components:
+  schemas:
+    ExecutionPipelineRequest:
+      type: object
+      required: [id, tenant, steps]
+      properties:
+        id:
+          type: string
+          minLength: 1
+        tenant:
+          type: object
+          required: [organizationId]
+          properties:
+            organizationId: { type: string, minLength: 1 }
+            workspaceId: { type: string }
+            projectId: { type: string }
+            userId: { type: string }
+        steps:
+          type: array
+          minItems: 1
+          description: Bounded by the deployment's maxPipelineSteps setting; defaults to 20.
+          items:
+            $ref: "#/components/schemas/PipelineStep"
+    PipelineStep:
+      type: object
+      required: [id, task]
+      anyOf:
+        - required: [input]
+        - required: [inputFrom]
+      properties:
+        id:
+          type: string
+          minLength: 1
+        task:
+          type: string
+        input:
+          type: object
+          properties:
+            text: { type: string }
+            context: { type: object, additionalProperties: true }
+        inputFrom:
+          type: string
+          description: ID of an earlier step whose successful output supplies this step's input.
+        when:
+          $ref: "#/components/schemas/PipelineCondition"
+        required:
+          type: boolean
+          default: true
+    PipelineCondition:
+      type: object
+      required: [sourceStepId, path, operator]
+      properties:
+        sourceStepId:
+          type: string
+          description: ID of an earlier step with a successful output.
+        path:
+          type: array
+          minItems: 2
+          maxItems: 8
+          items: { type: string, minLength: 1 }
+          description: Property path rooted at output.text or output.json; prototype keys are rejected.
+        operator:
+          type: string
+          enum: [exists, equals, not_equals, contains]
+        value:
+          description: Required for equals, not_equals and contains; forbidden for exists.
+          oneOf:
+            - { type: string }
+            - { type: number }
+            - { type: boolean }
+            - { type: "null" }
+      allOf:
+        - if:
+            properties:
+              operator: { const: exists }
+          then:
+            not: { required: [value] }
+        - if:
+            properties:
+              operator: { enum: [equals, not_equals, contains] }
+          then:
+            required: [value]
+    PipelineStepSkipped:
+      type: object
+      required: [status, reason, sourceStepId, path, operator]
+      properties:
+        status: { const: skipped }
+        reason:
+          type: string
+          enum: [condition_not_met, condition_source_unavailable]
+        sourceStepId: { type: string }
+        path:
+          type: array
+          items: { type: string }
+        operator:
+          type: string
+          enum: [exists, equals, not_equals, contains]
+    PipelineResult:
+      type: object
+      required: [pipelineId, stepResults, totalCostUsd, totalLatencyMs, completed]
+      properties:
+        pipelineId: { type: string }
+        stepResults:
+          type: object
+          additionalProperties:
+            oneOf:
+              - { $ref: "#/components/schemas/PipelineStepSkipped" }
+              - { type: object, description: Successful ExecuteResponse or serialized GatewayError. }
+        totalCostUsd: { type: number, minimum: 0 }
+        totalLatencyMs: { type: number, minimum: 0 }
+        completed:
+          type: boolean
+          description: False when cancellation or a required step failure aborts remaining steps.
   securitySchemes:
     ApiKeyAuth:
       type: apiKey

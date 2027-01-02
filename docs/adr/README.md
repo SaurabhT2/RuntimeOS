@@ -1,8 +1,7 @@
 # Architecture Decision Records — Index
 
-Thirty-six ADRs are on record, spanning EM-0 through EM-10 (plus the
-EM-10 Engineering Rework), plus five forward-looking architecture/API
-recommendations (0027, 0029, 0030, 0031 and 0032) filed outside an engineering milestone.
+Forty-one ADRs are on record across EM-0 through EM-10, the EM-10
+Engineering Rework, and forward-looking architecture/API recommendations.
 `0000-template.md` is the template used to write all of them, not a
 decision itself.
 
@@ -79,3 +78,14 @@ Status legend: **Accepted** decisions are binding architecture choices; implemen
 | ADR                                                                   | Title                                                            | Binding decision                                                                                                                                                                                                                                                                                                                                                                                               |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [0036](0036-runtimeos-durable-foundations-identity-and-governance.md) | RuntimeOS Durable Foundations, Identity and Governance Decisions | Selects PostgreSQL as durable system of record, Redis for shared ephemeral state, Vault Transit as reference production key management, stable user/application principals, default-deny tenant-scoped authorization, explicit credential ownership with BYOK-required production default, hard provider/model pin semantics, and versioned/audited runtime configuration. Resolves ADR-0029 through ADR-0032. |
+
+
+## Accepted — 2026-12-31 through 2027-01-02
+
+| ADR | Title | Binding decision |
+| --- | --- | --- |
+| [0037](0037-shared-distributed-state-redis.md) | Redis-backed shared gateway state | Uses Redis as the shared source of truth for distributed rate limits, cache, circuit breakers and provider health; startup fails if configured Redis is unavailable. |
+| [0038](0038-canonical-execution-contract.md) | Additive Canonical Execution Contract v1.1 | Preserves legacy v1 compatibility while adding explicit automatic/hard-pinned provider and model selection and trusted authenticated execution context. |
+| [0039](0039-runtimeos-application-client-sdk.md) | RuntimeOS application client SDK | Establishes a transport-only TypeScript SDK for canonical execute and SSE endpoints, request correlation, cancellation and typed errors; no automatic replay. |
+| [0040](0040-ollama-native-provider-adapter.md) | Implement Ollama using its native chat API | Implements the provider adapter against Ollama native chat, NDJSON streaming and tags health endpoints without changing the common adapter contract. |
+| [0041](0041-conditional-pipeline-step-execution.md) | Declarative conditional steps remain sequential and re-enter governed execution | Adds a bounded `when` predicate over an earlier successful step output. False/unavailable predicates produce explicit skipped outcomes; every executed step re-enters the shared execution orchestrator so authorization, policy and budget checks run per step. Parallel/DAG scheduling, loops and dynamic expression evaluation remain out of scope. |

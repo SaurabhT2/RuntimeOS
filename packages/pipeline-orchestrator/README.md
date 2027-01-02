@@ -8,8 +8,8 @@ explicitly out of scope (architecture §41.5).
 
 ## Public API
 
-- `PipelineStep` / `ExecutionPipeline` / `PipelineContext` / `PipelineResult`
-  (architecture §41.2, verbatim).
+- `PipelineStep` / `PipelineCondition` / `PipelineSkippedResult` /
+  `ExecutionPipeline` / `PipelineContext` / `PipelineResult`.
 - `DefaultPipelineOrchestrator.executePipeline(pipeline, signal?)` — the
   one method this package exists to provide.
 
@@ -66,6 +66,11 @@ explicitly out of scope (architecture §41.5).
 - The architecture §41.4 four-step worked example (extract → summarize →
   entity_extraction → json_generation) as an integration test, asserting
   each step actually received the _previous_ step's real output.
+- All four condition operators, false-condition skips, unavailable sources,
+  safe JSON-path traversal, and rejection of future-step references.
+- HTTP serialization of skipped outcomes and per-step authenticated context.
+- An enforcing-budget integration test proving the second step is blocked
+  when the first step's recorded spend exhausts the tenant's remaining budget.
 - `maxSteps`: rejected over the limit (with zero steps executed),
   allowed exactly at the limit, and the `20` default.
 - Required-step-abort, non-required-step-continue, and the interaction
