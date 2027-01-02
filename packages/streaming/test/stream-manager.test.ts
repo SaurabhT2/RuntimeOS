@@ -204,7 +204,9 @@ describe("DefaultStreamManager cancellation", () => {
       });
     };
 
-    const iterator = manager.openStream(adapter, invocation(), credential, "req-disconnect")[Symbol.asyncIterator]();
+    const iterator = manager
+      .openStream(adapter, invocation(), credential, "req-disconnect")
+      [Symbol.asyncIterator]();
     const first = await iterator.next();
     expect(first.value?.delta.text).toBe("partial");
     expect(providerSignal?.aborted).toBe(false);

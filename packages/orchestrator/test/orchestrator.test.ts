@@ -431,7 +431,9 @@ describe("DefaultExecutionOrchestrator.executeStream", () => {
       adapterRegistry: new InMemoryProviderAdapterRegistry([groq, nim]),
     });
 
-    const iterator = orchestrator.executeStream(baseRequest({ requestId: "cancel-stream" }))[Symbol.asyncIterator]();
+    const iterator = orchestrator
+      .executeStream(baseRequest({ requestId: "cancel-stream" }))
+      [Symbol.asyncIterator]();
     const pending = iterator.next();
     await new Promise((resolve) => setTimeout(resolve, 0));
     orchestrator.cancel("cancel-stream");
