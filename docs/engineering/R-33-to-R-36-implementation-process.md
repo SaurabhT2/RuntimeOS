@@ -12,22 +12,30 @@ This document records the implementation path and the evidence boundary for R-33
 
 ## 2. R-33 — Operational API and OpenAPI
 
-### Existing and delivered source
+### Delivered source
 
 - `packages/gateway-runtime/src/dispatch.ts` registers `GET /live` and `GET /ready` in the shared gateway router.
 - `packages/gateway-runtime/src/http/routes/operational.ts` implements process liveness and application readiness.
 - `docs/api/openapi.yaml` documents the operational and existing gateway endpoints, including API-key security for protected routes.
+- `packages/gateway-runtime/test/http/routes/operational.test.ts` exercises the live HTTP routes and checks the OpenAPI contract.
 
-### Semantics
+### Runtime semantics
 
 - `/live` returns `200 { "status": "alive" }` and does not contact providers or dependencies.
 - `/ready` returns ready only after the shared `GatewayApp` composition is initialized; it is deliberately distinct from provider health.
 - `/v1/health` remains the provider-health endpoint and may return degraded/unhealthy status independently of process readiness.
-- Execution and usage routes remain protected by the existing gateway authentication/policy path. Do not make operational endpoints an authentication bypass for protected operations.
+- Execution and usage routes remain protected by the existing gateway authentication/policy path. Operational endpoints are not an authentication bypass for protected operations.
+- Unknown paths return 404; unsupported methods on known paths return 405.
 
-### Remaining acceptance
+### Acceptance covered by tests
 
-The operational routes need route-level tests for unauthenticated liveness/readiness, readiness independence from provider health, 404/405 behaviour and the documented OpenAPI contract. Verify the test file and exact CI run before marking R-33 validated. External ingress/load-balancer health probes should target the appropriate endpoint.
+- Unauthenticated liveness and readiness responses, including JSON content type and exact response payloads.
+- Readiness remains 200 when every provider adapter is unhealthy, while provider health returns 503.
+- 404 for unknown routes and 405 for POST requests to GET-only operational routes.
+- OpenAPI 3.1 declares both operational GET operations, exact 200 response status constants, the readiness 503 `not_ready` payload, and no API-key security on operational probes.
+- OpenAPI explicitly retains API-key security for execute, streaming, pipeline and usage operations.
+
+The implementation is considered source-complete. CI validation is recorded in the evidence ledger only after the exact published commit has a successful GitHub Actions run.
 
 ## 3. R-34 — Deployment acceptance
 
@@ -84,30 +92,28 @@ No planner-supplied capability list may be treated as an authorization grant. Th
 
 ## 6. Evidence ledger
 
-### Initial publication and CI
+### Baseline and preceding CI
 
 - Baseline main SHA: `32ee98dd2e4984d9b3e09ae29b2e761e41603cad`.
 - Commit: `72fab12e581b7f0d5d898d38128987caa3a86361`.
-- GitHub Actions run #461 / ID `53292110293`.
-- Result: success on the exact commit. The runner passed format, build, migrations, dependency graph, lint, typecheck, full coverage tests and live Vault Transit integration.
-- This proves the published source compiled and the repository CI suite passed. It does not by itself prove the full R-33 acceptance, R-34 deployment acceptance, conditional R-35 behaviour or live R-36 agent dispatch.
+- GitHub Actions run #461 / ID `53292110293` passed on that exact commit. It covered format, build, migrations, dependency graph, lint, typecheck, full coverage tests and live Vault Transit integration.
+- Follow-up formatting correction: `89ef0fc62b4ec1748a0ab6322be7e3bdf3aca82e`; GitHub Actions run #463 / ID `53301708124` passed on that exact commit.
+- Neither preceding run alone established the R-33 OpenAPI contract assertions added in this follow-up.
 
-### Follow-up changes
+### Follow-up release evidence
 
-Record each follow-up commit and its exact Actions run below. Never reuse the run number from a prior commit as evidence for a later commit.
-
-| Release | Implementation commit                        | CI run      | Release-specific evidence                                                        | Status      |
-| ------- | -------------------------------------------- | ----------- | -------------------------------------------------------------------------------- | ----------- |
-| R-33    | 72fab12e581b7f0d5d898d38128987caa3a86361     | #461 passed | Operational route tests and OpenAPI conformance still require exact verification | In progress |
-| R-34    | —                                            | —           | Container/deployment and rollback smoke evidence not yet recorded                | In progress |
-| R-35    | Existing pipeline implementation             | —           | Conditional-step acceptance not yet demonstrated                                 | In progress |
-| R-36    | Existing registry/plan/scheduler foundations | —           | Live bounded task executor and lifecycle not yet demonstrated                    | In progress |
+| Release | Implementation commit | CI run | Release-specific evidence | Status |
+| --- | --- | --- | --- | --- |
+| R-33 | Pending this follow-up commit | Pending | HTTP route and OpenAPI contract tests are now present; exact-SHA CI is required | Awaiting CI |
+| R-34 | — | — | Container/deployment and rollback smoke evidence not yet recorded | In progress |
+| R-35 | Existing pipeline implementation | — | Conditional-step acceptance not yet demonstrated | In progress |
+| R-36 | Existing registry/plan/scheduler foundations | — | Live bounded task executor and lifecycle not yet demonstrated | In progress |
 
 ## 7. Next agent instructions
 
 1. Read `GITHUB-ACTIONS-EXECUTION-WORKFLOW.md` first.
 2. Re-fetch main and inspect exact current source; this handoff is not a substitute for live repository state.
-3. Complete R-33 route/OpenAPI tests and verify the exact SHA in Actions.
+3. Complete and verify R-33 route/OpenAPI tests on the exact published SHA.
 4. Implement and test R-35 conditional-step semantics without bypassing the existing execution path.
 5. Design and implement R-36 task dispatch/lifecycle only behind explicit Control Plane authorization and aggregate resource limits.
 6. Add R-34 reproducible deployment artefacts and CI smoke tests; keep Vercel-specific production validation pending until 2027-02-01.

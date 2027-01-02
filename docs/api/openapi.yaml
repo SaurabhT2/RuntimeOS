@@ -41,6 +41,13 @@ paths:
                   status: { const: ready }
         "503":
           description: Gateway is not ready.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: not_ready }
   /v1/health:
     get:
       operationId: getProviderHealth
