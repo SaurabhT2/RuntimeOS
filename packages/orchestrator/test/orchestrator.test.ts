@@ -529,7 +529,6 @@ describe("DefaultExecutionOrchestrator — health monitor / circuit breaker book
   });
 });
 
-
 describe("DefaultExecutionOrchestrator — lifecycle integration", () => {
   it("records correlation and exactly one terminal success for a completed execution", async () => {
     const { ExecutionLifecycleRegistry } = await import("../src/execution-lifecycle.js");
@@ -556,9 +555,7 @@ describe("DefaultExecutionOrchestrator — lifecycle integration", () => {
         failingAdapter("groq", new GatewayError("CONTENT_FILTERED", "blocked", false)),
       ]),
     });
-    await expect(
-      orchestrator.execute(baseRequest({ requestId: "life-fail" })),
-    ).rejects.toSatisfy(
+    await expect(orchestrator.execute(baseRequest({ requestId: "life-fail" }))).rejects.toSatisfy(
       (error: unknown) => isGatewayError(error) && error.code === "CONTENT_FILTERED",
     );
     expect(lifecycle.get("life-fail")).toMatchObject({
