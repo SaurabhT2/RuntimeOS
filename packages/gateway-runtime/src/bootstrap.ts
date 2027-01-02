@@ -69,6 +69,7 @@ import {
 import { GroqAdapter } from "@ai-gateway/groq";
 import { NimAdapter } from "@ai-gateway/nvidia-nim";
 import { MistralAdapter } from "@ai-gateway/mistral";
+import { OllamaAdapter } from "@ai-gateway/ollama";
 import { DefaultCapabilityRegistry, SEED_CAPABILITIES } from "@ai-gateway/capability-registry";
 import { createSeededExecutionProfileRegistry } from "@ai-gateway/execution-profile-registry";
 import { createSeededRuntimeProfileRegistry } from "@ai-gateway/runtime-profiles";
@@ -134,6 +135,8 @@ export interface GatewayRuntimeConfig {
   };
   /** Explicit tenant-scoped embedding routes; clients cannot select provider or model. */
   embeddingRoutes?: EmbeddingRoute[];
+  enableOllamaEmbeddings?: boolean;
+  ollamaBaseUrl?: string;
   credentialFallbackPolicy?: CredentialFallbackPolicyConfig;
   credentialPriority: CredentialScope[];
   apiKeys: ApiKeyRecord[];
@@ -617,6 +620,7 @@ export async function bootstrap(
     new GroqAdapter(),
     new NimAdapter(),
     new MistralAdapter(),
+    ...(runtimeConfig.enableOllamaEmbeddings ? [new OllamaAdapter({ baseUrl: runtimeConfig.ollamaBaseUrl })] : []),
   ];
   const adapterRegistry = new InMemoryProviderAdapterRegistry(adapters);
   const embeddingExecutor = new EmbeddingExecutor(runtimeConfig.embeddingRoutes ?? [], credentialResolver, adapterRegistry, telemetry);

@@ -5,9 +5,9 @@ import { startTestDispatchServer, type TestDispatchServer } from "../../../src/t
 let server: TestDispatchServer | undefined;
 afterEach(async () => { await server?.close(); server = undefined; });
 
-function embeddingAdapter(dimensions = 3) {
+function embeddingAdapter(dimensions = 3, id = "groq") {
   return {
-    ...fakeAdapter({ id: "groq" }),
+    ...fakeAdapter({ id }),
     embed: async (request: { input: string[] }) => ({
       embeddings: request.input.map((_item, index) => Array.from({ length: dimensions }, (_v, i) => (index + i + 1) / 10)),
       dimensions,
@@ -37,6 +37,15 @@ describe("POST /v1/embeddings", () => {
     expect(body.data[0].embedding).toHaveLength(3);
   });
 
+  it("supports credential-free local Ollama embeddings when explicitly configured", async () => {
+    server = await startTestDispatchServer({ embeddingRoutes: [{ organizationId: "org-1", workspaceId: "ws-1", providerId: "ollama", modelId: "nomic-embed-text", expectedDimensions: 3, credentialMode: "none" }] }, { adapters: [embeddingAdapter(3, "ollama")] });
+    const response = await request("local embedding");
+    expect(response.status).toBe(200);
+    expect((await response.json()).model).toBe("nomic-embed-text");
+  });
+  it("rejects credential-free embedding routes for non-Ollama providers", async () => {
+    await expect(startTestDispatchServer({ embeddingRoutes: [{ organizationId: "org-1", providerId: "groq", modelId: "embed-v1", credentialMode: "none" }] }, { adapters: [embeddingAdapter()] })).rejects.toThrow(/restricted to the local Ollama adapter/);
+  });
   it("rejects unauthenticated requests before provider execution", async () => {
     server = await startTestDispatchServer({
       embeddingRoutes: [{ organizationId: "org-1", workspaceId: "ws-1", providerId: "groq", modelId: "embed-v1" }],

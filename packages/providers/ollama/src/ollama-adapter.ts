@@ -114,7 +114,6 @@ export class OllamaAdapter implements ProviderAdapter, EmbeddingProviderAdapter 
     this.pricing = options.pricing ?? DEFAULT_PRICING;
   }
   async embed(req: NormalizedEmbeddingRequest, cred: ScopedCredential, signal?: AbortSignal): Promise<NormalizedEmbeddingResult> {
-    assertCredential(cred);
     if (!req.input.length || req.input.some((item) => !item.trim())) throw createGatewayError("INVALID_SCHEMA", "Embedding input must contain non-empty text.");
     const abortContext = createProviderAbortContext(req.timeoutMs, signal);
     try {
