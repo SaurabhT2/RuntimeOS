@@ -30,6 +30,16 @@ import type { GatewayRuntimeConfig } from "@ai-gateway/gateway-runtime";
  * — not before.
  */
 
+const embeddingRouteListSchema = z.array(z.object({
+  organizationId: z.string().min(1),
+  workspaceId: z.string().min(1).optional(),
+  providerId: z.string().min(1),
+  modelId: z.string().min(1),
+  expectedDimensions: z.number().int().positive().optional(),
+  timeoutMs: z.number().int().positive().optional(),
+  credentialMode: z.enum(["managed", "none"]).optional(),
+}));
+
 const budgetPolicyListSchema = z.array(
   z.object({
     tenant: z.object({
@@ -353,6 +363,15 @@ export function loadVercelConfigFromEnv(
     throw new VercelAdapterConfigError('BUDGET_ENFORCEMENT_MODE must be "shadow" or "enforcing".');
   }
 
+  let embeddingRoutes: z.infer<typeof embeddingRouteListSchema> = [];
+  if (env.EMBEDDING_ROUTES_JSON) {
+    let raw: unknown;
+    try { raw = JSON.parse(env.EMBEDDING_ROUTES_JSON); }
+    catch { throw new VercelAdapterConfigError("EMBEDDING_ROUTES_JSON is not valid JSON."); }
+    const parsedRoutes = embeddingRouteListSchema.safeParse(raw);
+    if (!parsedRoutes.success) throw new VercelAdapterConfigError("EMBEDDING_ROUTES_JSON is invalid: " + parsedRoutes.error.message);
+    embeddingRoutes = parsedRoutes.data;
+  }
   return {
     configStore: {
       storage: configStoreStorage as "postgres" | "file" | "defaults",
@@ -396,6 +415,9 @@ export function loadVercelConfigFromEnv(
       includeTenantInKey: parseOptionalBool(env.CACHE_INCLUDE_TENANT),
     },
     enableStrategyLayer: parseOptionalBool(env.ENABLE_STRATEGY_LAYER, "ENABLE_STRATEGY_LAYER"),
+    embeddingRoutes,
+    enableOllamaEmbeddings: parseOptionalBool(env.ENABLE_OLLAMA_EMBEDDINGS, "ENABLE_OLLAMA_EMBEDDINGS"),
+    ollamaBaseUrl: env.OLLAMA_BASE_URL,
     budgetPolicies: budgetPoliciesParse.data,
     agentTaskAccessPolicies: agentTaskAccessPoliciesParse.data,
     ...(agentTaskPolicyVersion ? { agentTaskPolicyVersion } : {}),

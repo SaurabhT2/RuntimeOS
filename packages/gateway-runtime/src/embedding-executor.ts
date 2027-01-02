@@ -30,7 +30,8 @@ export class EmbeddingExecutor {
   }
   async execute(input: string[], tenant: { organizationId: string; workspaceId?: string; projectId?: string; userId?: string }, signal?: AbortSignal): Promise<EmbeddingExecutionResult> {
     if (!input.length || input.length > 256 || input.some(item => typeof item !== "string" || !item.trim() || item.length > 32000)) throw new GatewayError("INVALID_SCHEMA", "Embedding input must contain 1–256 non-empty strings of at most 32000 characters.", false);
-    const route = this.routes.find(candidate => candidate.organizationId === tenant.organizationId && candidate.workspaceId === tenant.workspaceId);
+    const route = this.routes.find(candidate => candidate.organizationId === tenant.organizationId && candidate.workspaceId === tenant.workspaceId) ??
+      this.routes.find(candidate => candidate.organizationId === tenant.organizationId && candidate.workspaceId === undefined);
     if (!route) throw new GatewayError("MODEL_SELECTION_REJECTED", "No embedding model is configured for the authenticated tenant scope.", false);
     const adapter = this.adapters.resolve(route.providerId) as unknown as EmbeddingProviderAdapter;
     if (typeof adapter.embed !== "function") throw new GatewayError("SERVICE_UNAVAILABLE", "The configured provider does not implement the embedding capability.", true);

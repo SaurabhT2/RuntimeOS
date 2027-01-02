@@ -58,6 +58,16 @@ export interface GatewayServerConfig extends GatewayRuntimeConfig {
   };
 }
 
+const embeddingRouteListSchema = z.array(z.object({
+  organizationId: z.string().min(1),
+  workspaceId: z.string().min(1).optional(),
+  providerId: z.string().min(1),
+  modelId: z.string().min(1),
+  expectedDimensions: z.number().int().positive().optional(),
+  timeoutMs: z.number().int().positive().optional(),
+  credentialMode: z.enum(["managed", "none"]).optional(),
+}));
+
 const budgetPolicyListSchema = z.array(
   z.object({
     tenant: z.object({
@@ -505,6 +515,15 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
     throw new GatewayServerConfigError('BUDGET_ENFORCEMENT_MODE must be "shadow" or "enforcing".');
   }
 
+  let embeddingRoutes: z.infer<typeof embeddingRouteListSchema> = [];
+  if (env.EMBEDDING_ROUTES_JSON) {
+    let raw: unknown;
+    try { raw = JSON.parse(env.EMBEDDING_ROUTES_JSON); }
+    catch { throw new GatewayServerConfigError("EMBEDDING_ROUTES_JSON is not valid JSON."); }
+    const parsedRoutes = embeddingRouteListSchema.safeParse(raw);
+    if (!parsedRoutes.success) throw new GatewayServerConfigError("EMBEDDING_ROUTES_JSON is invalid: " + parsedRoutes.error.message);
+    embeddingRoutes = parsedRoutes.data;
+  }
   return {
     modelAccessPolicies: modelAccessPolicies.data,
     requireModelAccessPolicy: identityStoreStorage === "postgres",
@@ -557,6 +576,9 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
       includeTenantInKey: parseOptionalBool(env.CACHE_INCLUDE_TENANT),
     },
     enableStrategyLayer: parseOptionalBool(env.ENABLE_STRATEGY_LAYER, "ENABLE_STRATEGY_LAYER"),
+    embeddingRoutes,
+    enableOllamaEmbeddings: parseOptionalBool(env.ENABLE_OLLAMA_EMBEDDINGS, "ENABLE_OLLAMA_EMBEDDINGS"),
+    ollamaBaseUrl: env.OLLAMA_BASE_URL,
     budgetPolicies: budgetPoliciesParse.data,
     agentTaskAccessPolicies: agentTaskAccessPoliciesParse.data,
     ...(agentTaskPolicyVersion ? { agentTaskPolicyVersion } : {}),
