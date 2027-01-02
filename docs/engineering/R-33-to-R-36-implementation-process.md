@@ -102,12 +102,12 @@ No planner-supplied capability list may be treated as an authorization grant. Th
 
 ### Follow-up release evidence
 
-| Release | Implementation commit | CI run | Release-specific evidence | Status |
-| --- | --- | --- | --- | --- |
-| R-33 | Pending this follow-up commit | Pending | HTTP route and OpenAPI contract tests are now present; exact-SHA CI is required | Awaiting CI |
-| R-34 | — | — | Container/deployment and rollback smoke evidence not yet recorded | In progress |
-| R-35 | Existing pipeline implementation | — | Conditional-step acceptance not yet demonstrated | In progress |
-| R-36 | Existing registry/plan/scheduler foundations | — | Live bounded task executor and lifecycle not yet demonstrated | In progress |
+| Release | Implementation commit                        | CI run  | Release-specific evidence                                                       | Status      |
+| ------- | -------------------------------------------- | ------- | ------------------------------------------------------------------------------- | ----------- |
+| R-33    | Pending this follow-up commit                | Pending | HTTP route and OpenAPI contract tests are now present; exact-SHA CI is required | Awaiting CI |
+| R-34    | —                                            | —       | Container/deployment and rollback smoke evidence not yet recorded               | In progress |
+| R-35    | Existing pipeline implementation             | —       | Conditional-step acceptance not yet demonstrated                                | In progress |
+| R-36    | Existing registry/plan/scheduler foundations | —       | Live bounded task executor and lifecycle not yet demonstrated                   | In progress |
 
 ## 7. Next agent instructions
 

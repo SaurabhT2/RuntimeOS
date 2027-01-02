@@ -93,7 +93,9 @@ describe("R-33 OpenAPI contract", () => {
 
     for (const path of protectedPaths) {
       const section = spec.split(`  ${path}\n`)[1]?.split(/\n  \/[^\n]+:\n/)[0] ?? "";
-      expect(section, `${path} must declare API-key security`).toContain("security: [{ ApiKeyAuth: [] }]");
+      expect(section, `${path} must declare API-key security`).toContain(
+        "security: [{ ApiKeyAuth: [] }]",
+      );
     }
   });
 });
