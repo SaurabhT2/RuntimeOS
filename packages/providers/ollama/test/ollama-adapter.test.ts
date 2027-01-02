@@ -28,15 +28,23 @@ describe("OllamaAdapter", () => {
       cred,
     );
     expect(url).toBe("http://127.0.0.1:11434/api/embed");
-    expect(body).toEqual({ model: "nomic-embed-text", input: ["meeting", "question"], truncate: false });
+    expect(body).toEqual({
+      model: "nomic-embed-text",
+      input: ["meeting", "question"],
+      truncate: false,
+    });
     expect(result).toEqual({ embeddings: [[0.1, 0.2], [0.3, 0.4]], dimensions: 2 });
   });
   it("rejects malformed embedding vectors", async () => {
     const adapter = new OllamaAdapter({
-      fetchImpl: (async () => json({ embeddings: [[0.1, 0.2], [0.2, "not-a-number"]] })) as typeof fetch,
+      fetchImpl: (async () =>
+        json({ embeddings: [[0.1, 0.2], [0.2, "not-a-number"]] })) as typeof fetch,
     });
     await expect(
-      adapter.embed({ modelId: "nomic-embed-text", input: ["one", "two"], timeoutMs: 1000 }, cred),
+      adapter.embed(
+        { modelId: "nomic-embed-text", input: ["one", "two"], timeoutMs: 1000 },
+        cred,
+      ),
     ).rejects.toSatisfy((e: unknown) => isGatewayError(e) && e.code === "INVALID_SCHEMA");
   });
 

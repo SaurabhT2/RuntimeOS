@@ -1,5 +1,9 @@
 import { isGatewayError, type ExecuteResponse, type ToolCall } from "@ai-gateway/core-contracts";
-import type { EmbeddingProviderAdapter, NormalizedEmbeddingRequest, NormalizedEmbeddingResult } from "@ai-gateway/provider-sdk";
+import type {
+  EmbeddingProviderAdapter,
+  NormalizedEmbeddingRequest,
+  NormalizedEmbeddingResult,
+} from "@ai-gateway/provider-sdk";
 import {
   createGatewayError,
   createProviderAbortContext,
@@ -113,32 +117,62 @@ export class OllamaAdapter implements ProviderAdapter, EmbeddingProviderAdapter 
     this.capabilities = { ...DEFAULT_CAPABILITIES, ...options.capabilities };
     this.pricing = options.pricing ?? DEFAULT_PRICING;
   }
-  async embed(req: NormalizedEmbeddingRequest, cred: ScopedCredential, signal?: AbortSignal): Promise<NormalizedEmbeddingResult> {
-    if (!req.input.length || req.input.some((item) => !item.trim())) throw createGatewayError("INVALID_SCHEMA", "Embedding input must contain non-empty text.");
+  async embed(
+    req: NormalizedEmbeddingRequest,
+    cred: ScopedCredential,
+    signal?: AbortSignal,
+  ): Promise<NormalizedEmbeddingResult> {
+    if (!req.input.length || req.input.some((item) => !item.trim())) {
+      throw createGatewayError("INVALID_SCHEMA", "Embedding input must contain non-empty text.");
+    }
     const abortContext = createProviderAbortContext(req.timeoutMs, signal);
     try {
-      const response = await this.fetchImpl(this.baseUrl + "/api/embed", { method: "POST", headers: this.headers(cred), body: JSON.stringify({ model: req.modelId, input: req.input, truncate: false }), signal: abortContext.signal });
+      const response = await this.fetchImpl(`${this.baseUrl}/api/embed`, {
+        method: "POST",
+        headers: this.headers(cred),
+        body: JSON.stringify({ model: req.modelId, input: req.input, truncate: false }),
+        signal: abortContext.signal,
+      });
       if (!response.ok) throw mapHttpError(response.status, await response.text());
-      const payload = await response.json() as { embeddings?: unknown; error?: string };
+      const payload = (await response.json()) as { embeddings?: unknown; error?: string };
       if (payload.error) throw createGatewayError("INTERNAL_ERROR", payload.error);
-      if (!Array.isArray(payload.embeddings) || payload.embeddings.length !== req.input.length) throw createGatewayError("INVALID_SCHEMA", "Ollama returned an unexpected embedding batch.");
+      if (!Array.isArray(payload.embeddings) || payload.embeddings.length !== req.input.length) {
+        throw createGatewayError("INVALID_SCHEMA", "Ollama returned an unexpected embedding batch.");
+      }
       const vectors: number[][] = [];
       let dimensions: number | undefined;
       for (const vector of payload.embeddings) {
-        if (!Array.isArray(vector) || vector.length === 0) throw createGatewayError("INVALID_SCHEMA", "Ollama returned an invalid embedding vector.");
+        if (!Array.isArray(vector) || vector.length === 0) {
+          throw createGatewayError("INVALID_SCHEMA", "Ollama returned an invalid embedding vector.");
+        }
         const values = vector.map(Number);
-        if (!values.every(Number.isFinite)) throw createGatewayError("INVALID_SCHEMA", "Ollama returned a non-finite embedding value.");
-        if (dimensions !== undefined && values.length !== dimensions) throw createGatewayError("INVALID_SCHEMA", "Ollama returned inconsistent embedding dimensions.");
-        dimensions = values.length; vectors.push(values);
+        if (!values.every(Number.isFinite)) {
+          throw createGatewayError("INVALID_SCHEMA", "Ollama returned a non-finite embedding value.");
+        }
+        if (dimensions !== undefined && values.length !== dimensions) {
+          throw createGatewayError("INVALID_SCHEMA", "Ollama returned inconsistent embedding dimensions.");
+        }
+        dimensions = values.length;
+        vectors.push(values);
       }
       return { embeddings: vectors, dimensions: dimensions! };
     } catch (error) {
-      if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
-      if (abortContext.timedOut() || isAbortError(error)) throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
+      if (abortContext.cancelled()) {
+        throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+      }
+      if (abortContext.timedOut() || isAbortError(error)) {
+        throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
+      }
       if (isGatewayError(error)) throw error;
-      throw createGatewayError("INTERNAL_ERROR", "Ollama embedding request failed: " + errorMessage(error));
-    } finally { abortContext.cleanup(); }
+      throw createGatewayError(
+        "INTERNAL_ERROR",
+        `Ollama embedding request failed: ${errorMessage(error)}`,
+      );
+    } finally {
+      abortContext.cleanup();
+    }
   }
+
   async invoke(
     req: NormalizedInvocation,
     cred: ScopedCredential,
