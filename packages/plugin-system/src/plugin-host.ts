@@ -65,8 +65,7 @@ export class PluginHost {
   private readonly plugins = new Map<string, PluginRecord>();
   private readonly onPluginError: (err: PluginExecutionError) => void;
   private readonly permissionGrants:
-    | Readonly<Record<string, readonly PluginPermission[]>>
-    | undefined;
+    Readonly<Record<string, readonly PluginPermission[]>> | undefined;
 
   constructor(options: PluginHostOptions = {}) {
     this.onPluginError = options.onPluginError ?? (() => undefined);
