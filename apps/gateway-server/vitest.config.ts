@@ -26,6 +26,7 @@ export default mergeConfig(
           "src/manage-runtime-config.ts",
           "src/migrate-runtime-config.ts",
           "src/migrate-budget-ledger.ts",
+          "src/migrate-agent-runs.ts",
         ],
       },
     },
