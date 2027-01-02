@@ -103,7 +103,8 @@ No planner-supplied capability list may be treated as an authorization grant. Th
 - Run #465 / ID `53304004478` reproduced the same test-file formatting failure after the first attempted correction.
 - Run #466 / ID `53304346077` checked commit `a1e8bc07eca3157c4ce7c6079e89f1527594438a` and failed the format gate on `operational.test.ts` only. PostgreSQL and Redis initialized healthy; build, migrations, dependency graph, lint, typecheck and tests were skipped.
 - Run #467 / ID `53304589196` checked commit `8d72d529b4ac6f9a946efd2fe236f1a3a41064de` and again failed the format gate on `operational.test.ts` only. The actual remaining mismatch was two single-quoted assertion strings, contrary to the repository Prettier setting `singleQuote: false`. The evidence-ledger document was not flagged; the earlier statement that it was also unformatted was incorrect.
-- The corrective change replaces those two strings with double-quoted strings. No test assertions or runtime behaviour are weakened. The next exact-SHA CI run must prove the format gate and then execute the complete validation sequence.
+- Run #468 / ID `53304843838` checked commit `59a293a4dda9a5d0553101e328bce73018ebfbf6`. Format, build, all database migrations, Vault Transit setup and dependency graph checks passed. Lint then failed at `operational.test.ts:96:39` with ESLint `no-regex-spaces`: the route-section regex contained two literal spaces. Typecheck and tests were skipped because lint failed.
+- The next correction replaces the two literal spaces in that regex with the explicit quantifier ` {2}`. This preserves the test's route-section matching semantics and addresses the exact ESLint diagnostic; no assertion is disabled or weakened. A new exact-SHA Actions run must still complete typecheck and tests before R-33 can be called CI-validated.
 
 ### Follow-up release evidence
 
