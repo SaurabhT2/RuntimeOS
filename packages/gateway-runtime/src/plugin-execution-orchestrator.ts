@@ -1,5 +1,6 @@
-import type { ExecuteRequest, ExecuteResponse, StreamChunk } from "@ai-gateway/core-contracts";
-import type { ExecutionOrchestrator, PolicyAuthorizationContext } from "@ai-gateway/orchestrator";
+import { GatewayError, type ExecuteRequest, type ExecuteResponse, type StreamChunk } from "@ai-gateway/core-contracts";
+import type { ExecutionOrchestrator } from "@ai-gateway/orchestrator";
+import type { PolicyAuthorizationContext } from "@ai-gateway/policy-engine";
 import type { PluginHost } from "@ai-gateway/plugin-system";
 
 /** Decorates the shared orchestrator with governed plugin hooks. Streaming remains pass-through because the frozen plugin contract has no stream hook. */
@@ -15,7 +16,7 @@ export class PluginExecutionOrchestrator implements ExecutionOrchestrator {
       transformed.tenant.applicationId !== identity.applicationId ||
       transformed.tenant.userId !== identity.userId ||
       transformed.requestId !== identity.requestId || transformed.correlationId !== identity.correlationId) {
-      throw new Error("Plugin attempted to modify immutable execution identity or tenant scope.");
+      throw new GatewayError("FORBIDDEN", "Plugin attempted to modify immutable execution identity or tenant scope.", false, { reason: "plugin_identity_mutation" });
     }
     const response = await this.inner.execute(transformed, authorization, signal);
     return this.plugins.runOnResponse(response);
