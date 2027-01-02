@@ -91,7 +91,7 @@ import { DefaultPipelineOrchestrator } from "@ai-gateway/pipeline-orchestrator";
 import { AgentExecutionRuntime, AgentExecutionRuntimeError, StaticAgentTaskAuthorizer, type AgentTaskAccessRule, type AgentTaskAuthorizer } from "@ai-gateway/agent-runtime";
 import { BUILT_IN_AGENTS, InMemoryAgentRegistry } from "@ai-gateway/agent-registry";
 import type { AgentTaskExecutor, AgentTaskResult } from "@ai-gateway/agent-runtime";
-import { InMemoryToolRegistry, ToolInvocationRuntime, type ToolInvocationAuthorizer, type ToolAuditSink } from "@ai-gateway/tool-runtime";
+import { InMemoryToolRegistry, ToolInvocationRuntime, type ToolInvocationAuthorizer, type ToolAuditSink, type ToolAuditEvent } from "@ai-gateway/tool-runtime";
 
 /**
  * The RuntimeOS composition root — architecture §6.4's "the only place in
@@ -735,9 +735,9 @@ export async function bootstrap(
           );
         });
   const toolRegistry = overrides.toolRegistry ?? new InMemoryToolRegistry();
-  const toolAuditEvents: import("@ai-gateway/tool-runtime").ToolAuditEvent[] = [];
+  const toolAuditEvents: ToolAuditEvent[] = [];
   const toolAuditSink = overrides.toolAuditSink ?? {
-    append: async (event: import("@ai-gateway/tool-runtime").ToolAuditEvent) => { toolAuditEvents.push(event); },
+    append: async (event: ToolAuditEvent) => { toolAuditEvents.push(event); },
   };
   const toolInvocationAuthorizer: ToolInvocationAuthorizer = overrides.toolInvocationAuthorizer ??
     (async () => ({ allowed: false, policyVersion: "default-deny", reasonCode: "CONTROL_PLANE_AUTHORIZER_UNAVAILABLE" }));
