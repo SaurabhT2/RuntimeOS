@@ -372,6 +372,51 @@ describe("loadServerConfigFromEnv", () => {
       }),
     ).toThrow(/must decode to exactly 32 bytes/);
   });
+  it("loads tenant-scoped embedding routes and opt-in local Ollama configuration", () => {
+    const config = loadServerConfigFromEnv({
+      ...VALID_ENV,
+      EMBEDDING_ROUTES_JSON: JSON.stringify([
+        {
+          organizationId: "org-1",
+          workspaceId: "ws-1",
+          providerId: "ollama",
+          modelId: "nomic-embed-text",
+          expectedDimensions: 768,
+          credentialMode: "none",
+        },
+      ]),
+      ENABLE_OLLAMA_EMBEDDINGS: "true",
+      OLLAMA_BASE_URL: "http://ollama:11434",
+    });
+    expect(config.embeddingRoutes).toEqual([
+      {
+        organizationId: "org-1",
+        workspaceId: "ws-1",
+        providerId: "ollama",
+        modelId: "nomic-embed-text",
+        expectedDimensions: 768,
+        credentialMode: "none",
+      },
+    ]);
+    expect(config.enableOllamaEmbeddings).toBe(true);
+    expect(config.ollamaBaseUrl).toBe("http://ollama:11434");
+  });
+
+  it("rejects malformed embedding route configuration", () => {
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        EMBEDDING_ROUTES_JSON: JSON.stringify([{ organizationId: "org-1", providerId: "ollama" }]),
+      }),
+    ).toThrow(/EMBEDDING_ROUTES_JSON is invalid/);
+    expect(() =>
+      loadServerConfigFromEnv({
+        ...VALID_ENV,
+        ENABLE_OLLAMA_EMBEDDINGS: "yes",
+      }),
+    ).toThrow(/ENABLE_OLLAMA_EMBEDDINGS must be/);
+  });
+
 });
 
 describe("R-19 model access policy configuration", () => {

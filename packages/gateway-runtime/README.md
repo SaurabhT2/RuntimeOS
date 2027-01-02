@@ -1,8 +1,8 @@
 # @ai-gateway/gateway-runtime
 
 The shared RuntimeOS composition layer: `bootstrap()`, `GatewayApp`, the
-router, the three route handlers (`handleExecute`, `handleExecuteStream`,
-`handleHealth`), request parsing, validation, and response-shaping. Every
+router, the four route handlers (`handleExecute`, `handleExecuteStream`,
+`handleEmbeddings`, `handleHealth`), request parsing, validation, and response-shaping. Every
 hosting-specific composition root in this repository — `apps/
 gateway-server` (Node/container) and `apps/vercel-adapter` (Vercel) —
 depends on this package and calls the same functions; neither defines its
@@ -28,7 +28,7 @@ res, path)` — the route table and per-request dispatch, method+path
   plumbing the route handlers are built from; exported individually in
   case a future hosting layer needs to recombine them differently (none do
   today — both current apps use `dispatchGatewayRequest` as-is).
-- `handleExecute`, `handleExecuteStream`, `handleHealth` — the three route
+- `handleExecute`, `handleExecuteStream`, `handleEmbeddings`, `handleHealth` — the four route
   handlers, each `(req: IncomingMessage, res: ServerResponse, app:
 GatewayApp) => Promise<void>`.
 
@@ -194,3 +194,35 @@ migration has not been applied. Run `pnpm --filter @ai-gateway/gateway-server
 migrate:agent-runs` once against the shared database. Without PostgreSQL, the
 agent run store is not configured and resume is unavailable; hosts may inject
 an `AgentRunStore` through `bootstrap()` for other durable backends.
+
+## Governed embeddings (R-40)
+
+The shared router exposes `POST /v1/embeddings`. The request accepts an
+`input` string or batch plus the caller's tenant assertion. It intentionally
+does not accept a model or provider field: server-side `EMBEDDING_ROUTES_JSON`
+selects the embedding model for the authenticated organization/workspace.
+
+Example local Ollama configuration:
+
+```json
+[
+  {
+    "organizationId": "org-1",
+    "workspaceId": "ws-1",
+    "providerId": "ollama",
+    "modelId": "nomic-embed-text",
+    "expectedDimensions": 768,
+    "credentialMode": "none"
+  }
+]
+```
+
+Set `EMBEDDING_ROUTES_JSON` to that JSON, `ENABLE_OLLAMA_EMBEDDINGS=true`,
+and `OLLAMA_BASE_URL` to the Ollama endpoint reachable from the gateway
+(for example, `http://ollama:11434` in a container network). The credential-
+free mode is accepted only for the local Ollama provider. Managed providers
+use RuntimeOS's normal tenant-scoped credential resolver.
+
+Set `expectedDimensions` to the vector-index dimension. RuntimeOS rejects
+mismatches; model changes require a deliberate application-level re-embedding
+migration. No silent provider fallback is performed.
