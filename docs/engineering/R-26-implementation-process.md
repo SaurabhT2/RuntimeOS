@@ -60,6 +60,13 @@ All cancellation tests use injected fetch implementations and deterministic sign
 
 The tests prove that caller cancellation reaches the injected HTTP transport and that the transport abort is observed. They do not prove that a provider has stopped server-side computation after a client disconnect. The optional signal is available to direct adapter consumers; adding end-to-end request-signal plumbing to every gateway transport is a separate integration concern.
 
-## Publication
+## Publication and hosted verification
 
-Local validation is complete. GitHub publication and hosted CI evidence must be recorded here after the commit is visible on main; do not treat local tests as hosted CI evidence.
+- Main commit: 419b9b915ab84a1a003103160746f27083d06a7a
+- GitHub Actions CI run 53224949555: success.
+- Hosted gates passed: format, build, migrations, dependency graph, lint,
+  typecheck, full coverage tests, live Vault Transit integration, and coverage
+  upload.
+- Vercel automatic redeployment checks later reported a build-rate-limit
+  failure. No manual production deployment was initiated; this is separate
+  from the successful GitHub Actions verification.
