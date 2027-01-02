@@ -22,8 +22,7 @@ const pipelineConditionWireSchema = z
       .max(8)
       .refine(
         (path) =>
-          path[0] === "output" &&
-          ((path[1] === "text" && path.length === 2) || path[1] === "json"),
+          path[0] === "output" && ((path[1] === "text" && path.length === 2) || path[1] === "json"),
         "condition path must start at output.text or output.json",
       ),
     operator: z.enum(["exists", "equals", "not_equals", "contains"]),
@@ -118,7 +117,9 @@ export function validatePipelineRequest(body: unknown): ExecutionPipeline {
   const priorStepIds = new Set<string>();
   for (const step of parsed.data.steps) {
     if (step.inputFrom && !priorStepIds.has(step.inputFrom)) {
-      const referenceType = stepIds.has(step.inputFrom) ? "does not precede this step" : "is unknown";
+      const referenceType = stepIds.has(step.inputFrom)
+        ? "does not precede this step"
+        : "is unknown";
       throw new GatewayError(
         "INVALID_SCHEMA",
         `Step "${step.id}"'s inputFrom ("${step.inputFrom}") ${referenceType}.`,

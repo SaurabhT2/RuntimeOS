@@ -323,7 +323,6 @@ describe("DefaultPipelineOrchestrator — cancellation", () => {
   });
 });
 
-
 describe("DefaultPipelineOrchestrator — conditional execution and per-step governance", () => {
   it("evaluates output conditions sequentially, skips false branches, and runs matching branches", async () => {
     const orchestrator = fakeOrchestrator({
@@ -451,5 +450,78 @@ describe("DefaultPipelineOrchestrator — conditional execution and per-step gov
     );
 
     expect(orchestrator.authorizations).toEqual([authorization, authorization]);
+  });
+});
+
+
+describe("DefaultPipelineOrchestrator — all conditional operators", () => {
+  it("evaluates exists, not_equals, string contains, and rejects contains on scalar values", async () => {
+    const orchestrator = fakeOrchestrator({
+      summarization: fakeResponse({
+        output: { text: "contains a marker", json: { approved: true } },
+      }),
+      entity_extraction: fakeResponse(),
+    });
+    const result = await new DefaultPipelineOrchestrator({ orchestrator }).executePipeline(
+      pipeline({
+        steps: [
+          {
+            id: "source",
+            task: "summarization",
+            buildInput: () => ({ input: { text: "source" } }),
+          },
+          {
+            id: "exists",
+            task: "entity_extraction",
+            when: {
+              sourceStepId: "source",
+              path: ["output", "text"],
+              operator: "exists",
+            },
+            buildInput: () => ({ input: { text: "exists" } }),
+          },
+          {
+            id: "not-equals",
+            task: "entity_extraction",
+            when: {
+              sourceStepId: "source",
+              path: ["output", "text"],
+              operator: "not_equals",
+              value: "different",
+            },
+            buildInput: () => ({ input: { text: "not equals" } }),
+          },
+          {
+            id: "string-contains",
+            task: "entity_extraction",
+            when: {
+              sourceStepId: "source",
+              path: ["output", "text"],
+              operator: "contains",
+              value: "marker",
+            },
+            buildInput: () => ({ input: { text: "contains" } }),
+          },
+          {
+            id: "scalar-contains",
+            task: "entity_extraction",
+            when: {
+              sourceStepId: "source",
+              path: ["output", "json", "approved"],
+              operator: "contains",
+              value: true,
+            },
+            buildInput: () => ({ input: { text: "must not run" } }),
+          },
+        ],
+      }),
+    );
+
+    expect(result.completed).toBe(true);
+    expect(result.stepResults["scalar-contains"]).toMatchObject({
+      status: "skipped",
+      reason: "condition_not_met",
+    });
+    expect(orchestrator.calls).toHaveLength(4);
   });
 });

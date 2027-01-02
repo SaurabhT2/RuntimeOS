@@ -158,7 +158,6 @@ describe("validatePipelineRequest", () => {
   });
 });
 
-
 describe("validatePipelineRequest — conditional branch contracts", () => {
   it("accepts a condition over a prior step's JSON output", () => {
     const result = validatePipelineRequest(
