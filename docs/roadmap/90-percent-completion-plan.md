@@ -593,9 +593,38 @@ Therefore:
 - **R-01–R-26 validation:** 2,575 / 26 = **99.0%** (2,575 / 26 = 99.038%).
 - **90% target comparison for this cohort:** implementation is 10.0 percentage points above 90%; validation is 9.0 percentage points above 90%.
 
-These are unweighted means for the explicitly reconciled 26-requirement cohort only. They are **not** the full R-01–R-41 programme score and must not be presented as overall RuntimeOS maturity. The earlier full-programme figures (61.6% implementation / 53.7% validation) are now historical and cannot be accurately updated from the available register because it does not expose the prior numeric row scores for R-22–R-26 or the current numeric row scores for R-27–R-41. The historical totals cannot be adjusted by simply adding 500 percentage points: that would double-count the previous contributions of R-22–R-26.
+These are unweighted means for the explicitly reconciled 26-requirement cohort. The prior row-level register also contains the superseded R-22–R-26 scores, and the R-27–R-41 row scores remain recorded in the preceding audit table. The full-programme mean can therefore be recalculated without guessing.
 
-**Full-programme scoring gap:** recover or establish explicit implementation and validation percentages for R-27–R-41, and the superseded prior scores for R-22–R-26 if a like-for-like delta is required. Until that is done, report the R-01–R-26 cohort score above and mark the R-01–R-41 aggregate **AUDIT_REQUIRED / NOT RECALCULATED**. Do not infer missing scores from CI success alone.
+#### R-22–R-26 score movement
+
+| Requirement | Previous implementation | Previous validation | Current implementation | Current validation |
+|---|---:|---:|---:|---:|
+| R-22 | 50% | 25% | 100% | 100% |
+| R-23 | 50% | 25% | 100% | 100% |
+| R-24 | 25% | 25% | 100% | 100% |
+| R-25 | 0% | 0% | 100% | 100% |
+| R-26 | 100% | 100% | 100% | 100% |
+| **Five-row total** | **225** | **175** | **500** | **500** |
+| **Increase** | **+275** | **+325** |  |  |
+
+R-26 was already scored 100%/100% in the prior register. The increase is from R-22 through R-25.
+
+#### Corrected full-programme arithmetic
+
+The current row-level register is assembled from the R-01–R-21 table in section 9.11, the unchanged R-27–R-41 rows in the preceding audit table, and the current R-22–R-26 rows above.
+
+- R-01–R-26 subtotal: **2,600 implementation points / 2,575 validation points**.
+- R-27–R-39 subtotal: **525 implementation points / 275 validation points**.
+- R-40–R-41 subtotal: **0 / 0**.
+- **R-01–R-41 implementation:** (2,600 + 525) / 41 = **76.2%** (3,125 / 41).
+- **R-01–R-41 validation:** (2,575 + 275) / 41 = **69.5%** (2,850 / 41).
+- **R-01–R-39 platform core:** 3,125 / 39 = **80.1% implementation**; 2,850 / 39 = **73.1% validation**.
+
+The previously published 61.6% / 53.7% aggregate (2,525 / 2,200) was stale and inconsistent with the then-current item rows: it omitted 250 implementation and 250 validation points from the R-14–R-18 upgrades, and 75 points from each measure for the R-21 upgrade. It is retained only as a historical published figure, not a valid like-for-like current baseline.
+
+For an apples-to-apples comparison immediately before the R-22–R-26 upgrades, using the current R-01–R-21 scores and unchanged R-27–R-41 rows, the full-programme totals were 2,850 / 41 = **69.5% implementation** and 2,525 / 41 = **61.6% validation**. Completing R-22–R-26 therefore increased the full-programme score by **6.7 percentage points in implementation** (275 / 41) and **7.9 percentage points in validation** (325 / 41).
+
+**Distance to the 90% target for the full R-01–R-41 programme:** implementation is **13.8 percentage points below** target; validation is **20.5 percentage points below** target. These are unweighted register means, not weighted programme maturity. The original roadmap's weighted maturity score remains undefined; no weighted headline should be claimed until weights are agreed and frozen.
 
 #### Evidence boundaries
 
