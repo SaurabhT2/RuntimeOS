@@ -1,6 +1,7 @@
 import { GatewayError } from "@ai-gateway/core-contracts";
 import type { CredentialResolver } from "@ai-gateway/credential-resolver";
 import type { InMemoryProviderAdapterRegistry } from "@ai-gateway/orchestrator";
+import type { CapabilityAccessPolicyProvider, PolicyAuthorizationContext } from "@ai-gateway/policy-engine";
 import type { EmbeddingProviderAdapter, NormalizedEmbeddingRequest, NormalizedEmbeddingResult } from "@ai-gateway/provider-sdk";
 import type { Telemetry } from "@ai-gateway/telemetry";
 
@@ -17,7 +18,8 @@ export interface EmbeddingExecutionResult extends NormalizedEmbeddingResult { pr
 
 export class EmbeddingExecutor {
   constructor(private readonly routes: readonly EmbeddingRoute[], private readonly credentials: CredentialResolver,
-    private readonly adapters: InMemoryProviderAdapterRegistry, private readonly telemetry: Telemetry) {
+    private readonly adapters: InMemoryProviderAdapterRegistry, private readonly telemetry: Telemetry,
+    private readonly capabilityPolicy?: CapabilityAccessPolicyProvider, private readonly requireCapabilityPolicy = false) {
     const keys = new Set<string>();
     for (const route of routes) {
       if (!route.organizationId.trim() || !route.providerId.trim() || !route.modelId.trim()) throw new Error("Embedding routes require organizationId, providerId and modelId.");
@@ -28,7 +30,9 @@ export class EmbeddingExecutor {
       keys.add(key);
     }
   }
-  async execute(input: string[], tenant: { organizationId: string; workspaceId?: string; projectId?: string; userId?: string }, signal?: AbortSignal): Promise<EmbeddingExecutionResult> {
+  async execute(input: string[], tenant: { organizationId: string; workspaceId?: string; projectId?: string; userId?: string }, authorization: PolicyAuthorizationContext, signal?: AbortSignal): Promise<EmbeddingExecutionResult> {
+    if (this.requireCapabilityPolicy && !this.capabilityPolicy) throw new GatewayError("FORBIDDEN", "Embedding capability policy is unavailable.", false);
+    if (this.capabilityPolicy && !this.capabilityPolicy.areCapabilitiesAllowed({ principalId: authorization.principalId, principalType: authorization.principalType, role: authorization.role, tenant: authorization.tenant }, { capabilities: ["embeddings"] })) throw new GatewayError("FORBIDDEN", "The authenticated principal is not authorized to use embeddings.", false, { action: "capability.use", capability: "embeddings" });
     if (!input.length || input.length > 256 || input.some(item => typeof item !== "string" || !item.trim() || item.length > 32000)) throw new GatewayError("INVALID_SCHEMA", "Embedding input must contain 1–256 non-empty strings of at most 32000 characters.", false);
     const route = this.routes.find(candidate => candidate.organizationId === tenant.organizationId && candidate.workspaceId === tenant.workspaceId) ??
       this.routes.find(candidate => candidate.organizationId === tenant.organizationId && candidate.workspaceId === undefined);

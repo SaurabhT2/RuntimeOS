@@ -4,6 +4,7 @@ import { GatewayError } from "@ai-gateway/core-contracts";
 import { resolveAuthenticatedTenant } from "@ai-gateway/middleware";
 import type { GatewayApp } from "../../bootstrap.js";
 import { extractApiKey } from "../auth-header.js";
+import { toPolicyAuthorizationContext } from "../../policy-authorization.js";
 import { readJsonBody } from "../read-body.js";
 import { sendError, sendJson } from "../respond.js";
 
@@ -21,7 +22,7 @@ export async function handleEmbeddings(req: IncomingMessage, res: ServerResponse
     app.auth.authorizeExecution(auth, tenant);
     await app.rateLimit.checkOrThrow(tenant);
     const input = typeof parsed.data.input === "string" ? [parsed.data.input] : parsed.data.input;
-    const result = await app.embeddingExecutor.execute(input, tenant);
+    const result = await app.embeddingExecutor.execute(input, tenant, toPolicyAuthorizationContext(auth, tenant));
     sendJson(res, 200, { object: "list", model: result.modelId, providerId: result.providerId, dimensions: result.dimensions, data: result.embeddings.map((embedding, index) => ({ object: "embedding", index, embedding })) });
     app.telemetry.recordMetric("gateway.embeddings.request", 1, { providerId: result.providerId });
   } catch (error) { sendError(res, error); }

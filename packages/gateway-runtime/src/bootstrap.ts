@@ -47,6 +47,7 @@ import {
   StaticModelAccessPolicyProvider,
   StaticCapabilityAccessPolicyProvider,
   type CapabilityAccessRule,
+  type CapabilityAccessPolicyProvider,
   type ModelAccessRule,
   type PolicyEngine,
 } from "@ai-gateway/policy-engine";
@@ -450,6 +451,10 @@ export async function bootstrap(
   const capabilityRegistry = new DefaultCapabilityRegistry({ seed: SEED_CAPABILITIES });
 
   // --- Policy Engine ---------------------------------------------------------
+  const capabilityAccessPolicyProvider: CapabilityAccessPolicyProvider | undefined = runtimeConfig.capabilityAccessPolicies?.length
+    ? new StaticCapabilityAccessPolicyProvider(runtimeConfig.capabilityAccessPolicies)
+    : undefined;
+
   const policyEngine = new DefaultPolicyEngine({
     modelRegistry,
     healthMonitor,
@@ -459,9 +464,7 @@ export async function bootstrap(
       ? new StaticModelAccessPolicyProvider(runtimeConfig.modelAccessPolicies)
       : undefined,
     requireModelAccessPolicy: runtimeConfig.requireModelAccessPolicy ?? false,
-    capabilityAccessPolicyProvider: runtimeConfig.capabilityAccessPolicies?.length
-      ? new StaticCapabilityAccessPolicyProvider(runtimeConfig.capabilityAccessPolicies)
-      : undefined,
+    capabilityAccessPolicyProvider,
     requireCapabilityAccessPolicy: runtimeConfig.requireCapabilityAccessPolicy ?? false,
     capabilityResolver: capabilityRegistry,
     onCapabilityAccessDecision: (decision) => {
@@ -623,7 +626,7 @@ export async function bootstrap(
     ...(runtimeConfig.enableOllamaEmbeddings ? [new OllamaAdapter({ baseUrl: runtimeConfig.ollamaBaseUrl })] : []),
   ];
   const adapterRegistry = new InMemoryProviderAdapterRegistry(adapters);
-  const embeddingExecutor = new EmbeddingExecutor(runtimeConfig.embeddingRoutes ?? [], credentialResolver, adapterRegistry, telemetry);
+  const embeddingExecutor = new EmbeddingExecutor(runtimeConfig.embeddingRoutes ?? [], credentialResolver, adapterRegistry, telemetry, capabilityAccessPolicyProvider, runtimeConfig.requireCapabilityAccessPolicy ?? false);
 
   // --- Governed Plugin System (R-39) -------------------------------------------
   const pluginHost = new PluginHost({
