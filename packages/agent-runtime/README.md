@@ -36,8 +36,25 @@ Provider-level interruption must be supplied by the RuntimeOS adapter; this
 package never claims that Promise racing can terminate an uncooperative
 provider request.
 
-## Persistence
+## Durable runs, checkpoints and recovery
 
-Run records are immutable process results in this increment. Durable run
-storage, restart recovery and checkpoint/resume remain R-38 scope. A production
-host requiring cross-process run lookup must inject a future durable store.
+- `AgentRunStore` persists a versioned plan, tenant/workspace/principal
+  identity, trace context, task states, successful task outputs, spend totals
+  and monotonic checkpoint revision.
+- `InMemoryAgentRunStore` is a development/test adapter. Production hosts
+  should inject `PostgresAgentRunStore` with a PostgreSQL query executor and
+  apply `migrations/001_agent_run_checkpoints.sql`.
+- Every checkpoint update uses compare-and-swap revision checks. Run lookup
+  and idempotency keys are scoped to tenant, workspace and principal.
+- `run(..., { idempotencyKey })` returns the existing terminal result for a
+  repeated scoped key and rejects a duplicate while it is still running.
+  `resume(runId, principal)` rehydrates successful dependency outputs and
+  continues eligible pending tasks.
+- A task interrupted while running is only replayed when the host explicitly
+  sets `executorSupportsIdempotency: true`. The stable
+  `context.idempotencyKey` (`runId:taskId`) must be propagated to the
+  downstream side-effecting system. Otherwise an interrupted task is marked
+  `RUN_INTERRUPTED_OUTCOME_UNKNOWN` and is never automatically repeated.
+- The store is not a claim of exactly-once external side effects. A durable
+  checkpoint protects orchestration state; downstream idempotency and
+  authoritative policy/audit services remain host responsibilities.

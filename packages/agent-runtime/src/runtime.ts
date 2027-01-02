@@ -13,6 +13,7 @@ import {
 import type { AgentManifest, InMemoryAgentRegistry } from "@ai-gateway/agent-registry";
 import type { PolicyAuthorizationContext } from "@ai-gateway/policy-engine";
 import type { ToolInvocationRuntime } from "@ai-gateway/tool-runtime";
+import type { AgentRunCheckpoint, AgentRunScope, AgentRunStore } from "./agent-run-store.js";
 
 export interface AgentTaskAuthorization {
   readonly authorizedCapabilities: readonly string[];
@@ -32,6 +33,8 @@ export interface AgentTaskExecutionContext {
   readonly resolveDependencyOutput: (outputRef: string) => AgentTaskResult | undefined;
   /** Invokes a registered tool through a fresh, exact-scope Control Plane authorization decision. */
   readonly invokeTool: (input: { toolId: string; toolVersion: string; arguments: unknown; idempotencyKey: string }) => Promise<unknown>;
+  /** Stable across retries/resume; adapters must pass it to side-effecting downstream systems. */
+  readonly idempotencyKey: string;
 }
 
 export type AgentTaskExecutor = (
@@ -47,6 +50,9 @@ export interface AgentRuntimeOptions {
   /** Must route through RuntimeOS's shared governed execution path and honor AbortSignal. */
   readonly execute: AgentTaskExecutor;
   readonly toolRuntime?: ToolInvocationRuntime;
+  readonly runStore?: AgentRunStore;
+  /** Enable automatic replay of interrupted tasks only when the executor honors context.idempotencyKey. */
+  readonly executorSupportsIdempotency?: boolean;
   readonly now?: () => number;
   readonly generateRunId?: () => string;
 }
@@ -158,6 +164,8 @@ export class AgentExecutionRuntime {
   private readonly authorizeTask: AgentTaskAuthorizer;
   private readonly executeTask: AgentTaskExecutor;
   private readonly toolRuntime?: ToolInvocationRuntime;
+  private readonly runStore?: AgentRunStore;
+  private readonly executorSupportsIdempotency: boolean;
   private readonly now: () => number;
   private readonly generateRunId: () => string;
 
@@ -166,6 +174,8 @@ export class AgentExecutionRuntime {
     this.authorizeTask = options.authorize;
     this.executeTask = options.execute;
     this.toolRuntime = options.toolRuntime;
+    this.runStore = options.runStore;
+    this.executorSupportsIdempotency = options.executorSupportsIdempotency ?? false;
     this.now = options.now ?? Date.now;
     this.generateRunId = options.generateRunId ?? randomUUID;
   }
@@ -175,6 +185,58 @@ export class AgentExecutionRuntime {
     principal: PolicyAuthorizationContext,
     trace: ExecutionTraceContext,
     signal?: AbortSignal,
+    options: { readonly idempotencyKey?: string } = {},
+  ): Promise<AgentRunResult> {
+    return this.execute(plan, principal, trace, signal, undefined, options.idempotencyKey);
+  }
+
+  async resume(
+    runId: string,
+    principal: PolicyAuthorizationContext,
+    signal?: AbortSignal,
+  ): Promise<AgentRunResult> {
+    if (!this.runStore) {
+      throw new AgentExecutionRuntimeError("RUN_STORE_UNAVAILABLE", "Durable run recovery requires an AgentRunStore.");
+    }
+    const scope: AgentRunScope = {
+      tenantId: principal.tenant.organizationId,
+      workspaceId: principal.tenant.workspaceId ?? "",
+      principalId: principal.principalId,
+    };
+    const checkpoint = await this.runStore.get(runId, scope);
+    if (!checkpoint) {
+      throw new AgentExecutionRuntimeError("RUN_NOT_FOUND", "The scoped agent run does not exist.");
+    }
+    assertIdentity(checkpoint.plan, principal);
+    if (checkpoint.status !== "running") return this.resultFromCheckpoint(checkpoint);
+    return this.execute(checkpoint.plan, principal, checkpoint.trace, signal, checkpoint, checkpoint.idempotencyKey);
+  }
+
+  private resultFromCheckpoint(checkpoint: AgentRunCheckpoint): AgentRunResult {
+    return immutable({
+      runId: checkpoint.runId,
+      planId: checkpoint.plan.id,
+      status: checkpoint.status,
+      tenantId: checkpoint.tenantId,
+      workspaceId: checkpoint.workspaceId,
+      principalId: checkpoint.principalId,
+      trace: checkpoint.trace,
+      startedAt: checkpoint.startedAt,
+      finishedAt: checkpoint.updatedAt,
+      tasks: checkpoint.tasks,
+      totalCostUsd: checkpoint.totalCostUsd,
+      totalInputTokens: checkpoint.totalInputTokens,
+      totalOutputTokens: checkpoint.totalOutputTokens,
+    });
+  }
+
+  private async execute(
+    plan: ExecutionPlan,
+    principal: PolicyAuthorizationContext,
+    trace: ExecutionTraceContext,
+    signal?: AbortSignal,
+    resumeCheckpoint?: AgentRunCheckpoint,
+    suppliedIdempotencyKey?: string,
   ): Promise<AgentRunResult> {
     assertValidExecutionPlan(plan);
     assertIdentity(plan, principal);
@@ -194,7 +256,7 @@ export class AgentExecutionRuntime {
       manifests.set(task.id, manifest);
     }
 
-    const started = this.now();
+    const started = resumeCheckpoint ? Date.parse(resumeCheckpoint.startedAt) : this.now();
     if (
       plan.limits.maxPlanDurationMs > 2_147_483_647 ||
       plan.tasks.some((task) => task.budget.timeoutMs > 2_147_483_647)
@@ -202,18 +264,118 @@ export class AgentExecutionRuntime {
       throw new AgentExecutionRuntimeError("PLAN_TIMER_LIMIT_EXCEEDED", "Plan or task timeout exceeds the supported timer bound.");
     }
     const deadline = started + plan.limits.maxPlanDurationMs;
-    const runId = this.generateRunId();
+    const runId = resumeCheckpoint?.runId ?? this.generateRunId();
+    const idempotencyKey = resumeCheckpoint?.idempotencyKey ?? suppliedIdempotencyKey ?? runId;
+    if (!idempotencyKey.trim()) {
+      throw new AgentExecutionRuntimeError("IDEMPOTENCY_KEY_REQUIRED", "A non-empty run idempotency key is required.");
+    }
     const states: Record<string, ExecutionTaskState> = Object.create(null) as Record<string, ExecutionTaskState>;
     const records: Record<string, AgentTaskRunRecord> = Object.create(null) as Record<string, AgentTaskRunRecord>;
-    const results = new Map<string, AgentTaskResult>();
+    const results = new Map<string, AgentTaskResult>(Object.entries(resumeCheckpoint?.results ?? {}));
     const outputStore = new Map<string, AgentTaskResult>();
     for (const task of plan.tasks) states[task.id] = "pending";
+    if (resumeCheckpoint) {
+      for (const [taskId, record] of Object.entries(resumeCheckpoint.tasks)) {
+        states[taskId] = record.state;
+        records[taskId] = record;
+      }
+      for (const result of results.values()) {
+        if (result.state === "succeeded" && result.outputRef) outputStore.set(result.outputRef, result);
+      }
+    }
 
     let stopScheduling = false;
     let requiredFailure = false;
-    let totalCostUsd = 0;
-    let totalInputTokens = 0;
-    let totalOutputTokens = 0;
+    let totalCostUsd = resumeCheckpoint?.totalCostUsd ?? 0;
+    let totalInputTokens = resumeCheckpoint?.totalInputTokens ?? 0;
+    let totalOutputTokens = resumeCheckpoint?.totalOutputTokens ?? 0;
+    let checkpointRevision = resumeCheckpoint?.revision ?? 0;
+    if (this.runStore && !resumeCheckpoint) {
+      const initial: AgentRunCheckpoint = immutable({
+        schemaVersion: 1,
+        revision: 0,
+        runId,
+        idempotencyKey,
+        plan,
+        trace: { ...trace },
+        status: "running" as const,
+        tenantId: plan.tenantId,
+        workspaceId: plan.workspaceId,
+        principalId: principal.principalId,
+        startedAt: new Date(started).toISOString(),
+        updatedAt: new Date(started).toISOString(),
+        tasks: {},
+        results: {},
+        totalCostUsd: 0,
+        totalInputTokens: 0,
+        totalOutputTokens: 0,
+      });
+      const created = await this.runStore.create(initial);
+      if (!created.created) {
+        if (JSON.stringify(created.checkpoint.plan) !== JSON.stringify(plan)) {
+          throw new AgentExecutionRuntimeError("IDEMPOTENCY_KEY_REUSED", "The tenant-scoped idempotency key was already used for a different execution plan.");
+        }
+        if (created.checkpoint.status !== "running") return this.resultFromCheckpoint(created.checkpoint);
+        throw new AgentExecutionRuntimeError("RUN_ALREADY_EXISTS", "A run with this tenant-scoped idempotency key is already in progress.");
+      }
+      checkpointRevision = created.checkpoint.revision;
+    }
+    if (resumeCheckpoint) {
+      for (const task of plan.tasks) {
+        if (states[task.id] === "running") {
+          if (this.executorSupportsIdempotency) {
+            states[task.id] = "pending";
+            delete records[task.id];
+          } else {
+            states[task.id] = "failed";
+            records[task.id] = immutable({
+              taskId: task.id,
+              state: "failed",
+              ...(records[task.id]?.startedAt ? { startedAt: records[task.id].startedAt } : {}),
+              finishedAt: new Date(this.now()).toISOString(),
+              errorCode: "RUN_INTERRUPTED_OUTCOME_UNKNOWN",
+            });
+          }
+        }
+      }
+      for (const task of plan.tasks) {
+        const state = states[task.id];
+        if (task.required && (state === "failed" || state === "cancelled" || state === "skipped")) {
+          requiredFailure = true;
+          stopScheduling = true;
+        }
+      }
+    }
+    let persistQueue: Promise<void> = Promise.resolve();
+    const persistCheckpoint = async (status: ExecutionPlanStatus = "running"): Promise<void> => {
+      if (!this.runStore) return;
+      persistQueue = persistQueue.then(async () => {
+        const nextRevision = checkpointRevision + 1;
+        const checkpoint: AgentRunCheckpoint = immutable({
+          schemaVersion: 1,
+          revision: nextRevision,
+          runId,
+          idempotencyKey,
+          plan,
+          trace: { ...trace },
+          status,
+          tenantId: plan.tenantId,
+          workspaceId: plan.workspaceId,
+          principalId: principal.principalId,
+          startedAt: new Date(started).toISOString(),
+          updatedAt: new Date(this.now()).toISOString(),
+          tasks: { ...records },
+          results: Object.fromEntries(results.entries()),
+          totalCostUsd,
+          totalInputTokens,
+          totalOutputTokens,
+        });
+        const saved = await this.runStore!.save(checkpoint, checkpointRevision);
+        checkpointRevision = saved.revision;
+      });
+      await persistQueue;
+    };
+    await persistCheckpoint();
     const rootController = new AbortController();
     const relayAbort = () => rootController.abort(signal?.reason);
     if (signal?.aborted) relayAbort();
@@ -227,7 +389,9 @@ export class AgentExecutionRuntime {
       rootController.signal.addEventListener("abort", relayPlanAbort, { once: true });
       const timeout = setTimeout(() => taskController.abort(new Error("Task deadline exceeded")), task.budget.timeoutMs);
       states[task.id] = "running";
+      records[task.id] = immutable({ taskId: task.id, state: "running", startedAt: new Date(taskStarted).toISOString(), finishedAt: new Date(taskStarted).toISOString() });
       try {
+        await persistCheckpoint();
         if (taskController.signal.aborted) throw new AgentExecutionRuntimeError("TASK_CANCELLED", "Task was cancelled before dispatch.");
         const manifest = manifests.get(task.id)!;
         const authorization = await withAbort(
@@ -270,6 +434,7 @@ export class AgentExecutionRuntime {
         const permittedOutputRefs = new Set(dependencyOutputs.map((item) => item.outputRef));
         const executionContext: AgentTaskExecutionContext = {
           authorization: principal,
+          idempotencyKey: `${runId}:${task.id}`,
           resolveDependencyOutput: (outputRef) =>
             permittedOutputRefs.has(outputRef) ? outputStore.get(outputRef) : undefined,
           invokeTool: (input) => {
@@ -335,6 +500,7 @@ export class AgentExecutionRuntime {
           stopScheduling = true;
           requiredFailure = true;
         }
+        await persistCheckpoint();
       } catch (error) {
         const code = asErrorCode(error);
         const terminalState: ExecutionTaskState =
@@ -351,6 +517,7 @@ export class AgentExecutionRuntime {
           stopScheduling = true;
           requiredFailure = true;
         }
+        await persistCheckpoint();
       } finally {
         clearTimeout(timeout);
         rootController.signal.removeEventListener("abort", relayPlanAbort);
@@ -358,7 +525,7 @@ export class AgentExecutionRuntime {
     };
 
     try {
-      const pending = new Map(plan.tasks.map((task) => [task.id, task]));
+      const pending = new Map(plan.tasks.filter((task) => states[task.id] === "pending").map((task) => [task.id, task]));
       while (pending.size > 0) {
         if (rootController.signal.aborted || this.now() >= deadline || stopScheduling) break;
         for (const task of pending.values()) {
@@ -366,6 +533,7 @@ export class AgentExecutionRuntime {
             states[task.id] = "skipped";
             records[task.id] = immutable({ taskId: task.id, state: "skipped", finishedAt: new Date(this.now()).toISOString(), errorCode: "DEPENDENCY_NOT_SUCCEEDED" });
             pending.delete(task.id);
+            await persistCheckpoint();
           }
         }
         const ready = [...pending.values()]
@@ -386,6 +554,7 @@ export class AgentExecutionRuntime {
         const state: ExecutionTaskState = rootController.signal.aborted ? "cancelled" : "skipped";
         states[task.id] = state;
         records[task.id] = immutable({ taskId: task.id, state, finishedAt: new Date(this.now()).toISOString(), errorCode: stopScheduling ? "REQUIRED_TASK_FAILED" : "RUN_NOT_DISPATCHED" });
+        await persistCheckpoint();
       }
     } finally {
       clearTimeout(planTimer);
@@ -396,7 +565,7 @@ export class AgentExecutionRuntime {
     const cancelled = taskStates.includes("cancelled");
     const status: ExecutionPlanStatus = cancelled ? "cancelled" : requiredFailure ? "failed" :
       taskStates.includes("failed") || taskStates.includes("skipped") ? "completed_with_errors" : "completed";
-    return immutable({
+    const finalResult: AgentRunResult = immutable({
       runId,
       planId: plan.id,
       status,
@@ -411,5 +580,7 @@ export class AgentExecutionRuntime {
       totalInputTokens,
       totalOutputTokens,
     });
+    await persistCheckpoint(status);
+    return finalResult;
   }
 }

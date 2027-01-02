@@ -5,6 +5,7 @@ import type { AgentTask, AgentTaskEnvelope, AgentTaskResult, ExecutionPlan } fro
 import type { PolicyAuthorizationContext } from "@ai-gateway/policy-engine";
 import { AgentExecutionRuntime, StaticAgentTaskAuthorizer, type AgentTaskExecutionContext } from "../src/index.js";
 import { InMemoryToolRegistry, ToolInvocationRuntime } from "@ai-gateway/tool-runtime";
+import { InMemoryAgentRunStore, type AgentRunCheckpoint } from "../src/index.js";
 
 const manifest: AgentManifest = {
   id: "research",
@@ -290,6 +291,136 @@ describe("AgentExecutionRuntime", () => {
     const value = await subject.run(plan([task("a"), task("b", ["a"])]), principal,
       { traceId: "t", correlationId: "c" });
     expect(value.status).toBe("completed");
+  });
+
+  it("persists terminal checkpoints and returns the same result for a repeated tenant-scoped idempotency key", async () => {
+    const store = new InMemoryAgentRunStore();
+    const registry = new InMemoryAgentRegistry();
+    registry.register(manifest);
+    const execute = vi.fn(async (envelope: AgentTaskEnvelope) => result(envelope));
+    const subject = new AgentExecutionRuntime({
+      registry,
+      authorize: async ({ task: current }) => ({ authorizedCapabilities: [...current.requiredCapabilities], policyVersion: "policy-v1" }),
+      execute,
+      runStore: store,
+      generateRunId: () => "durable-run-1",
+    });
+    const value = await subject.run(plan([task("a")]), principal, { traceId: "trace-1", correlationId: "corr-1" },
+      undefined, { idempotencyKey: "request-1" });
+    const repeated = await subject.run(plan([task("a")]), principal, { traceId: "trace-1", correlationId: "corr-1" },
+      undefined, { idempotencyKey: "request-1" });
+    const recovered = await subject.resume(value.runId, principal);
+    expect(value.status).toBe("completed");
+    expect(repeated.runId).toBe(value.runId);
+    expect(recovered.tasks.a?.state).toBe("succeeded");
+    expect(execute).toHaveBeenCalledOnce();
+    expect((await store.get(value.runId, { tenantId: "org-1", workspaceId: "ws-1", principalId: "principal-1" }))?.revision)
+      .toBeGreaterThan(1);
+  });
+
+  it("resumes pending tasks with successful dependency outputs rehydrated from the durable checkpoint", async () => {
+    const store = new InMemoryAgentRunStore();
+    const currentPlan = plan([task("a"), task("b", ["a"])]);
+    const prior = { ...result({ taskId: "a", agentId: "research", agentVersion: "1.0.0" }), outputRef: "runtimeos:run-1:a" };
+    const timestamp = new Date().toISOString();
+    const checkpoint: AgentRunCheckpoint = {
+      schemaVersion: 1, revision: 0, runId: "run-1", idempotencyKey: "request-1",
+      tenantId: "org-1", workspaceId: "ws-1", principalId: "principal-1",
+      plan: currentPlan, trace: { traceId: "trace-1", correlationId: "corr-1" },
+      status: "running", startedAt: timestamp, updatedAt: timestamp,
+      tasks: {
+        a: { taskId: "a", state: "succeeded", startedAt: timestamp, finishedAt: timestamp, result: prior },
+        b: { taskId: "b", state: "pending", finishedAt: timestamp },
+      },
+      results: { a: prior }, totalCostUsd: prior.estimatedCostUsd,
+      totalInputTokens: prior.inputTokens, totalOutputTokens: prior.outputTokens,
+    };
+    await store.create(checkpoint);
+    const registry = new InMemoryAgentRegistry();
+    registry.register(manifest);
+    const execute = vi.fn(async (envelope: AgentTaskEnvelope, _signal: AbortSignal, context: AgentTaskExecutionContext) => {
+      expect(envelope.taskId).toBe("b");
+      expect(envelope.dependencyOutputs).toEqual([{ taskId: "a", outputRef: prior.outputRef }]);
+      expect(context.resolveDependencyOutput(prior.outputRef!)?.summary).toBe(prior.summary);
+      expect(context.idempotencyKey).toBe("run-1:b");
+      return result(envelope);
+    });
+    const subject = new AgentExecutionRuntime({
+      registry,
+      authorize: async ({ task: current }) => ({ authorizedCapabilities: [...current.requiredCapabilities], policyVersion: "policy-v1" }),
+      execute, runStore: store,
+    });
+    const value = await subject.resume("run-1", principal);
+    expect(value.status).toBe("completed");
+    expect(value.tasks.a?.state).toBe("succeeded");
+    expect(value.tasks.b?.state).toBe("succeeded");
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
+  it("replays interrupted tasks only when the executor explicitly guarantees idempotency", async () => {
+    const store = new InMemoryAgentRunStore();
+    const currentPlan = plan([task("a")]);
+    const timestamp = new Date().toISOString();
+    await store.create({
+      schemaVersion: 1, revision: 0, runId: "run-2", idempotencyKey: "request-2",
+      tenantId: "org-1", workspaceId: "ws-1", principalId: "principal-1",
+      plan: currentPlan, trace: { traceId: "trace-2", correlationId: "corr-2" },
+      status: "running", startedAt: timestamp, updatedAt: timestamp,
+      tasks: { a: { taskId: "a", state: "running", startedAt: timestamp, finishedAt: timestamp } },
+      results: {}, totalCostUsd: 0, totalInputTokens: 0, totalOutputTokens: 0,
+    });
+    const registry = new InMemoryAgentRegistry();
+    registry.register(manifest);
+    const execute = vi.fn(async (envelope: AgentTaskEnvelope, _signal: AbortSignal, context: AgentTaskExecutionContext) => {
+      expect(context.idempotencyKey).toBe("run-2:a");
+      return result(envelope);
+    });
+    const subject = new AgentExecutionRuntime({
+      registry, authorize: async ({ task: current }) => ({ authorizedCapabilities: [...current.requiredCapabilities], policyVersion: "policy-v1" }),
+      execute, runStore: store, executorSupportsIdempotency: true,
+    });
+    const value = await subject.resume("run-2", principal);
+    expect(value.status).toBe("completed");
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
+  it("does not automatically replay an interrupted task without an idempotent executor", async () => {
+    const store = new InMemoryAgentRunStore();
+    const currentPlan = plan([task("a")]);
+    const timestamp = new Date().toISOString();
+    await store.create({
+      schemaVersion: 1, revision: 0, runId: "run-3", idempotencyKey: "request-3",
+      tenantId: "org-1", workspaceId: "ws-1", principalId: "principal-1",
+      plan: currentPlan, trace: { traceId: "trace-3", correlationId: "corr-3" },
+      status: "running", startedAt: timestamp, updatedAt: timestamp,
+      tasks: { a: { taskId: "a", state: "running", startedAt: timestamp, finishedAt: timestamp } },
+      results: {}, totalCostUsd: 0, totalInputTokens: 0, totalOutputTokens: 0,
+    });
+    const registry = new InMemoryAgentRegistry();
+    registry.register(manifest);
+    const execute = vi.fn(async (envelope: AgentTaskEnvelope) => result(envelope));
+    const subject = new AgentExecutionRuntime({
+      registry, authorize: async ({ task: current }) => ({ authorizedCapabilities: [...current.requiredCapabilities], policyVersion: "policy-v1" }),
+      execute, runStore: store,
+    });
+    const value = await subject.resume("run-3", principal);
+    expect(value.status).toBe("failed");
+    expect(value.tasks.a?.errorCode).toBe("RUN_INTERRUPTED_OUTCOME_UNKNOWN");
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("does not disclose checkpoints across tenant, workspace or principal boundaries", async () => {
+    const store = new InMemoryAgentRunStore();
+    const registry = new InMemoryAgentRegistry();
+    registry.register(manifest);
+    const subject = new AgentExecutionRuntime({
+      registry, authorize: async ({ task: current }) => ({ authorizedCapabilities: [...current.requiredCapabilities], policyVersion: "policy-v1" }),
+      execute: async (envelope) => result(envelope), runStore: store,
+    });
+    const value = await subject.run(plan([task("a")]), principal, { traceId: "t", correlationId: "c" });
+    await expect(subject.resume(value.runId, { ...principal, principalId: "other" }))
+      .rejects.toMatchObject({ code: "RUN_NOT_FOUND" });
+    expect(await store.get(value.runId, { tenantId: "other", workspaceId: "ws-1", principalId: "principal-1" })).toBeNull();
   });
 
 });

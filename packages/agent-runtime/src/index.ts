@@ -12,3 +12,5 @@ export {
 export type { AgentTask, AgentTaskResult, ExecutionPlan } from "@ai-gateway/agent-orchestration";
 
 export { StaticAgentTaskAuthorizer, type AgentTaskAccessRule, type StaticAgentTaskAuthorizerOptions } from "./static-authorizer.js";
+
+export * from "./agent-run-store.js";

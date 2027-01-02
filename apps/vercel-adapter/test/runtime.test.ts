@@ -58,15 +58,16 @@ describe("runtime.getWarmInstance (warm-instance bootstrap + router singleton)",
     await expect(
       instance.app.auth.authenticateAsync(apiKey, { organizationId: "org-r04" }),
     ).rejects.toMatchObject({ code: "CREDENTIAL_INVALID" });
-    expect(poolQuery).toHaveBeenCalledTimes(6);
+    expect(poolQuery).toHaveBeenCalledTimes(7);
     expect(poolQuery).toHaveBeenCalledWith("SELECT request_id FROM runtimeos_budget_usage LIMIT 0");
+    expect(poolQuery).toHaveBeenCalledWith("SELECT run_id, tenant_id, workspace_id, principal_id, revision, checkpoint FROM runtimeos_agent_runs LIMIT 0");
     await instance.app.budgetLedger?.recordSpend(
       { organizationId: "org-r04", workspaceId: "ws-r04" },
       "groq",
       0.01,
       { requestId: "r24-runtime-write", applicationId: "app-r04", modelId: "llama-3.3-70b" },
     );
-    expect(poolQuery).toHaveBeenCalledTimes(7);
+    expect(poolQuery).toHaveBeenCalledTimes(8);
     expect(poolQuery).toHaveBeenCalledWith(
       expect.stringContaining("INSERT INTO runtimeos_budget_usage"),
       expect.any(Array),

@@ -88,7 +88,7 @@ import {
   budgetProviderExclusionRule,
 } from "@ai-gateway/budget-governance";
 import { DefaultPipelineOrchestrator } from "@ai-gateway/pipeline-orchestrator";
-import { AgentExecutionRuntime, AgentExecutionRuntimeError, StaticAgentTaskAuthorizer, type AgentTaskAccessRule, type AgentTaskAuthorizer } from "@ai-gateway/agent-runtime";
+import { AgentExecutionRuntime, AgentExecutionRuntimeError, StaticAgentTaskAuthorizer, type AgentTaskAccessRule, type AgentTaskAuthorizer, type AgentRunStore } from "@ai-gateway/agent-runtime";
 import { BUILT_IN_AGENTS, InMemoryAgentRegistry } from "@ai-gateway/agent-registry";
 import type { AgentTaskExecutor, AgentTaskResult } from "@ai-gateway/agent-runtime";
 import { InMemoryToolRegistry, ToolInvocationRuntime, type ToolInvocationAuthorizer, type ToolAuditSink, type ToolAuditEvent } from "@ai-gateway/tool-runtime";
@@ -241,6 +241,8 @@ export interface GatewayApp {
   pipelineOrchestrator: DefaultPipelineOrchestrator;
   /** Bounded agent DAG runtime; capability authorization fails closed unless a Control Plane authorizer is injected. */
   agentRuntime: AgentExecutionRuntime;
+  /** Durable run/checkpoint adapter when supplied by the hosting composition root. */
+  agentRunStore?: AgentRunStore;
   /** Versioned tool registry and per-invocation authorization runtime. */
   toolRuntime: ToolInvocationRuntime;
 }
@@ -280,6 +282,10 @@ export interface BootstrapOverrides {
   durableBudgetLedger?: DurableBudgetLedger;
   /** Control Plane callback that revalidates principal, tenant, agent version and requested capabilities per task. */
   agentTaskAuthorizer?: AgentTaskAuthorizer;
+  /** Inject durable run/checkpoint storage; omission uses no persistence and disables resume. */
+  agentRunStore?: AgentRunStore;
+  /** Enable interrupted-task replay only when the executor propagates the stable idempotency key downstream. */
+  executorSupportsIdempotency?: boolean;
   /** Optional host adapter; defaults to the shared RuntimeOS ExecutionOrchestrator. */
   agentTaskExecutor?: AgentTaskExecutor;
   /** Explicitly registered, versioned external tools. */
@@ -751,6 +757,8 @@ export async function bootstrap(
     authorize: agentTaskAuthorizer,
     execute: overrides.agentTaskExecutor ?? defaultAgentTaskExecutor,
     toolRuntime,
+    runStore: overrides.agentRunStore,
+    executorSupportsIdempotency: overrides.executorSupportsIdempotency,
   });
 
   return {
@@ -777,6 +785,7 @@ export async function bootstrap(
     budgetLedger: wiredBudgetLedger,
     pipelineOrchestrator,
     agentRuntime,
+    ...(overrides.agentRunStore ? { agentRunStore: overrides.agentRunStore } : {}),
     toolRuntime,
   };
 }

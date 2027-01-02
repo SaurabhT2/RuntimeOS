@@ -7,6 +7,7 @@ import {
   type GatewayApp,
   type Router,
   PostgresBudgetLedger,
+  PostgresAgentRunStore,
 } from "@ai-gateway/gateway-runtime";
 import { loadVercelConfigFromEnv } from "./vercel-config.js";
 
@@ -91,6 +92,8 @@ export async function getWarmInstance(): Promise<WarmInstance> {
         });
         await identityPool.query("SELECT 1");
         await identityPool.query("SELECT request_id FROM runtimeos_budget_usage LIMIT 0");
+        // A PostgreSQL-backed warm instance uses durable, tenant-scoped agent checkpoints.
+        await identityPool.query("SELECT run_id, tenant_id, workspace_id, principal_id, revision, checkpoint FROM runtimeos_agent_runs LIMIT 0");
         durableBudgetLedger = new PostgresBudgetLedger({
           query: async <Row = Record<string, unknown>>(
             text: string,
@@ -108,6 +111,17 @@ export async function getWarmInstance(): Promise<WarmInstance> {
           );
         }
       }
+      const agentRunStore = identityPool
+        ? new PostgresAgentRunStore({
+            query: async <Row = Record<string, unknown>>(
+              text: string,
+              values?: readonly unknown[],
+            ) => {
+              const result = await identityPool!.query(text, values ? [...values] : []);
+              return { rows: result.rows as Row[], rowCount: result.rowCount };
+            },
+          })
+        : undefined;
       const identityStore =
         identityPool && runtimeConfig.identityStore?.storage === "postgres"
           ? new PostgresIdentityStore(
@@ -149,6 +163,7 @@ export async function getWarmInstance(): Promise<WarmInstance> {
         identityStore,
         configSource,
         durableBudgetLedger,
+        agentRunStore,
       });
     })().catch(async (error: unknown) => {
       await identityPool?.end();

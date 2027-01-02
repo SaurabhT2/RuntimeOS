@@ -209,3 +209,15 @@ Both hosting adapters accept an optional `CREDENTIAL_FALLBACK_POLICY_JSON` envir
 ```
 
 The `platform` scope must be listed explicitly for each owner that may use it, and `allowPlatformFallback` must be `true`; otherwise it is denied. Invalid, sibling, narrower, duplicate, or out-of-order transitions fail closed during bootstrap. If the environment variable is absent, the `GatewayConfig.credentialFallbackPolicy` value is used, defaulting to tenant-local transitions only. Resolution audit detail records the owner, attempted scopes, policy-blocked scopes, and selected scope; it never records a secret or credential reference.
+
+
+## R-38 — Durable agent run recovery
+
+When PostgreSQL-backed identity, configuration or budget storage is enabled,
+the warm-instance bootstrap also injects the PostgreSQL agent-run checkpoint
+store. Apply the R-38 migration once using
+`pnpm --filter @ai-gateway/gateway-server migrate:agent-runs` against the same
+`DATABASE_URL` before deploying. The adapter verifies the table on bootstrap
+and does not silently fall back to in-memory checkpoints. Without a PostgreSQL
+pool, durable resume is not configured. The runtime only replays interrupted
+tasks when an executor explicitly guarantees downstream idempotency.

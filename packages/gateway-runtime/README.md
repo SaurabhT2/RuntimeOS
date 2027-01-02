@@ -182,3 +182,15 @@ Both hosting adapters accept an optional `CREDENTIAL_FALLBACK_POLICY_JSON` envir
 
 The `platform` scope must be listed explicitly for each owner that may use it, and `allowPlatformFallback` must be `true`; otherwise it is denied. Invalid, sibling, narrower, duplicate, or out-of-order transitions fail closed during bootstrap. If the environment variable is absent, the `GatewayConfig.credentialFallbackPolicy` value is used, defaulting to tenant-local transitions only. Resolution audit detail records the owner, attempted scopes, policy-blocked scopes, and selected scope; it never records a secret or credential reference.
 threads them through `bootstrap()`.
+
+
+## R-38 — Durable agent runs
+
+When the host has a PostgreSQL pool, the gateway-server composition root injects
+`PostgresAgentRunStore` into the shared `AgentExecutionRuntime`. The Vercel
+adapter does the same when its PostgreSQL-backed identity/configuration/budget
+pool is enabled. Startup verifies the R-38 table exists and fails closed if the
+migration has not been applied. Run `pnpm --filter @ai-gateway/gateway-server
+migrate:agent-runs` once against the shared database. Without PostgreSQL, the
+agent run store is not configured and resume is unavailable; hosts may inject
+an `AgentRunStore` through `bootstrap()` for other durable backends.

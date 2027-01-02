@@ -33,3 +33,5 @@ export {
 export { PostgresBudgetLedger, type BudgetSqlExecutor } from "@ai-gateway/budget-governance";
 
 export { InMemoryToolRegistry, ToolInvocationRuntime, ToolInvocationRuntimeError, type ToolDefinition, type ToolInvocationAuthorizer, type ToolAuditSink, type ToolAuditEvent } from "@ai-gateway/tool-runtime";
+
+export { PostgresAgentRunStore, InMemoryAgentRunStore, type AgentRunSqlExecutor, type AgentRunStore, type AgentRunCheckpoint } from "@ai-gateway/agent-runtime";

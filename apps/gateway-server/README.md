@@ -360,3 +360,15 @@ estimated cost, input/output token counts and the recorded timestamp.
 Returns request count, total estimated cost, input/output token totals and
 a provider/model breakdown. Both endpoints require a bearer API key and
 are authorized against the requested tenant scope before querying data.
+
+
+## R-38 — Durable agent run recovery
+
+Agent execution checkpoints are stored in PostgreSQL whenever the server's
+PostgreSQL pool is enabled. Before starting a database-backed server, apply the
+explicit migration with `pnpm --filter @ai-gateway/gateway-server
+migrate:agent-runs`. Startup checks the table and refuses to silently fall
+back to process-local run state. The shared agent runtime supports tenant-scoped
+idempotency keys and `resume(runId, principal)`; interrupted task replay is
+disabled unless the execution adapter explicitly guarantees and propagates the
+stable task idempotency key.

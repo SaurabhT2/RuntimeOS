@@ -23,7 +23,8 @@
     "migrate:runtime-config": "node dist/migrate-runtime-config.js",
     "runtime-config:admin": "node dist/manage-runtime-config.js",
     "identity:admin": "node dist/manage-identity.js",
-    "migrate:budget-ledger": "node dist/migrate-budget-ledger.js"
+    "migrate:budget-ledger": "node dist/migrate-budget-ledger.js",
+    "migrate:agent-runs": "node dist/migrate-agent-runs.js"
   },
   "dependencies": {
     "@ai-gateway/gateway-runtime": "workspace:*",

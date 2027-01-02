@@ -9,6 +9,7 @@ import {
   PostgresCredentialStore,
   VaultTransitKeyEncryptionProvider,
   PostgresBudgetLedger,
+  PostgresAgentRunStore,
   bootstrap,
 } from "@ai-gateway/gateway-runtime";
 import { createHttpServer } from "./http/server.js";
@@ -172,6 +173,22 @@ async function main(): Promise<void> {
           },
         })
       : undefined;
+    const agentRunStore = pool
+      ? new PostgresAgentRunStore({
+          query: async <Row = Record<string, unknown>>(
+            text: string,
+            values?: readonly unknown[],
+          ) => {
+            const result = await pool!.query(text, values ? [...values] : []);
+            return { rows: result.rows as Row[], rowCount: result.rowCount };
+          },
+        })
+      : undefined;
+    if (pool) {
+      // Durable agent recovery is enabled whenever this host has a PostgreSQL pool.
+      // Startup fails closed until the explicit R-38 migration has been applied.
+      await pool.query("SELECT run_id, tenant_id, workspace_id, principal_id, revision, checkpoint FROM runtimeos_agent_runs LIMIT 0");
+    }
     const app = await bootstrap(serverConfig, {
       modelStore,
       credentialStore,
@@ -179,6 +196,7 @@ async function main(): Promise<void> {
       identityStore,
       configSource,
       durableBudgetLedger,
+      agentRunStore,
     });
     const server = createHttpServer(app);
 

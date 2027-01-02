@@ -4,6 +4,7 @@ import type { AgentTask, ExecutionPlan } from "@ai-gateway/agent-runtime";
 import { bootstrap as bootstrapRuntime } from "../src/bootstrap.js";
 import { InMemoryBudgetLedger } from "@ai-gateway/budget-governance";
 import { InMemoryToolRegistry } from "@ai-gateway/tool-runtime";
+import { InMemoryAgentRunStore } from "@ai-gateway/agent-runtime";
 import { fakeAdapter, TEST_MODEL_SEED, testRuntimeConfig } from "../src/testing/fixtures.js";
 
 // EM-10: a couple of this file's new tests call `app.orchestrator.execute`/
@@ -119,6 +120,12 @@ describe("bootstrap", () => {
     })).rejects.toMatchObject({ code: "TOOL_ACCESS_DENIED" });
   });
 
+
+  it("injects the durable agent run store into the shared runtime composition", async () => {
+    const store = new InMemoryAgentRunStore();
+    const app = await bootstrap(testRuntimeConfig(), { agentRunStore: store });
+    expect(app.agentRunStore).toBe(store);
+  });
   it("uses an injected model store instead of the in-memory seeded default", async () => {
     const modelStore = new InMemoryModelStore();
     const app = await bootstrap(testRuntimeConfig(), {
