@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { InMemoryToolRegistry, ToolInvocationRuntime } from "../src/index.js";
+import { InMemoryToolRegistry, ToolInvocationRuntime, type ToolAuditEvent } from "../src/index.js";
 
 const principal = {
   tenantId: "org-1",
@@ -38,7 +38,7 @@ function setup(allowed = true) {
   const execute = vi.fn(async () => ({ results: ["result"] }));
   const registry = new InMemoryToolRegistry();
   registry.register(makeTool(execute));
-  const audit = { append: vi.fn(async () => undefined) };
+  const audit = { append: vi.fn(async (_event: ToolAuditEvent) => undefined) };
   const authorize = vi.fn(async () => ({ allowed, policyVersion: "policy-v1" }));
   return { runtime: new ToolInvocationRuntime({ registry, authorize, audit }), audit, authorize, execute };
 }

@@ -21,7 +21,7 @@ function validate(value: unknown, schema: JsonSchema, path = "$"): void {
     case "boolean": if (typeof value !== "boolean") fail(); return;
     case "string": if (typeof value !== "string" || (schema.minLength !== undefined && value.length < schema.minLength) || (schema.maxLength !== undefined && value.length > schema.maxLength)) fail(); return;
     case "number": case "integer": if (typeof value !== "number" || !Number.isFinite(value) || (schema.type === "integer" && !Number.isInteger(value)) || (schema.minimum !== undefined && value < schema.minimum) || (schema.maximum !== undefined && value > schema.maximum)) fail(); return;
-    case "array": if (!Array.isArray(value) || (schema.minItems !== undefined && value.length < schema.minItems) || (schema.maxItems !== undefined && value.length > schema.maxItems)) fail(); if (schema.items) value.forEach((item, i) => validate(item, schema.items!, path + "[" + i + "]")); return;
+    case "array": if (!Array.isArray(value) || (schema.minItems !== undefined && value.length < schema.minItems) || (schema.maxItems !== undefined && value.length > schema.maxItems)) fail(); if (schema.items) (value as unknown[]).forEach((item: unknown, i: number) => validate(item, schema.items!, path + "[" + i + "]")); return;
     case "object": if (value === null || typeof value !== "object" || Array.isArray(value)) fail(); { const record = value as Record<string, unknown>; for (const key of schema.required ?? []) if (!Object.prototype.hasOwnProperty.call(record, key)) fail(); for (const [key, item] of Object.entries(record)) { const child = schema.properties?.[key]; if (!child && schema.additionalProperties === false) fail(); if (child) validate(item, child, path + "." + key); } } return;
     default: return;
   }
