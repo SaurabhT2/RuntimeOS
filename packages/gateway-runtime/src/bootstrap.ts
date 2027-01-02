@@ -91,6 +91,7 @@ import { DefaultPipelineOrchestrator } from "@ai-gateway/pipeline-orchestrator";
 import { AgentExecutionRuntime, AgentExecutionRuntimeError, StaticAgentTaskAuthorizer, type AgentTaskAccessRule, type AgentTaskAuthorizer } from "@ai-gateway/agent-runtime";
 import { BUILT_IN_AGENTS, InMemoryAgentRegistry } from "@ai-gateway/agent-registry";
 import type { AgentTaskExecutor, AgentTaskResult } from "@ai-gateway/agent-runtime";
+import { InMemoryToolRegistry, ToolInvocationRuntime, type ToolInvocationAuthorizer, type ToolAuditSink } from "@ai-gateway/tool-runtime";
 
 /**
  * The RuntimeOS composition root — architecture §6.4's "the only place in
@@ -240,6 +241,8 @@ export interface GatewayApp {
   pipelineOrchestrator: DefaultPipelineOrchestrator;
   /** Bounded agent DAG runtime; capability authorization fails closed unless a Control Plane authorizer is injected. */
   agentRuntime: AgentExecutionRuntime;
+  /** Versioned tool registry and per-invocation authorization runtime. */
+  toolRuntime: ToolInvocationRuntime;
 }
 
 /**
@@ -279,6 +282,12 @@ export interface BootstrapOverrides {
   agentTaskAuthorizer?: AgentTaskAuthorizer;
   /** Optional host adapter; defaults to the shared RuntimeOS ExecutionOrchestrator. */
   agentTaskExecutor?: AgentTaskExecutor;
+  /** Explicitly registered, versioned external tools. */
+  toolRegistry?: InMemoryToolRegistry;
+  /** Fresh exact-scope authorization callback for every external tool invocation. */
+  toolInvocationAuthorizer?: ToolInvocationAuthorizer;
+  /** Durable production audit sink; omission uses a process-local sink only. */
+  toolAuditSink?: ToolAuditSink;
 }
 
 async function loadGatewayConfig(
@@ -725,10 +734,23 @@ export async function bootstrap(
             "Agent task dispatch requires a configured Control Plane authorizer.",
           );
         });
+  const toolRegistry = overrides.toolRegistry ?? new InMemoryToolRegistry();
+  const toolAuditEvents: import("@ai-gateway/tool-runtime").ToolAuditEvent[] = [];
+  const toolAuditSink = overrides.toolAuditSink ?? {
+    append: async (event: import("@ai-gateway/tool-runtime").ToolAuditEvent) => { toolAuditEvents.push(event); },
+  };
+  const toolInvocationAuthorizer: ToolInvocationAuthorizer = overrides.toolInvocationAuthorizer ??
+    (async () => ({ allowed: false, policyVersion: "default-deny", reasonCode: "CONTROL_PLANE_AUTHORIZER_UNAVAILABLE" }));
+  const toolRuntime = new ToolInvocationRuntime({
+    registry: toolRegistry,
+    authorize: toolInvocationAuthorizer,
+    audit: toolAuditSink,
+  });
   const agentRuntime = new AgentExecutionRuntime({
     registry: agentRegistry,
     authorize: agentTaskAuthorizer,
     execute: overrides.agentTaskExecutor ?? defaultAgentTaskExecutor,
+    toolRuntime,
   });
 
   return {
@@ -755,5 +777,6 @@ export async function bootstrap(
     budgetLedger: wiredBudgetLedger,
     pipelineOrchestrator,
     agentRuntime,
+    toolRuntime,
   };
 }

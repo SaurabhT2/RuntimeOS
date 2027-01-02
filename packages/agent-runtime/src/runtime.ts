@@ -12,6 +12,7 @@ import {
 } from "@ai-gateway/agent-orchestration";
 import type { AgentManifest, InMemoryAgentRegistry } from "@ai-gateway/agent-registry";
 import type { PolicyAuthorizationContext } from "@ai-gateway/policy-engine";
+import type { ToolInvocationRuntime } from "@ai-gateway/tool-runtime";
 
 export interface AgentTaskAuthorization {
   readonly authorizedCapabilities: readonly string[];
@@ -29,6 +30,8 @@ export interface AgentTaskExecutionContext {
   readonly authorization: PolicyAuthorizationContext;
   /** Resolves only a direct dependency reference supplied in this task envelope. */
   readonly resolveDependencyOutput: (outputRef: string) => AgentTaskResult | undefined;
+  /** Invokes a registered tool through a fresh, exact-scope Control Plane authorization decision. */
+  readonly invokeTool: (input: { toolId: string; toolVersion: string; arguments: unknown; idempotencyKey: string }) => Promise<unknown>;
 }
 
 export type AgentTaskExecutor = (
@@ -43,6 +46,7 @@ export interface AgentRuntimeOptions {
   readonly authorize: AgentTaskAuthorizer;
   /** Must route through RuntimeOS's shared governed execution path and honor AbortSignal. */
   readonly execute: AgentTaskExecutor;
+  readonly toolRuntime?: ToolInvocationRuntime;
   readonly now?: () => number;
   readonly generateRunId?: () => string;
 }
@@ -153,6 +157,7 @@ export class AgentExecutionRuntime {
   private readonly registry: InMemoryAgentRegistry;
   private readonly authorizeTask: AgentTaskAuthorizer;
   private readonly executeTask: AgentTaskExecutor;
+  private readonly toolRuntime?: ToolInvocationRuntime;
   private readonly now: () => number;
   private readonly generateRunId: () => string;
 
@@ -160,6 +165,7 @@ export class AgentExecutionRuntime {
     this.registry = options.registry;
     this.authorizeTask = options.authorize;
     this.executeTask = options.execute;
+    this.toolRuntime = options.toolRuntime;
     this.now = options.now ?? Date.now;
     this.generateRunId = options.generateRunId ?? randomUUID;
   }
@@ -266,6 +272,27 @@ export class AgentExecutionRuntime {
           authorization: principal,
           resolveDependencyOutput: (outputRef) =>
             permittedOutputRefs.has(outputRef) ? outputStore.get(outputRef) : undefined,
+          invokeTool: (input) => {
+            if (!this.toolRuntime) {
+              return Promise.reject(new AgentExecutionRuntimeError("TOOL_RUNTIME_UNAVAILABLE", "Governed tool invocation is not configured."));
+            }
+            return this.toolRuntime.invoke({
+              ...input,
+              principal: {
+                tenantId: plan.tenantId,
+                workspaceId: plan.workspaceId,
+                principalId: principal.principalId,
+                principalType: principal.principalType,
+                agentId: task.agentId,
+                agentVersion: task.agentVersion,
+                taskId: task.id,
+                runId,
+                traceId: trace.traceId,
+                correlationId: trace.correlationId,
+              },
+              signal: taskController.signal,
+            });
+          },
         };
         const result = await withAbort(
           this.executeTask(envelope, taskController.signal, executionContext),

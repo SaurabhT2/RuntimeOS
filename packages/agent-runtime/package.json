@@ -25,7 +25,8 @@
   "dependencies": {
     "@ai-gateway/agent-orchestration": "workspace:*",
     "@ai-gateway/agent-registry": "workspace:*",
-    "@ai-gateway/policy-engine": "workspace:*"
+    "@ai-gateway/policy-engine": "workspace:*",
+    "@ai-gateway/tool-runtime": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.1",

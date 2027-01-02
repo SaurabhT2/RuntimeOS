@@ -48,6 +48,7 @@
     "@ai-gateway/pipeline-orchestrator": "workspace:*",
     "@ai-gateway/agent-runtime": "workspace:*",
     "@ai-gateway/agent-registry": "workspace:*",
+    "@ai-gateway/tool-runtime": "workspace:*",
     "@ai-gateway/capability-registry": "workspace:*",
     "@ai-gateway/execution-profile-registry": "workspace:*",
     "@ai-gateway/runtime-profiles": "workspace:*",

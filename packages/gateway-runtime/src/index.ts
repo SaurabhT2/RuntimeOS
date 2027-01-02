@@ -31,3 +31,5 @@ export {
 } from "@ai-gateway/credential-resolver";
 
 export { PostgresBudgetLedger, type BudgetSqlExecutor } from "@ai-gateway/budget-governance";
+
+export { InMemoryToolRegistry, ToolInvocationRuntime, ToolInvocationRuntimeError, type ToolDefinition, type ToolInvocationAuthorizer, type ToolAuditSink, type ToolAuditEvent } from "@ai-gateway/tool-runtime";

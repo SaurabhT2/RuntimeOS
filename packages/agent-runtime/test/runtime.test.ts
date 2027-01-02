@@ -4,6 +4,7 @@ import type { AgentManifest } from "@ai-gateway/agent-registry";
 import type { AgentTask, AgentTaskEnvelope, AgentTaskResult, ExecutionPlan } from "@ai-gateway/agent-orchestration";
 import type { PolicyAuthorizationContext } from "@ai-gateway/policy-engine";
 import { AgentExecutionRuntime, StaticAgentTaskAuthorizer, type AgentTaskExecutionContext } from "../src/index.js";
+import { InMemoryToolRegistry, ToolInvocationRuntime } from "@ai-gateway/tool-runtime";
 
 const manifest: AgentManifest = {
   id: "research",
@@ -69,6 +70,54 @@ describe("AgentExecutionRuntime", () => {
     expect(execute.mock.calls[0]?.[0].trace).toEqual({ traceId: "trace-1", correlationId: "corr-1" });
     expect(execute.mock.calls[0]?.[0].authorizationPolicyVersion).toBe("policy-v1");
     expect(Object.isFrozen(value)).toBe(true);
+  });
+
+
+  it("binds tool invocation to the authenticated agent task context", async () => {
+    const tools = new InMemoryToolRegistry();
+    const toolExecute = vi.fn(async () => ({ value: "approved" }));
+    tools.register({
+      id: "test.lookup",
+      version: "1.0.0",
+      capability: "test.lookup",
+      timeoutMs: 500,
+      inputSchema: { type: "object", additionalProperties: false },
+      outputSchema: { type: "object", required: ["value"], properties: { value: { type: "string" } }, additionalProperties: false },
+      execute: toolExecute,
+    });
+    const toolRuntime = new ToolInvocationRuntime({
+      registry: tools,
+      authorize: async ({ principal: caller }) => ({
+        allowed: caller.tenantId === "org-1" && caller.principalId === "principal-1" &&
+          caller.agentId === "research" && caller.taskId === "a",
+        policyVersion: "tool-policy-v1",
+      }),
+      audit: { append: async () => undefined },
+    });
+    const agents = new InMemoryAgentRegistry();
+    agents.register(manifest);
+    let invocationResult: unknown;
+    const subject = new AgentExecutionRuntime({
+      registry: agents,
+      authorize: async ({ task: current }) => ({
+        authorizedCapabilities: [...current.requiredCapabilities],
+        policyVersion: "agent-policy-v1",
+      }),
+      toolRuntime,
+      execute: async (envelope, _signal, context) => {
+        invocationResult = await context.invokeTool({
+          toolId: "test.lookup",
+          toolVersion: "1.0.0",
+          arguments: {},
+          idempotencyKey: "lookup-1",
+        });
+        return result(envelope);
+      },
+    });
+    const value = await subject.run(plan([task("a")]), principal, { traceId: "trace-1", correlationId: "corr-1" });
+    expect(value.status).toBe("completed");
+    expect(invocationResult).toEqual({ value: "approved" });
+    expect(toolExecute).toHaveBeenCalledOnce();
   });
 
   it("rejects tenant, workspace and requester mismatches before authorization", async () => {

@@ -3,6 +3,7 @@ import { InMemoryModelStore } from "@ai-gateway/model-registry";
 import type { AgentTask, ExecutionPlan } from "@ai-gateway/agent-runtime";
 import { bootstrap as bootstrapRuntime } from "../src/bootstrap.js";
 import { InMemoryBudgetLedger } from "@ai-gateway/budget-governance";
+import { InMemoryToolRegistry } from "@ai-gateway/tool-runtime";
 import { fakeAdapter, TEST_MODEL_SEED, testRuntimeConfig } from "../src/testing/fixtures.js";
 
 // EM-10: a couple of this file's new tests call `app.orchestrator.execute`/
@@ -89,6 +90,33 @@ describe("bootstrap", () => {
     expect(app.pipeline).toBeDefined();
     expect(app.agentRuntime).toBeDefined();
     expect(app.adapters.map((a) => a.id).sort()).toEqual(["groq", "nvidia-nim"]);
+  });
+
+  it("exposes governed tool invocation and denies calls without an explicit Control Plane grant", async () => {
+    const registry = new InMemoryToolRegistry();
+    const execute = async () => ({ ok: true });
+    registry.register({
+      id: "example.lookup",
+      version: "1.0.0",
+      capability: "example.lookup",
+      timeoutMs: 500,
+      inputSchema: { type: "object", additionalProperties: false },
+      outputSchema: { type: "object", required: ["ok"], properties: { ok: { type: "boolean" } }, additionalProperties: false },
+      execute,
+    });
+    const app = await bootstrap(testRuntimeConfig(), { toolRegistry: registry });
+    expect(app.toolRuntime).toBeDefined();
+    await expect(app.toolRuntime.invoke({
+      toolId: "example.lookup",
+      toolVersion: "1.0.0",
+      arguments: {},
+      principal: {
+        tenantId: "org-1", workspaceId: "ws-1", principalId: "principal-1",
+        principalType: "application", agentId: "research", agentVersion: "1.0.0",
+        taskId: "task-1", runId: "run-1", traceId: "trace-1", correlationId: "corr-1",
+      },
+      idempotencyKey: "bootstrap-deny",
+    })).rejects.toMatchObject({ code: "TOOL_ACCESS_DENIED" });
   });
 
   it("uses an injected model store instead of the in-memory seeded default", async () => {
