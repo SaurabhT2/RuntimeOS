@@ -423,4 +423,90 @@ describe("AgentExecutionRuntime", () => {
     expect(await store.get(value.runId, { tenantId: "other", workspaceId: "ws-1", principalId: "principal-1" })).toBeNull();
   });
 
+  it("rejects an empty caller-supplied run idempotency key", async () => {
+    const { runtime: subject, execute } = runtime();
+    await expect(subject.run(plan([task("a")]), principal, { traceId: "t", correlationId: "c" },
+      undefined, { idempotencyKey: "   " })).rejects.toMatchObject({ code: "IDEMPOTENCY_KEY_REQUIRED" });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("rejects reuse of a tenant-scoped idempotency key for a different plan", async () => {
+    const store = new InMemoryAgentRunStore();
+    const registry = new InMemoryAgentRegistry();
+    registry.register(manifest);
+    const execute = vi.fn(async (envelope: AgentTaskEnvelope) => result(envelope));
+    const subject = new AgentExecutionRuntime({
+      registry,
+      authorize: async ({ task: current }) => ({ authorizedCapabilities: [...current.requiredCapabilities], policyVersion: "policy-v1" }),
+      execute, runStore: store,
+    });
+    await subject.run(plan([task("a")]), principal, { traceId: "t", correlationId: "c" },
+      undefined, { idempotencyKey: "reused-key" });
+    await expect(subject.run(plan([task("b")]), principal, { traceId: "t", correlationId: "c" },
+      undefined, { idempotencyKey: "reused-key" })).rejects.toMatchObject({ code: "IDEMPOTENCY_KEY_REUSED" });
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
+  it("rejects a duplicate request while its original durable run is still active", async () => {
+    const store = new InMemoryAgentRunStore();
+    const currentPlan = plan([task("a")]);
+    const timestamp = new Date().toISOString();
+    await store.create({
+      schemaVersion: 1, revision: 0, runId: "active-run", idempotencyKey: "active-key",
+      tenantId: "org-1", workspaceId: "ws-1", principalId: "principal-1",
+      plan: currentPlan, trace: { traceId: "t", correlationId: "c" },
+      status: "running", startedAt: timestamp, updatedAt: timestamp,
+      tasks: {}, results: {}, totalCostUsd: 0, totalInputTokens: 0, totalOutputTokens: 0,
+    });
+    const registry = new InMemoryAgentRegistry();
+    registry.register(manifest);
+    const execute = vi.fn(async (envelope: AgentTaskEnvelope) => result(envelope));
+    const subject = new AgentExecutionRuntime({
+      registry, authorize: async ({ task: current }) => ({ authorizedCapabilities: [...current.requiredCapabilities], policyVersion: "policy-v1" }),
+      execute, runStore: store,
+    });
+    await expect(subject.run(currentPlan, principal, { traceId: "t", correlationId: "c" },
+      undefined, { idempotencyKey: "active-key" })).rejects.toMatchObject({ code: "RUN_ALREADY_EXISTS" });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("requires a durable store before attempting to resume a run", async () => {
+    const { runtime: subject } = runtime();
+    await expect(subject.resume("missing-run", principal)).rejects.toMatchObject({ code: "RUN_STORE_UNAVAILABLE" });
+  });
+
+  it("persists cancellation when the caller signal is already aborted before dispatch", async () => {
+    const store = new InMemoryAgentRunStore();
+    const registry = new InMemoryAgentRegistry();
+    registry.register(manifest);
+    const execute = vi.fn(async (envelope: AgentTaskEnvelope) => result(envelope));
+    const subject = new AgentExecutionRuntime({
+      registry, authorize: async ({ task: current }) => ({ authorizedCapabilities: [...current.requiredCapabilities], policyVersion: "policy-v1" }),
+      execute, runStore: store,
+    });
+    const controller = new AbortController();
+    controller.abort();
+    const value = await subject.run(plan([task("a"), task("b")]), principal,
+      { traceId: "t", correlationId: "c" }, controller.signal);
+    expect(value.status).toBe("cancelled");
+    expect(value.tasks.a?.state).toBe("cancelled");
+    expect(value.tasks.b?.state).toBe("cancelled");
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the initial durable checkpoint cannot be written", async () => {
+    const store = new InMemoryAgentRunStore();
+    vi.spyOn(store, "save").mockRejectedValueOnce(new Error("checkpoint unavailable"));
+    const registry = new InMemoryAgentRegistry();
+    registry.register(manifest);
+    const execute = vi.fn(async (envelope: AgentTaskEnvelope) => result(envelope));
+    const subject = new AgentExecutionRuntime({
+      registry, authorize: async ({ task: current }) => ({ authorizedCapabilities: [...current.requiredCapabilities], policyVersion: "policy-v1" }),
+      execute, runStore: store,
+    });
+    await expect(subject.run(plan([task("a")]), principal, { traceId: "t", correlationId: "c" }))
+      .rejects.toThrow("checkpoint unavailable");
+    expect(execute).not.toHaveBeenCalled();
+  });
+
 });
