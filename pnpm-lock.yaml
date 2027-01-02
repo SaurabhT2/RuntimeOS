@@ -148,6 +148,31 @@ importers:
 
   packages/agent-orchestration: {}
 
+  packages/agent-runtime:
+    dependencies:
+      '@ai-gateway/agent-orchestration':
+        specifier: workspace:*
+        version: link:../agent-orchestration
+      '@ai-gateway/agent-registry':
+        specifier: workspace:*
+        version: link:../agent-registry
+      '@ai-gateway/policy-engine':
+        specifier: workspace:*
+        version: link:../policy-engine
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.1
+        version: 22.20.0
+      '@vitest/coverage-v8':
+        specifier: ^2.1.5
+        version: 2.1.9(vitest@2.1.9(@types/node@22.20.0))
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.5
+        version: 2.1.9(@types/node@22.20.0)
+
   packages/agent-registry: {}
 
   packages/budget-governance:

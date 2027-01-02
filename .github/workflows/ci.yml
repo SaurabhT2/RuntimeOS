@@ -63,18 +63,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Format R-35 changed files with the repository staged-file utility
+      - name: Format R-36 changed files with the repository staged-file utility
         run: |
-          files="packages/pipeline-orchestrator/src/pipeline-orchestrator.ts packages/pipeline-orchestrator/test/pipeline-orchestrator.test.ts packages/pipeline-orchestrator/README.md packages/gateway-runtime/src/http/validate-pipeline-request.ts packages/gateway-runtime/src/http/routes/execute-pipeline.ts packages/gateway-runtime/test/http/validate-pipeline-request.test.ts packages/gateway-runtime/test/http/routes/execute-pipeline.test.ts examples/pipeline-client/src/index.mjs docs/api/openapi.yaml docs/adr/README.md docs/adr/0041-conditional-pipeline-step-execution.md docs/engineering/R-35-implementation-process.md docs/engineering/R-33-to-R-36-implementation-process.md docs/roadmap/90-percent-completion-plan.md"
+          files="packages/agent-runtime/src/index.ts packages/agent-runtime/src/runtime.ts packages/agent-runtime/test/runtime.test.ts packages/agent-runtime/README.md packages/agent-runtime/package.json packages/agent-runtime/tsconfig.json packages/pipeline-orchestrator/src/pipeline-orchestrator.ts packages/pipeline-orchestrator/test/pipeline-orchestrator.test.ts packages/pipeline-orchestrator/README.md packages/gateway-runtime/src/http/validate-pipeline-request.ts packages/gateway-runtime/src/http/routes/execute-pipeline.ts packages/gateway-runtime/test/http/validate-pipeline-request.test.ts packages/gateway-runtime/test/http/routes/execute-pipeline.test.ts examples/pipeline-client/src/index.mjs docs/api/openapi.yaml docs/adr/README.md docs/adr/0041-conditional-pipeline-step-execution.md docs/engineering/R-35-implementation-process.md docs/engineering/R-33-to-R-36-implementation-process.md docs/roadmap/90-percent-completion-plan.md"
           for file in $files; do
             printf '\n' >> "$file"
           done
           git add -- $files
           pnpm format:staged
           for file in $files; do
-            echo "<<<R35_DOC_FORMAT_BEGIN:$file>>>"
+            echo "<<<R36_DOC_FORMAT_BEGIN:$file>>>"
             cat "$file"
-            echo "<<<R35_DOC_FORMAT_END:$file>>>"
+            echo "<<<R36_DOC_FORMAT_END:$file>>>"
           done
 
       - name: Format check
