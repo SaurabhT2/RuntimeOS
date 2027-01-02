@@ -120,7 +120,7 @@ No planner-supplied capability list may be treated as an authorization grant. Th
   `bb6c310ce1a12c620aa52f20a15dee827db1928d`, run #488 / ID
   `53316239880`; 22 pipeline-orchestrator, 17 validator, 16 route and
   163 gateway-runtime tests passed. Status: complete (CI-validated).
-- **R-36:** A live bounded task executor and lifecycle are not yet demonstrated. Status: in progress.
+- **R-36:** A bounded agent runtime is implemented and wired into the shared gateway composition. It enforces identity/manifest checks, default-deny exact-scope capability policy, concurrency, timeout/cancellation propagation, direct dependency output isolation and trace/cost accounting. Exact-SHA CI validation is pending; see `R-36-implementation-process.md`.
 
 ## 7. Next agent instructions
 

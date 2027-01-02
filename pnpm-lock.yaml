@@ -365,6 +365,12 @@ importers:
 
   packages/gateway-runtime:
     dependencies:
+      '@ai-gateway/agent-registry':
+        specifier: workspace:*
+        version: link:../agent-registry
+      '@ai-gateway/agent-runtime':
+        specifier: workspace:*
+        version: link:../agent-runtime
       '@ai-gateway/budget-governance':
         specifier: workspace:*
         version: link:../budget-governance

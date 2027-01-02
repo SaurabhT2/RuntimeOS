@@ -3,7 +3,7 @@ import { InMemoryAgentRegistry } from "@ai-gateway/agent-registry";
 import type { AgentManifest } from "@ai-gateway/agent-registry";
 import type { AgentTask, AgentTaskEnvelope, AgentTaskResult, ExecutionPlan } from "@ai-gateway/agent-orchestration";
 import type { PolicyAuthorizationContext } from "@ai-gateway/policy-engine";
-import { AgentExecutionRuntime } from "../src/index.js";
+import { AgentExecutionRuntime, StaticAgentTaskAuthorizer } from "../src/index.js";
 
 const manifest: AgentManifest = {
   id: "research",
@@ -125,7 +125,7 @@ describe("AgentExecutionRuntime", () => {
   it("skips dependants after a failed required dependency and does not expose its output", async () => {
     const execute = vi.fn(async (envelope) => ({ ...result(envelope), state: "failed" as const, outputRef: undefined }));
     const { runtime: subject } = runtime(execute);
-    const value = await subject.run(plan([task("a"), task("b", ["a"]), task("c")]), principal,
+    const value = await subject.run(plan([task("a"), task("b", ["a"])]), principal,
       { traceId: "t", correlationId: "c" });
     expect(value.status).toBe("failed");
     expect(value.tasks.b?.state).toBe("skipped");
@@ -161,19 +161,70 @@ describe("AgentExecutionRuntime", () => {
       return result(envelope);
     });
     const { runtime: subject } = runtime(execute);
-    const value = await subject.run(plan([task("a"), task("b"), task("c")]), principal,
+    const cancelPlan = { ...plan([task("a"), task("b"), task("c")]), limits: { ...plan([task("a"), task("b"), task("c")]).limits, maxParallelTasks: 1 } };
+    const value = await subject.run(cancelPlan, principal,
       { traceId: "t", correlationId: "c" }, controller.signal);
     expect(value.status).toBe("cancelled");
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
-  it("enforces actual aggregate spend even when each individual task is in budget", async () => {
-    const execute = vi.fn(async (envelope: AgentTaskEnvelope) => ({ ...result(envelope), estimatedCostUsd: 0.8 }));
-    const valuePlan = { ...plan([task("a"), task("b")]), limits: { ...plan([task("a"), task("b")]).limits, maxTotalCostUsd: 1 } };
-    const { runtime: subject } = runtime(execute);
-    const value = await subject.run(valuePlan, principal, { traceId: "t", correlationId: "c" });
-    expect(value.totalCostUsd).toBe(1.6);
-    expect(value.tasks.b?.state).toBe("failed");
-    expect(value.tasks.b?.errorCode).toBe("PLAN_BUDGET_EXCEEDED");
+  it("rejects aggregate task ceilings above the plan budget before dispatch", async () => {
+    const valuePlan = {
+      ...plan([task("a"), task("b")]),
+      limits: { ...plan([task("a"), task("b")]).limits, maxTotalCostUsd: 1 },
+    };
+    const { runtime: subject, execute } = runtime();
+    await expect(subject.run(valuePlan, principal, { traceId: "t", correlationId: "c" }))
+      .rejects.toMatchObject({ name: "ExecutionPlanValidationError" });
+    expect(execute).not.toHaveBeenCalled();
   });
+  it("authorizes only exact principal, tenant, workspace, agent and requested capability scope", async () => {
+    const authorizer = new StaticAgentTaskAuthorizer({
+      policyVersion: "policy-v1",
+      rules: [{
+        organizationId: "org-1",
+        workspaceId: "ws-1",
+        principalId: "principal-1",
+        principalType: "application",
+        agentId: "research",
+        agentVersion: "1.0.0",
+        allowedCapabilities: ["web.search", "data.read"],
+      }],
+    });
+    const allowed = await authorizer.authorize({
+      task: task("a"),
+      manifest,
+      principal,
+      signal: new AbortController().signal,
+    });
+    expect(allowed).toEqual({ authorizedCapabilities: ["web.search"], policyVersion: "policy-v1" });
+    await expect(authorizer.authorize({
+      task: task("a"),
+      manifest,
+      principal: { ...principal, principalId: "other-principal" },
+      signal: new AbortController().signal,
+    })).rejects.toMatchObject({ code: "CAPABILITY_AUTHORIZATION_DENIED" });
+    await expect(authorizer.authorize({
+      task: { ...task("a"), requiredCapabilities: ["data.write"] },
+      manifest,
+      principal,
+      signal: new AbortController().signal,
+    })).rejects.toMatchObject({ code: "CAPABILITY_AUTHORIZATION_DENIED" });
+  });
+
+  it("rejects duplicate or malformed static agent policy rules", () => {
+    const rule = {
+      organizationId: "org-1",
+      workspaceId: "ws-1",
+      principalId: "principal-1",
+      principalType: "application" as const,
+      agentId: "research",
+      allowedCapabilities: ["web.search"],
+    };
+    expect(() => new StaticAgentTaskAuthorizer({ policyVersion: "p1", rules: [rule, rule] }))
+      .toThrow(/Duplicate agent task access rule/);
+    expect(() => new StaticAgentTaskAuthorizer({ policyVersion: "", rules: [rule] }))
+      .toThrow(/policy version is required/);
+  });
+
 });

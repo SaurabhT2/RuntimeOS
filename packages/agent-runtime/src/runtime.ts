@@ -25,9 +25,16 @@ export type AgentTaskAuthorizer = (input: {
   readonly signal: AbortSignal;
 }) => Promise<AgentTaskAuthorization>;
 
+export interface AgentTaskExecutionContext {
+  readonly authorization: PolicyAuthorizationContext;
+  /** Resolves only a direct dependency reference supplied in this task envelope. */
+  readonly resolveDependencyOutput: (outputRef: string) => AgentTaskResult | undefined;
+}
+
 export type AgentTaskExecutor = (
   envelope: AgentTaskEnvelope,
   signal: AbortSignal,
+  context: AgentTaskExecutionContext,
 ) => Promise<AgentTaskResult>;
 
 export interface AgentRuntimeOptions {
@@ -109,6 +116,30 @@ function taskResultWithinBudget(task: AgentTask, result: AgentTaskResult): boole
     result.latencyMs >= 0;
 }
 
+function withAbort<T>(
+  operation: Promise<T>,
+  signal: AbortSignal,
+  code: string,
+  message: string,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const cleanup = () => signal.removeEventListener("abort", onAbort);
+    const onAbort = () => {
+      cleanup();
+      reject(new AgentExecutionRuntimeError(code, message));
+    };
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+    operation.then(
+      (value) => { cleanup(); resolve(value); },
+      (error: unknown) => { cleanup(); reject(error); },
+    );
+  });
+}
+
 function asErrorCode(error: unknown): string {
   if (error instanceof AgentExecutionRuntimeError) return error.code;
   if (error instanceof Error && error.name === "AbortError") return "TASK_CANCELLED";
@@ -160,6 +191,7 @@ export class AgentExecutionRuntime {
     const states: Record<string, ExecutionTaskState> = Object.create(null) as Record<string, ExecutionTaskState>;
     const records: Record<string, AgentTaskRunRecord> = Object.create(null) as Record<string, AgentTaskRunRecord>;
     const results = new Map<string, AgentTaskResult>();
+    const outputStore = new Map<string, AgentTaskResult>();
     for (const task of plan.tasks) states[task.id] = "pending";
 
     let stopScheduling = false;
@@ -183,12 +215,12 @@ export class AgentExecutionRuntime {
       try {
         if (taskController.signal.aborted) throw new AgentExecutionRuntimeError("TASK_CANCELLED", "Task was cancelled before dispatch.");
         const manifest = manifests.get(task.id)!;
-        const authorization = await this.authorizeTask({
-          task,
-          manifest,
-          principal,
-          signal: taskController.signal,
-        });
+        const authorization = await withAbort(
+          this.authorizeTask({ task, manifest, principal, signal: taskController.signal }),
+          taskController.signal,
+          rootController.signal.aborted ? "RUN_CANCELLED_OR_DEADLINE" : "TASK_TIMEOUT",
+          "Agent task authorization was cancelled or exceeded its deadline.",
+        );
         const allowed = new Set(authorization.authorizedCapabilities);
         if (authorization.policyVersion.trim().length === 0 ||
             allowed.size !== authorization.authorizedCapabilities.length ||
@@ -219,32 +251,47 @@ export class AgentExecutionRuntime {
           budget: { ...task.budget },
           trace: { ...trace },
         });
-        const result = await Promise.race([
-          this.executeTask(envelope, taskController.signal),
-          new Promise<never>((_, reject) => {
-            taskController.signal.addEventListener("abort", () => reject(new AgentExecutionRuntimeError(
-              rootController.signal.aborted ? "RUN_CANCELLED_OR_DEADLINE" : "TASK_TIMEOUT",
-              rootController.signal.aborted ? "Agent run was cancelled or exceeded its deadline." : "Agent task exceeded its timeout.",
-            )), { once: true });
-          }),
-        ]);
+        const permittedOutputRefs = new Set(dependencyOutputs.map((item) => item.outputRef));
+        const executionContext: AgentTaskExecutionContext = {
+          authorization: principal,
+          resolveDependencyOutput: (outputRef) =>
+            permittedOutputRefs.has(outputRef) ? outputStore.get(outputRef) : undefined,
+        };
+        const result = await withAbort(
+          this.executeTask(envelope, taskController.signal, executionContext),
+          taskController.signal,
+          rootController.signal.aborted ? "RUN_CANCELLED_OR_DEADLINE" : "TASK_TIMEOUT",
+          rootController.signal.aborted
+            ? "Agent run was cancelled or exceeded its deadline."
+            : "Agent task exceeded its timeout.",
+        );
         if (!taskResultWithinBudget(task, result)) {
           throw new AgentExecutionRuntimeError("TASK_RESULT_OUT_OF_BOUNDS", "Agent result identity, cost or token usage exceeded its task envelope.");
         }
-        results.set(task.id, immutable(result));
+        const storedResult = immutable({
+          ...result,
+          ...(result.state === "succeeded"
+            ? { outputRef: result.outputRef ?? `runtimeos:${runId}:${task.id}` }
+            : {}),
+        });
+        results.set(task.id, storedResult);
+        if (storedResult.state === "succeeded" && storedResult.outputRef) {
+          outputStore.set(storedResult.outputRef, storedResult);
+        }
         totalCostUsd += result.estimatedCostUsd;
         totalInputTokens += result.inputTokens;
         totalOutputTokens += result.outputTokens;
         if (totalCostUsd > plan.limits.maxTotalCostUsd) {
           throw new AgentExecutionRuntimeError("PLAN_BUDGET_EXCEEDED", "Aggregate actual task spend exceeded the plan budget.");
         }
-        states[task.id] = result.state === "succeeded" ? "succeeded" : result.state;
+        const terminalState: ExecutionTaskState = result.state;
+        states[task.id] = terminalState;
         records[task.id] = immutable({
           taskId: task.id,
-          state: states[task.id],
+          state: terminalState,
           startedAt: new Date(taskStarted).toISOString(),
           finishedAt: new Date(this.now()).toISOString(),
-          result,
+          result: storedResult,
           ...(result.errorCode ? { errorCode: result.errorCode } : {}),
         });
         if (task.required && result.state !== "succeeded") {
@@ -253,10 +300,12 @@ export class AgentExecutionRuntime {
         }
       } catch (error) {
         const code = asErrorCode(error);
-        states[task.id] = code === "TASK_CANCELLED" || code === "RUN_CANCELLED_OR_DEADLINE" ? "cancelled" : "failed";
+        const terminalState: ExecutionTaskState =
+          code === "TASK_CANCELLED" || code === "RUN_CANCELLED_OR_DEADLINE" ? "cancelled" : "failed";
+        states[task.id] = terminalState;
         records[task.id] = immutable({
           taskId: task.id,
-          state: states[task.id],
+          state: terminalState,
           startedAt: new Date(taskStarted).toISOString(),
           finishedAt: new Date(this.now()).toISOString(),
           errorCode: code,

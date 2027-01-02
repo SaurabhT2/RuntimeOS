@@ -205,6 +205,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
   async execute(
     req: ExecuteRequest,
     authorization?: PolicyAuthorizationContext,
+    signal?: AbortSignal,
   ): Promise<ExecuteResponse> {
     const requestId = req.requestId ?? this.generateRequestId();
     this.validate(req);
@@ -264,6 +265,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
             i > 0,
             deadlineAt,
             strategyDecision,
+            signal,
           );
           const response = buildExecuteResponse(result, meta);
           this.telemetry.recordMetric("orchestrator.execute.success", 1, {
@@ -614,6 +616,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     failedOver: boolean,
     deadlineAt: number | undefined,
     strategyDecision: StrategyDecision | undefined,
+    signal?: AbortSignal,
   ): Promise<{ result: Awaited<ReturnType<ProviderAdapter["invoke"]>>; meta: ExecutionMeta }> {
     const resolved = await this.resolveCandidate(req, candidate, deadlineAt, requestId);
     const invocation = buildNormalizedInvocation(req, candidate, strategyDecision);
@@ -632,10 +635,15 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
               Math.max(deadlineAt - this.now(), 0),
             );
           }
-          return resolved.adapter.invoke(invocation, resolved.cred);
+          if (signal?.aborted) {
+            throw new GatewayError("CANCELLED", "Execution was cancelled before provider invocation.", false);
+          }
+          return resolved.adapter.invoke(invocation, resolved.cred, signal);
         },
         candidate.retryPolicy,
-        deadlineAt === undefined ? undefined : { deadlineAt, now: this.now },
+        deadlineAt === undefined && !signal
+          ? undefined
+          : { ...(deadlineAt !== undefined ? { deadlineAt, now: this.now } : {}), ...(signal ? { signal } : {}) },
       );
 
       const latencyMs = this.now() - startedAt;

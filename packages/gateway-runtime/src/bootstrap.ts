@@ -88,6 +88,9 @@ import {
   budgetProviderExclusionRule,
 } from "@ai-gateway/budget-governance";
 import { DefaultPipelineOrchestrator } from "@ai-gateway/pipeline-orchestrator";
+import { AgentExecutionRuntime, AgentExecutionRuntimeError, StaticAgentTaskAuthorizer, type AgentTaskAccessRule, type AgentTaskAuthorizer } from "@ai-gateway/agent-runtime";
+import { BUILT_IN_AGENTS, InMemoryAgentRegistry } from "@ai-gateway/agent-registry";
+import type { AgentTaskExecutor, AgentTaskResult } from "@ai-gateway/agent-runtime";
 
 /**
  * The RuntimeOS composition root — architecture §6.4's "the only place in
@@ -174,6 +177,10 @@ export interface GatewayRuntimeConfig {
   budgetEnforcementMode?: BudgetEnforcementMode;
   /** (v1.2, EM-10, ADR-014) Platform-wide pipeline step cap. Defaults to `pipeline-orchestrator`'s own default (20) when omitted. */
   maxPipelineSteps?: number;
+  /** Exact-scope grants for agent dispatch; omitted means default deny. */
+  agentTaskAccessPolicies?: AgentTaskAccessRule[];
+  /** Immutable version label for the active agent task access policy set. */
+  agentTaskPolicyVersion?: string;
 }
 
 export interface GatewayApp {
@@ -231,6 +238,8 @@ export interface GatewayApp {
    * request is completely unaffected by this existing).
    */
   pipelineOrchestrator: DefaultPipelineOrchestrator;
+  /** Bounded agent DAG runtime; capability authorization fails closed unless a Control Plane authorizer is injected. */
+  agentRuntime: AgentExecutionRuntime;
 }
 
 /**
@@ -266,6 +275,10 @@ export interface BootstrapOverrides {
   credentialEncryptor?: CredentialEncryptor;
   /** Production enforcement requires an explicitly supplied durable ledger. */
   durableBudgetLedger?: DurableBudgetLedger;
+  /** Control Plane callback that revalidates principal, tenant, agent version and requested capabilities per task. */
+  agentTaskAuthorizer?: AgentTaskAuthorizer;
+  /** Optional host adapter; defaults to the shared RuntimeOS ExecutionOrchestrator. */
+  agentTaskExecutor?: AgentTaskExecutor;
 }
 
 async function loadGatewayConfig(
@@ -633,6 +646,87 @@ export async function bootstrap(
     maxSteps: runtimeConfig.maxPipelineSteps,
   });
 
+  // --- Bounded Agent Execution (R-36) --------------------------------------
+  // Agent manifests are platform-owned, immutable registry contracts. Task
+  // capability names remain requests; a host-supplied Control Plane callback
+  // must authorize each task before the execution adapter is invoked.
+  const agentRegistry = new InMemoryAgentRegistry();
+  for (const manifest of BUILT_IN_AGENTS) agentRegistry.register(manifest);
+  const defaultAgentTaskExecutor: AgentTaskExecutor = async (envelope, signal, context) => {
+    const dependencyResults = envelope.dependencyOutputs
+      .map((reference) => context.resolveDependencyOutput(reference.outputRef))
+      .filter((result): result is AgentTaskResult => result !== undefined)
+      .map((result) => ({
+        taskId: result.taskId,
+        summary: result.summary,
+        evidenceRefs: result.evidenceRefs,
+        assumptions: result.assumptions,
+        unknowns: result.unknowns,
+      }));
+    const request: ExecuteRequest = {
+      contractVersion: "1.1",
+      task: "complex_reasoning",
+      input: {
+        text: JSON.stringify({
+          objective: envelope.objective,
+          successCriteria: envelope.successCriteria,
+          constraints: envelope.constraints,
+          contextRefs: envelope.contextRefs,
+          evidenceRefs: envelope.evidenceRefs,
+          dependencyResults,
+        }),
+      },
+      tenant: {
+        organizationId: envelope.tenantId,
+        workspaceId: envelope.workspaceId,
+      },
+      requestId: envelope.runId + ":" + envelope.taskId,
+      correlationId: envelope.trace.correlationId,
+    };
+    const response = await orchestrator.execute(request, context.authorization, signal);
+    const summary =
+      response.output.text ??
+      (response.output.json === undefined ? "" : (JSON.stringify(response.output.json) ?? ""));
+    return {
+      taskId: envelope.taskId,
+      agentId: envelope.agentId,
+      agentVersion: envelope.agentVersion,
+      state: response.finishReason === "cancelled" ? "cancelled" : "succeeded",
+      summary,
+      outputRef: "runtimeos:" + envelope.runId + ":" + envelope.taskId,
+      evidenceRefs: [...envelope.evidenceRefs],
+      assumptions: [],
+      unknowns: [],
+      proposedActions: [],
+      estimatedCostUsd: response.usage.estimatedCostUsd,
+      inputTokens: response.usage.inputTokens,
+      outputTokens: response.usage.outputTokens,
+      latencyMs: response.execution.latencyMs,
+      warnings: [],
+    };
+  };
+  const configuredAgentAuthorizer = runtimeConfig.agentTaskAccessPolicies?.length
+    ? new StaticAgentTaskAuthorizer({
+        policyVersion: runtimeConfig.agentTaskPolicyVersion ?? "",
+        rules: runtimeConfig.agentTaskAccessPolicies,
+      })
+    : undefined;
+  const agentTaskAuthorizer: AgentTaskAuthorizer =
+    overrides.agentTaskAuthorizer ??
+    (configuredAgentAuthorizer
+      ? configuredAgentAuthorizer.authorize.bind(configuredAgentAuthorizer)
+      : async () => {
+          throw new AgentExecutionRuntimeError(
+            "CONTROL_PLANE_AUTHORIZER_UNAVAILABLE",
+            "Agent task dispatch requires a configured Control Plane authorizer.",
+          );
+        });
+  const agentRuntime = new AgentExecutionRuntime({
+    registry: agentRegistry,
+    authorize: agentTaskAuthorizer,
+    execute: overrides.agentTaskExecutor ?? defaultAgentTaskExecutor,
+  });
+
   return {
     telemetry,
     gatewayConfig: parsedGatewayConfig.data,
@@ -656,5 +750,6 @@ export async function bootstrap(
     budgetEnforcer: wiredBudgetEnforcer,
     budgetLedger: wiredBudgetLedger,
     pipelineOrchestrator,
+    agentRuntime,
   };
 }

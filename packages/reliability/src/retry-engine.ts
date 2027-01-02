@@ -13,6 +13,8 @@ export interface RetryExecutionOptions {
   deadlineAt?: number;
   /** Injectable clock; defaults to Date.now. */
   now?: () => number;
+  /** Abort signal checked before each attempt and during backoff. */
+  signal?: AbortSignal;
 }
 
 export interface RetryEngine {
@@ -99,6 +101,9 @@ export class DefaultRetryEngine implements RetryEngine {
 
     const now = options.now ?? Date.now;
     const assertWithinDeadline = (): number | undefined => {
+      if (options.signal?.aborted) {
+        throw new GatewayError("CANCELLED", "Execution was cancelled.", false);
+      }
       if (options.deadlineAt === undefined) return undefined;
       const remainingMs = options.deadlineAt - now();
       if (remainingMs <= 0) {
@@ -133,7 +138,23 @@ export class DefaultRetryEngine implements RetryEngine {
           );
         }
         if (delayMs > 0) {
-          await this.sleep(delayMs);
+          if (!options.signal) {
+            await this.sleep(delayMs);
+          } else {
+            await new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(() => {
+                options.signal?.removeEventListener("abort", onAbort);
+                resolve();
+              }, delayMs);
+              const onAbort = () => {
+                clearTimeout(timer);
+                options.signal?.removeEventListener("abort", onAbort);
+                reject(new GatewayError("CANCELLED", "Execution was cancelled during retry backoff.", false));
+              };
+              options.signal?.addEventListener("abort", onAbort, { once: true });
+              if (options.signal?.aborted) onAbort();
+            });
+          }
         }
         assertWithinDeadline();
         attempt += 1;

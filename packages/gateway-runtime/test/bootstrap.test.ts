@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { InMemoryModelStore } from "@ai-gateway/model-registry";
+import type { AgentTask, ExecutionPlan } from "@ai-gateway/agent-runtime";
 import { bootstrap as bootstrapRuntime } from "../src/bootstrap.js";
 import { InMemoryBudgetLedger } from "@ai-gateway/budget-governance";
 import { fakeAdapter, TEST_MODEL_SEED, testRuntimeConfig } from "../src/testing/fixtures.js";
@@ -86,6 +87,7 @@ describe("bootstrap", () => {
     expect(app.rateLimit).toBeDefined();
     expect(app.cache).toBeDefined();
     expect(app.pipeline).toBeDefined();
+    expect(app.agentRuntime).toBeDefined();
     expect(app.adapters.map((a) => a.id).sort()).toEqual(["groq", "nvidia-nim"]);
   });
 
@@ -736,4 +738,96 @@ describe("bootstrap", () => {
       },
     );
   });
+  it("fails closed when agent task authorization is not configured", async () => {
+    const app = await bootstrap(testRuntimeConfig(), {
+      adapters: [fakeAdapter({ id: "groq" }), fakeAdapter({ id: "nvidia-nim" })],
+      modelRegistrySeed: TEST_MODEL_SEED,
+    });
+    const task: AgentTask = {
+      id: "research-1",
+      agentId: "research",
+      agentVersion: "1.0.0",
+      objective: "Summarize the supplied research question.",
+      successCriteria: ["Return a concise summary."],
+      constraints: [],
+      dependencies: [],
+      required: true,
+      contextRefs: [],
+      evidenceRefs: [],
+      requiredCapabilities: ["web.search"],
+      budget: { maxCostUsd: 1, maxInputTokens: 2000, maxOutputTokens: 1000, timeoutMs: 30000, estimatedCostUsd: 0.1 },
+    };
+    const plan: ExecutionPlan = {
+      id: "agent-plan-1",
+      version: "1.0.0",
+      tenantId: "org-1",
+      workspaceId: "ws-1",
+      requestedBy: "test-principal",
+      objective: "Research a bounded question.",
+      createdAt: new Date().toISOString(),
+      limits: { maxTasks: 2, maxParallelTasks: 1, maxDependencyDepth: 2, maxTotalCostUsd: 1, maxTaskTimeoutMs: 30000, maxPlanDurationMs: 60000 },
+      tasks: [task],
+    };
+    const result = await app.agentRuntime.run(
+      plan,
+      { ...TEST_AUTHORIZATION, tenant: { organizationId: "org-1", workspaceId: "ws-1" } },
+      { traceId: "trace-agent-1", correlationId: "correlation-agent-1" },
+    );
+    expect(result.status).toBe("failed");
+    expect(result.tasks["research-1"]?.errorCode).toBe("CONTROL_PLANE_AUTHORIZER_UNAVAILABLE");
+  });
+
+  it("dispatches an authorized agent task through the shared execution orchestrator", async () => {
+    const app = await bootstrap(
+      testRuntimeConfig({
+        agentTaskPolicyVersion: "test-policy-v1",
+        agentTaskAccessPolicies: [{
+          organizationId: "org-1",
+          workspaceId: "ws-1",
+          principalId: "test-principal",
+          principalType: "application",
+          agentId: "research",
+          agentVersion: "1.0.0",
+          allowedCapabilities: ["web.search"],
+        }],
+      }),
+      {
+        adapters: [fakeAdapter({ id: "groq", text: "agent result" }), fakeAdapter({ id: "nvidia-nim" })],
+        modelRegistrySeed: TEST_MODEL_SEED,
+      },
+    );
+    const task: AgentTask = {
+      id: "research-1",
+      agentId: "research",
+      agentVersion: "1.0.0",
+      objective: "Summarize the supplied research question.",
+      successCriteria: ["Return a concise summary."],
+      constraints: [],
+      dependencies: [],
+      required: true,
+      contextRefs: [],
+      evidenceRefs: [],
+      requiredCapabilities: ["web.search"],
+      budget: { maxCostUsd: 1, maxInputTokens: 2000, maxOutputTokens: 1000, timeoutMs: 30000, estimatedCostUsd: 0.1 },
+    };
+    const plan: ExecutionPlan = {
+      id: "agent-plan-2",
+      version: "1.0.0",
+      tenantId: "org-1",
+      workspaceId: "ws-1",
+      requestedBy: "test-principal",
+      objective: "Research a bounded question.",
+      createdAt: new Date().toISOString(),
+      limits: { maxTasks: 2, maxParallelTasks: 1, maxDependencyDepth: 2, maxTotalCostUsd: 1, maxTaskTimeoutMs: 30000, maxPlanDurationMs: 60000 },
+      tasks: [task],
+    };
+    const result = await app.agentRuntime.run(
+      plan,
+      { ...TEST_AUTHORIZATION, tenant: { organizationId: "org-1", workspaceId: "ws-1" } },
+      { traceId: "trace-agent-2", correlationId: "correlation-agent-2" },
+    );
+    expect(result.status).toBe("completed");
+    expect(result.tasks["research-1"]?.result?.summary).toBe("agent result");
+  });
+
 });
