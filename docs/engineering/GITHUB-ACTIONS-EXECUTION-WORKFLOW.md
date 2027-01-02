@@ -104,15 +104,15 @@ This establishes the working alternative to the Vercel sandbox for source implem
 
 For each release, record:
 
-| Field | Required evidence |
-|---|---|
-| Scope | Roadmap ID and acceptance criteria |
-| Baseline | Starting main SHA and tree SHA |
-| Implementation | Changed paths and concise behaviour summary |
-| Publication | Commit SHA, parent SHA and expected-SHA result |
-| CI | Workflow run ID/number, exact head SHA, conclusion |
-| Test evidence | Required job/step results and relevant integration evidence |
-| Deployment | Target and smoke-test result, or explicit pending reason |
-| Status | Not started / in progress / implemented / CI validated / deployment accepted |
+| Field          | Required evidence                                                            |
+| -------------- | ---------------------------------------------------------------------------- |
+| Scope          | Roadmap ID and acceptance criteria                                           |
+| Baseline       | Starting main SHA and tree SHA                                               |
+| Implementation | Changed paths and concise behaviour summary                                  |
+| Publication    | Commit SHA, parent SHA and expected-SHA result                               |
+| CI             | Workflow run ID/number, exact head SHA, conclusion                           |
+| Test evidence  | Required job/step results and relevant integration evidence                  |
+| Deployment     | Target and smoke-test result, or explicit pending reason                     |
+| Status         | Not started / in progress / implemented / CI validated / deployment accepted |
 
 No future agent should rely on a previous chat's narrative where the live repository and Actions evidence can be inspected directly.

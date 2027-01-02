@@ -96,12 +96,12 @@ No planner-supplied capability list may be treated as an authorization grant. Th
 
 Record each follow-up commit and its exact Actions run below. Never reuse the run number from a prior commit as evidence for a later commit.
 
-| Release | Implementation commit | CI run | Release-specific evidence | Status |
-|---|---|---|---|---|
-| R-33 | 72fab12e581b7f0d5d898d38128987caa3a86361 | #461 passed | Operational route tests and OpenAPI conformance still require exact verification | In progress |
-| R-34 | — | — | Container/deployment and rollback smoke evidence not yet recorded | In progress |
-| R-35 | Existing pipeline implementation | — | Conditional-step acceptance not yet demonstrated | In progress |
-| R-36 | Existing registry/plan/scheduler foundations | — | Live bounded task executor and lifecycle not yet demonstrated | In progress |
+| Release | Implementation commit                        | CI run      | Release-specific evidence                                                        | Status      |
+| ------- | -------------------------------------------- | ----------- | -------------------------------------------------------------------------------- | ----------- |
+| R-33    | 72fab12e581b7f0d5d898d38128987caa3a86361     | #461 passed | Operational route tests and OpenAPI conformance still require exact verification | In progress |
+| R-34    | —                                            | —           | Container/deployment and rollback smoke evidence not yet recorded                | In progress |
+| R-35    | Existing pipeline implementation             | —           | Conditional-step acceptance not yet demonstrated                                 | In progress |
+| R-36    | Existing registry/plan/scheduler foundations | —           | Live bounded task executor and lifecycle not yet demonstrated                    | In progress |
 
 ## 7. Next agent instructions
 

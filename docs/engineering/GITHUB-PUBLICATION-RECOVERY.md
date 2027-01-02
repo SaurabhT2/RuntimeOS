@@ -79,7 +79,6 @@ Never publish a file read from a hosted workspace unless its full byte/character
 
 On 2027-01-02, the first R-31/R-32 publication attempt treated shortened session-file payloads as complete. GitHub Actions caught the resulting pnpm lockfile mismatch. The repository was restored to the last verified source tree before retrying. The recovery used a chunked, length-checked unified patch, context-checked application against GitHub main, complete blob creation, and a single parent-checked tree/commit publication. This document records the reusable safeguards discovered during that recovery.
 
-
 ## Current execution route while Vercel is unavailable (2027-01-02)
 
 Vercel sandbox/workspace execution is unavailable until 2027-02-01. During this window, use the connected GitHub integration to inspect source and create complete Git blobs/trees/commits, then advance `main` with a non-force expected-SHA check. GitHub Actions is the execution environment and must run the repository's real CI commands on the exact published SHA. Inspect job steps and logs for failures, publish corrective commits on the latest main head, and repeat. Do not treat successful Git object publication as validation.
