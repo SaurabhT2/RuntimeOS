@@ -494,18 +494,26 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
   ): Promise<{ result: Awaited<ReturnType<ProviderAdapter["invoke"]>>; meta: ExecutionMeta }> {
     const resolved = await this.resolveCandidate(req, candidate, deadlineAt);
     const invocation = buildNormalizedInvocation(req, candidate, strategyDecision);
-    if (deadlineAt !== undefined) {
-      invocation.timeoutMs = Math.min(invocation.timeoutMs, Math.max(deadlineAt - this.now(), 0));
-    }
+    const configuredTimeoutMs = invocation.timeoutMs;
 
     const startedAt = this.now();
     let attemptCount = 0;
     try {
-      const result = await this.retryEngine.execute(() => {
-        attemptCount++;
-        if (attemptCount > 1) this.lifecycleRegistry.transition(requestId, "retrying");
-        return resolved.adapter.invoke(invocation, resolved.cred);
-      }, candidate.retryPolicy);
+      const result = await this.retryEngine.execute(
+        () => {
+          attemptCount++;
+          if (attemptCount > 1) this.lifecycleRegistry.transition(requestId, "retrying");
+          if (deadlineAt !== undefined) {
+            invocation.timeoutMs = Math.min(
+              configuredTimeoutMs,
+              Math.max(deadlineAt - this.now(), 0),
+            );
+          }
+          return resolved.adapter.invoke(invocation, resolved.cred);
+        },
+        candidate.retryPolicy,
+        deadlineAt === undefined ? undefined : { deadlineAt, now: this.now },
+      );
 
       const latencyMs = this.now() - startedAt;
       await this.circuitBreaker?.recordSuccess(resolved.key);

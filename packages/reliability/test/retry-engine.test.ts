@@ -123,4 +123,87 @@ describe("DefaultRetryEngine", () => {
     await expect(engine.execute(fn, policy({ maxAttempts: 0 }))).rejects.toThrow(RangeError);
     expect(fn).not.toHaveBeenCalled();
   });
+  it("does not start an attempt after the absolute deadline has elapsed", async () => {
+    const engine = new DefaultRetryEngine();
+    const fn = vi.fn().mockResolvedValue("late");
+
+    await expect(
+      engine.execute(fn, policy(), { deadlineAt: 100, now: () => 100 }),
+    ).rejects.toSatisfy(
+      (error: unknown) => error instanceof GatewayError && error.code === "TIMEOUT",
+    );
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("does not sleep when the next backoff would consume the remaining deadline", async () => {
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const engine = new DefaultRetryEngine({ sleep, jitterSource: () => 1 });
+    const fn = vi.fn().mockRejectedValue(new GatewayError("RATE_LIMITED", "busy", true));
+
+    await expect(
+      engine.execute(
+        fn,
+        policy({ maxAttempts: 4, baseDelayMs: 50, maxDelayMs: 50, jitter: false }),
+        { deadlineAt: 150, now: () => 100 },
+      ),
+    ).rejects.toSatisfy(
+      (error: unknown) => error instanceof GatewayError && error.code === "TIMEOUT",
+    );
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("rechecks the deadline after sleep before starting another attempt", async () => {
+    let now = 0;
+    const sleep = vi.fn().mockImplementation(async (ms: number) => {
+      now += ms + 50;
+    });
+    const engine = new DefaultRetryEngine({ sleep, jitterSource: () => 1 });
+    const fn = vi.fn().mockRejectedValue(new GatewayError("TIMEOUT", "provider timeout", true));
+
+    await expect(
+      engine.execute(
+        fn,
+        policy({ maxAttempts: 3, baseDelayMs: 25, maxDelayMs: 25, jitter: false }),
+        { deadlineAt: 75, now: () => now },
+      ),
+    ).rejects.toSatisfy(
+      (error: unknown) => error instanceof GatewayError && error.code === "TIMEOUT",
+    );
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(sleep).toHaveBeenCalledWith(25);
+  });
+
+  it("recovers from a transient provider fault when retry and backoff fit the deadline", async () => {
+    let now = 0;
+    const sleep = vi.fn().mockImplementation(async (ms: number) => {
+      now += ms;
+    });
+    const engine = new DefaultRetryEngine({ sleep, jitterSource: () => 1 });
+    const fn = vi.fn()
+      .mockRejectedValueOnce(new GatewayError("RATE_LIMITED", "busy", true))
+      .mockResolvedValueOnce("recovered");
+
+    await expect(
+      engine.execute(
+        fn,
+        policy({ maxAttempts: 2, baseDelayMs: 25, maxDelayMs: 25, jitter: false }),
+        { deadlineAt: 100, now: () => now },
+      ),
+    ).resolves.toBe("recovered");
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledWith(25);
+  });
+
+  it("rejects non-finite retry deadlines and invalid delay configuration", async () => {
+    const engine = new DefaultRetryEngine();
+    const fn = vi.fn();
+
+    await expect(
+      engine.execute(fn, policy(), { deadlineAt: Number.POSITIVE_INFINITY }),
+    ).rejects.toThrow(RangeError);
+    await expect(engine.execute(fn, policy({ baseDelayMs: -1 }))).rejects.toThrow(RangeError);
+    await expect(engine.execute(fn, policy({ maxDelayMs: Number.NaN }))).rejects.toThrow(RangeError);
+    expect(fn).not.toHaveBeenCalled();
+  });
 });

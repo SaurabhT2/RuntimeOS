@@ -319,6 +319,34 @@ describe("DefaultExecutionOrchestrator.execute — deadline propagation", () => 
     expect(seenTimeoutMs).toBe(400);
   });
 
+  it("recomputes the provider timeout from the remaining deadline on each retry", async () => {
+    let now = 0;
+    const seenTimeouts: number[] = [];
+    const groq = fakeAdapter("groq", {
+      onInvoke: async (req) => {
+        seenTimeouts.push(req.timeoutMs);
+        if (seenTimeouts.length === 1) {
+          now = 300;
+          throw new GatewayError("RATE_LIMITED", "retry after transient throttle", true);
+        }
+        return { text: "recovered", usage: { inputTokens: 1, outputTokens: 1 }, finishReason: "stop" };
+      },
+    });
+    const orchestrator = buildOrchestrator({
+      adapterRegistry: new InMemoryProviderAdapterRegistry([groq]),
+      now: () => now,
+    });
+
+    const response = await orchestrator.execute(
+      baseRequest({ constraints: { maxLatencyMs: 500 } }),
+    );
+
+    expect(response.output.text).toBe("recovered");
+    expect(seenTimeouts).toHaveLength(2);
+    expect(seenTimeouts[0]).toBe(500);
+    expect(seenTimeouts[1]).toBe(200);
+  });
+
   it("fails the candidate immediately once the deadline has already elapsed, without calling the adapter", async () => {
     const groq = fakeAdapter("groq");
     const invokeSpy = vi.fn(groq.invoke);

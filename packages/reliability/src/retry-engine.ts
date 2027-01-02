@@ -3,13 +3,24 @@
  * verbatim).
  */
 
-import { isGatewayError, type GatewayError } from "@ai-gateway/core-contracts";
+import { GatewayError, isGatewayError } from "@ai-gateway/core-contracts";
 import type { RetryPolicy } from "./types.js";
 import { computeBackoffMs, type JitterSource } from "./backoff-policies.js";
 
 /** architecture §11, verbatim. */
+export interface RetryExecutionOptions {
+  /** Absolute deadline in the same clock domain as now. */
+  deadlineAt?: number;
+  /** Injectable clock; defaults to Date.now. */
+  now?: () => number;
+}
+
 export interface RetryEngine {
-  execute<T>(fn: () => Promise<T>, policy: RetryPolicy): Promise<T>;
+  execute<T>(
+    fn: () => Promise<T>,
+    policy: RetryPolicy,
+    options?: RetryExecutionOptions,
+  ): Promise<T>;
 }
 
 /** Injected in tests so retry timing can be asserted without real wall-clock delays. */
@@ -60,13 +71,43 @@ export class DefaultRetryEngine implements RetryEngine {
     this.jitterSource = options.jitterSource;
   }
 
-  async execute<T>(fn: () => Promise<T>, policy: RetryPolicy): Promise<T> {
-    if (policy.maxAttempts < 1) {
-      throw new RangeError(`policy.maxAttempts must be >= 1, got ${policy.maxAttempts}`);
+  async execute<T>(
+    fn: () => Promise<T>,
+    policy: RetryPolicy,
+    options: RetryExecutionOptions = {},
+  ): Promise<T> {
+    if (!Number.isInteger(policy.maxAttempts) || policy.maxAttempts < 1) {
+      throw new RangeError("policy.maxAttempts must be a positive integer, got " + policy.maxAttempts);
     }
+    if (!Number.isFinite(policy.baseDelayMs) || policy.baseDelayMs < 0) {
+      throw new RangeError("policy.baseDelayMs must be finite and >= 0, got " + policy.baseDelayMs);
+    }
+    if (!Number.isFinite(policy.maxDelayMs) || policy.maxDelayMs < 0) {
+      throw new RangeError("policy.maxDelayMs must be finite and >= 0, got " + policy.maxDelayMs);
+    }
+    if (!["exponential", "linear", "none"].includes(policy.backoff)) {
+      throw new RangeError("Unsupported retry backoff strategy: " + String(policy.backoff));
+    }
+    if (!Array.isArray(policy.retryableErrorCodes)) {
+      throw new TypeError("policy.retryableErrorCodes must be an array");
+    }
+    if (options.deadlineAt !== undefined && !Number.isFinite(options.deadlineAt)) {
+      throw new RangeError("options.deadlineAt must be finite, got " + options.deadlineAt);
+    }
+
+    const now = options.now ?? Date.now;
+    const assertWithinDeadline = (): number | undefined => {
+      if (options.deadlineAt === undefined) return undefined;
+      const remainingMs = options.deadlineAt - now();
+      if (remainingMs <= 0) {
+        throw new GatewayError("TIMEOUT", "Execution deadline exceeded before retry could continue.", true);
+      }
+      return remainingMs;
+    };
 
     let attempt = 1;
     for (;;) {
+      assertWithinDeadline();
       try {
         return await fn();
       } catch (error) {
@@ -77,9 +118,18 @@ export class DefaultRetryEngine implements RetryEngine {
         const delayMs = this.jitterSource
           ? computeBackoffMs(attempt, policy, this.jitterSource)
           : computeBackoffMs(attempt, policy);
+        const remainingMs = assertWithinDeadline();
+        if (remainingMs !== undefined && delayMs >= remainingMs) {
+          throw new GatewayError(
+            "TIMEOUT",
+            "Execution deadline would expire before the next retry attempt.",
+            true,
+          );
+        }
         if (delayMs > 0) {
           await this.sleep(delayMs);
         }
+        assertWithinDeadline();
         attempt += 1;
       }
     }
