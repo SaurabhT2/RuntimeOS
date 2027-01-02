@@ -689,12 +689,12 @@ R-28 does not claim distributed retry coordination, cross-replica circuit-breake
 
 #### Updated full-programme arithmetic
 
-The R-01–R-26 subtotal remains **2,600 implementation points / 2,575 validation points**. The R-27–R-39 subtotal increases from 625/425 to **750/575** after closing R-29 from 25/25 to 100/100 and R-30 from 50/25 to 100/100.
+The R-01–R-26 subtotal, recomputed directly from the item-level register in §9.2, is **2,250 implementation points / 2,175 validation points**. The R-27–R-39 subtotal is **750/575** after closing R-29 from 25/25 to 100/100 and R-30 from 50/25 to 100/100. This corrects the stale subtotal arithmetic carried forward in §9.13.
 
 - R-27–R-39 subtotal: **750 implementation points / 575 validation points**.
 - R-40–R-41 consumer acceptance: **0 / 0**.
-- **R-01–R-41:** 3,350 / 41 = **81.7% implementation**; 3,150 / 41 = **76.8% validation**.
-- **R-01–R-39 platform core:** 3,350 / 39 = **85.9% implementation**; 3,150 / 39 = **80.8% validation**.
+- **R-01–R-41:** 3,000 / 41 = **73.2% implementation**; 2,750 / 41 = **67.1% validation**.
+- **R-01–R-39 platform core:** 3,000 / 39 = **76.9% implementation**; 2,750 / 39 = **70.5% validation**.
 
 These are unweighted row-level arithmetic means. They are not a weighted programme maturity score.
 
