@@ -566,7 +566,7 @@ These are register-derived, unweighted progress indicators, not a weighted progr
 
 ### 9.12 Current-main reconciliation — R-22 through R-26 — 2027-01-02
 
-**Scope:** reconcile R-22–R-26 using their requirement-specific engineering records and exact-commit hosted GitHub Actions evidence. This section supersedes the earlier R-01–R-41 and R-01–R-39 aggregate figures in section 9.11 as the latest scoring status, but does not fabricate missing item scores for R-27–R-41.
+**Scope:** reconcile R-22–R-26 using their requirement-specific engineering records and exact-commit hosted GitHub Actions evidence, then recompute the full register using the existing R-27–R-41 row scores. This section supersedes the earlier R-01–R-41 and R-01–R-39 aggregate figures in section 9.11.
 
 #### Reconciled item scores
 
@@ -631,10 +631,10 @@ For an apples-to-apples comparison immediately before the R-22–R-26 upgrades, 
 - VERIFIED means repository-level requirement acceptance supported by the requirement-specific tests and cited hosted CI. It does not claim that production database migrations, tenant budget policies, provider credentials or application deployments have been configured in production.
 - R-22/R-23 deliberately leave production enforcing mode unavailable in deployment hosts until a durable ledger adapter is supplied; R-24 adds the durable PostgreSQL ledger, but production migrations and environment configuration remain operator/deployment work.
 - R-26 tests prove cancellation reaches the injected provider HTTP transport. They do not prove a provider stops server-side computation after a client disconnect. The optional AbortSignal contract is available to direct adapter consumers; end-to-end request-signal plumbing across every gateway transport remains a separate integration concern.
-- The 90% programme target remains the exit threshold. The 26-row cohort currently exceeds 90% on both unweighted measures; the full 41-row programme has not yet been recalculated and therefore cannot be declared at or above 90%.
+- The 90% programme target remains the exit threshold. The R-01–R-26 cohort exceeds 90% on both unweighted measures. The full R-01–R-41 register is now recalculated at 76.2% implementation and 69.5% validation, both still below target.
 
 #### Audit log
 
 | Date | Items | Change | Branch / commit | Evidence |
 |---|---|---|---|---|
-| 2027-01-02 | R-22–R-26; R-01–R-26 cohort | Reconciled five requirements to VERIFIED at 100%/100%; calculated the exact unweighted R-01–R-26 cohort score; marked the full R-01–R-41 aggregate for audit rather than inventing missing row scores. | main / latest publication commit 03df8e9854bced494fc1508e129c5f0b5de30678 | Actions #421 (R-22/R-23), #424 (R-24/R-25), #436 (R-26 implementation), #438 (final R-26 publication record). |
+| 2027-01-02 | R-22–R-26; R-01–R-26 cohort | Reconciled five requirements to VERIFIED at 100%/100%; recorded prior/current R-22–R-26 row scores; corrected the stale full-register aggregate using the existing R-27–R-41 rows. | main / latest publication commit 03df8e9854bced494fc1508e129c5f0b5de30678 | Actions #421 (R-22/R-23), #424 (R-24/R-25), #436 (R-26 implementation), #438 (final R-26 publication record). |
