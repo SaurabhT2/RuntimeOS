@@ -46,6 +46,41 @@ describe("POST /v1/embeddings", () => {
   it("rejects credential-free embedding routes for non-Ollama providers", async () => {
     await expect(startTestDispatchServer({ embeddingRoutes: [{ organizationId: "org-1", providerId: "groq", modelId: "embed-v1", credentialMode: "none" }] }, { adapters: [embeddingAdapter()] })).rejects.toThrow(/restricted to the local Ollama adapter/);
   });
+  it("uses an organization-level route when no workspace-specific route exists", async () => {
+    server = await startTestDispatchServer({
+      embeddingRoutes: [{ organizationId: "org-1", providerId: "groq", modelId: "org-embed-v1" }],
+    }, { adapters: [embeddingAdapter()] });
+    const response = await request("org route");
+    expect(response.status).toBe(200);
+    expect((await response.json()).model).toBe("org-embed-v1");
+  });
+
+  it("denies embedding use when the tenant capability policy does not grant embeddings", async () => {
+    server = await startTestDispatchServer({
+      requireCapabilityAccessPolicy: true,
+      capabilityAccessPolicies: [{
+        organizationId: "org-1", principalType: "user", role: "member",
+        allowedCapabilities: ["input_text", "output_text"],
+      }],
+      embeddingRoutes: [{ organizationId: "org-1", workspaceId: "ws-1", providerId: "groq", modelId: "embed-v1" }],
+    }, { adapters: [embeddingAdapter()] });
+    const response = await request();
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("FORBIDDEN");
+  });
+
+  it("allows embeddings only when the explicit capability grant includes embeddings", async () => {
+    server = await startTestDispatchServer({
+      requireCapabilityAccessPolicy: true,
+      capabilityAccessPolicies: [{
+        organizationId: "org-1", principalType: "user", role: "member",
+        allowedCapabilities: ["embeddings"],
+      }],
+      embeddingRoutes: [{ organizationId: "org-1", workspaceId: "ws-1", providerId: "groq", modelId: "embed-v1" }],
+    }, { adapters: [embeddingAdapter()] });
+    expect((await request()).status).toBe(200);
+  });
+
   it("rejects unauthenticated requests before provider execution", async () => {
     server = await startTestDispatchServer({
       embeddingRoutes: [{ organizationId: "org-1", workspaceId: "ws-1", providerId: "groq", modelId: "embed-v1" }],
