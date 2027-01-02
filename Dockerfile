@@ -6,7 +6,7 @@ RUN npm install --global pnpm@9.15.9
 COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm build
-RUN pnpm --filter @ai-gateway/gateway-server --prod deploy --legacy /out
+RUN pnpm --filter @ai-gateway/gateway-server --prod deploy /out
 
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
