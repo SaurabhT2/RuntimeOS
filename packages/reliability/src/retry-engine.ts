@@ -77,7 +77,9 @@ export class DefaultRetryEngine implements RetryEngine {
     options: RetryExecutionOptions = {},
   ): Promise<T> {
     if (!Number.isInteger(policy.maxAttempts) || policy.maxAttempts < 1) {
-      throw new RangeError("policy.maxAttempts must be a positive integer, got " + policy.maxAttempts);
+      throw new RangeError(
+        "policy.maxAttempts must be a positive integer, got " + policy.maxAttempts,
+      );
     }
     if (!Number.isFinite(policy.baseDelayMs) || policy.baseDelayMs < 0) {
       throw new RangeError("policy.baseDelayMs must be finite and >= 0, got " + policy.baseDelayMs);
@@ -100,7 +102,11 @@ export class DefaultRetryEngine implements RetryEngine {
       if (options.deadlineAt === undefined) return undefined;
       const remainingMs = options.deadlineAt - now();
       if (remainingMs <= 0) {
-        throw new GatewayError("TIMEOUT", "Execution deadline exceeded before retry could continue.", true);
+        throw new GatewayError(
+          "TIMEOUT",
+          "Execution deadline exceeded before retry could continue.",
+          true,
+        );
       }
       return remainingMs;
     };

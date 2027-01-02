@@ -180,7 +180,8 @@ describe("DefaultRetryEngine", () => {
       now += ms;
     });
     const engine = new DefaultRetryEngine({ sleep, jitterSource: () => 1 });
-    const fn = vi.fn()
+    const fn = vi
+      .fn()
       .mockRejectedValueOnce(new GatewayError("RATE_LIMITED", "busy", true))
       .mockResolvedValueOnce("recovered");
 
@@ -203,7 +204,9 @@ describe("DefaultRetryEngine", () => {
       engine.execute(fn, policy(), { deadlineAt: Number.POSITIVE_INFINITY }),
     ).rejects.toThrow(RangeError);
     await expect(engine.execute(fn, policy({ baseDelayMs: -1 }))).rejects.toThrow(RangeError);
-    await expect(engine.execute(fn, policy({ maxDelayMs: Number.NaN }))).rejects.toThrow(RangeError);
+    await expect(engine.execute(fn, policy({ maxDelayMs: Number.NaN }))).rejects.toThrow(
+      RangeError,
+    );
     expect(fn).not.toHaveBeenCalled();
   });
 });

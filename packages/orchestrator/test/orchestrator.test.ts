@@ -329,7 +329,11 @@ describe("DefaultExecutionOrchestrator.execute — deadline propagation", () => 
           now = 300;
           throw new GatewayError("RATE_LIMITED", "retry after transient throttle", true);
         }
-        return { text: "recovered", usage: { inputTokens: 1, outputTokens: 1 }, finishReason: "stop" };
+        return {
+          text: "recovered",
+          usage: { inputTokens: 1, outputTokens: 1 },
+          finishReason: "stop",
+        };
       },
     });
     const orchestrator = buildOrchestrator({
