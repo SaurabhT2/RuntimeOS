@@ -55,6 +55,7 @@ describe("POST /v1/embeddings", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.model).toBe("embed-v1");
+    expect(typeof body.requestId).toBe("string");
     expect(body.providerId).toBe("groq");
     expect(body.dimensions).toBe(3);
     expect(body.data).toHaveLength(2);
@@ -148,7 +149,6 @@ describe("POST /v1/embeddings", () => {
           {
             organizationId: "org-1",
             principalType: "user",
-            role: "member",
             allowedCapabilities: ["embeddings"],
           },
         ],

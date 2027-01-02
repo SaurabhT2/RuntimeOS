@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { GatewayError } from "@ai-gateway/core-contracts";
 import { resolveAuthenticatedTenant } from "@ai-gateway/middleware";
@@ -45,13 +46,19 @@ export async function handleEmbeddings(
     await app.rateLimit.checkOrThrow(tenant);
 
     const input = typeof parsed.data.input === "string" ? [parsed.data.input] : parsed.data.input;
+    const headerRequestId = req.headers["x-request-id"];
+    const requestId = typeof headerRequestId === "string" && headerRequestId.trim()
+      ? headerRequestId.trim().slice(0, 128)
+      : randomUUID();
     const result = await app.embeddingExecutor.execute(
       input,
       tenant,
       toPolicyAuthorizationContext(auth, tenant),
+      requestId,
     );
     sendJson(res, 200, {
       object: "list",
+      requestId,
       model: result.modelId,
       providerId: result.providerId,
       dimensions: result.dimensions,

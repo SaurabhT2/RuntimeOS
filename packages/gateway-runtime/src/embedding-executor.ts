@@ -69,6 +69,7 @@ export class EmbeddingExecutor {
       userId?: string;
     },
     authorization: PolicyAuthorizationContext,
+    requestId?: string,
     signal?: AbortSignal,
   ): Promise<EmbeddingExecutionResult> {
     if (this.requireCapabilityPolicy && !this.capabilityPolicy) {
@@ -175,6 +176,7 @@ export class EmbeddingExecutor {
     this.telemetry.log("info", "embedding execution completed", {
       eventType: "runtimeos.embedding.completed",
       tenant: tenant.organizationId,
+      ...(requestId ? { requestId } : {}),
       providerId: route.providerId,
       modelId: route.modelId,
       dimensions: result.dimensions,
