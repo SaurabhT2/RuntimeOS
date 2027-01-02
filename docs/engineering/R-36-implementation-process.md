@@ -3,7 +3,7 @@
 **Date:** 2027-01-02  
 **Repository:** `SaurabhT2/RuntimeOS`  
 **Branch:** `main`  
-**Status:** implementation published; exact-SHA CI validation pending.
+**Status:** COMPLETE — CI VALIDATED.
 
 ## Acceptance criteria
 
@@ -38,3 +38,12 @@
 ## Validation evidence
 
 The exact published SHA and GitHub Actions results will be appended only after the workflow passes on that exact commit. Focused tests cover identity binding, active manifest versions, capability authorization, concurrency, dependency isolation, required/optional failures, timeout, cancellation and aggregate plan limits. Gateway composition tests exercise authorized agent dispatch through the shared execution orchestrator and default-deny behaviour when no policy is configured.
+
+## Final validation evidence
+
+- Implementation commit: `5493d62098468311f87d4e1ec137eec85baf7427`.
+- GitHub Actions run #499 / ID `53320523910` passed on that exact commit. All 30 workflow steps succeeded.
+- The complete workflow passed formatting, build, migrations, Vault Transit setup and integration, hardened container build, non-root checks, Compose validation, container smoke test, dependency graph, lint, typecheck, coverage tests and coverage upload.
+- Focused test evidence: agent-runtime 14/14; gateway-runtime bootstrap 33/33; gateway-server config 40/40; Vercel adapter config 21/21. No R-36-focused test failed.
+- The full repository has existing skipped tests in unrelated suites; this closeout does not claim zero skips across the repository.
+- R-36 is complete against its defined runtime acceptance criteria. Production deployment acceptance remains a separate R-34 concern; durable run persistence/checkpointing remains R-38; external tool invocation remains R-37.

@@ -76,24 +76,22 @@ R-35's conditional-step and per-step governance criteria are implemented and
 
 ## 5. R-36 — Agent execution primitives
 
-The repository already contains:
+R-36 is implemented and CI-validated. The new `@ai-gateway/agent-runtime` package is the live bounded executor composed into `GatewayApp.agentRuntime`, not merely a plan/scheduler contract.
 
-- `@ai-gateway/agent-registry`: versioned agent manifest contract and in-memory registry;
-- `@ai-gateway/agent-orchestration`: plan/task contracts, tenant/workspace identity, capability requests, authorized capability envelope, budget limits, trace context, validation and deterministic DAG scheduling helpers.
+The runtime now provides:
 
-The package README explicitly says these are primitives/contracts: they do not dispatch agents, grant tools, persist runs or execute tasks. The plan and scheduler are not a live agent runtime.
+- bounded DAG dispatch with maximum concurrency, per-task timeout and plan deadline;
+- tenant/workspace/principal binding and exact active agent-manifest version checks;
+- default-deny, versioned Control Plane authorization for exact organization, workspace, principal type/ID, agent ID/version and requested capabilities;
+- per-task authorization immediately before dispatch, with the policy version recorded in the execution envelope;
+- execution through the shared RuntimeOS `ExecutionOrchestrator`, with task budget constraints and `AbortSignal` propagated through retry and provider adapter layers;
+- caller cancellation, timeout, required/optional failure semantics and explicit skipped states;
+- run-scoped opaque dependency output references; only successful direct dependency outputs can be resolved by a task;
+- immutable terminal records, aggregate plan cost accounting, token totals and trace/correlation propagation.
 
-R-36 is not complete until the platform provides and tests:
+Gateway Server and Vercel configuration accept `AGENT_TASK_ACCESS_POLICIES_JSON` and the required `AGENT_TASK_POLICY_VERSION`. An omitted policy remains default-deny. A host can inject a live Control Plane authorizer through the shared bootstrap override.
 
-- a bounded executor/dispatcher interface with an implementation that routes tasks through authorized RuntimeOS execution;
-- lifecycle state transitions and immutable terminal results;
-- timeout and cancellation enforcement;
-- tenant/workspace/principal binding and revalidation of agent version/capability grants before dispatch;
-- concurrency and aggregate budget enforcement across a plan, not merely plan-shape validation;
-- trace/correlation propagation into each task execution and result;
-- dependency output isolation and explicit failure/skip semantics.
-
-No planner-supplied capability list may be treated as an authorization grant. The Control Plane must authorize the principal, agent, requested capability and action before dispatch. No business-domain agent prompts or knowledge should be added to RuntimeOS.
+The runtime is domain-agnostic. It does not execute external tools; that is R-37. Run/output storage is process-local; durable persistence, restart recovery and checkpoint/resume are R-38. Production deployment acceptance remains separate under R-34.
 
 ## 6. Evidence ledger
 
@@ -120,14 +118,14 @@ No planner-supplied capability list may be treated as an authorization grant. Th
   `bb6c310ce1a12c620aa52f20a15dee827db1928d`, run #488 / ID
   `53316239880`; 22 pipeline-orchestrator, 17 validator, 16 route and
   163 gateway-runtime tests passed. Status: complete (CI-validated).
-- **R-36:** A bounded agent runtime is implemented and wired into the shared gateway composition. It enforces identity/manifest checks, default-deny exact-scope capability policy, concurrency, timeout/cancellation propagation, direct dependency output isolation and trace/cost accounting. Exact-SHA CI validation is pending; see `R-36-implementation-process.md`.
+- **R-36:** Complete and CI-validated on exact implementation commit `5493d62098468311f87d4e1ec137eec85baf7427`, GitHub Actions run #499 / ID `53320523910`. All 30 workflow steps passed; focused agent-runtime tests 14/14, gateway bootstrap 33/33, gateway-server config 40/40 and Vercel config 21/21 passed. See `R-36-implementation-process.md`.
 
 ## 7. Next agent instructions
 
 1. Read `GITHUB-ACTIONS-EXECUTION-WORKFLOW.md` first.
 2. Re-fetch main and inspect exact current source; this handoff is not a substitute for live repository state.
-3. Complete and verify R-33 route/OpenAPI tests on the exact published SHA.
-4. R-35 is complete and CI-validated; proceed to R-36 bounded agent task dispatch and lifecycle.
-5. Design and implement R-36 task dispatch/lifecycle only behind explicit Control Plane authorization and aggregate resource limits.
+3. Preserve the R-33 and R-35 CI-validated baselines; do not reopen them without new evidence.
+4. R-36 is complete and CI-validated. Proceed to R-37 governed external tool registry and invocation, preserving the R-36 authorization boundary.
+5. Keep R-38 durable run persistence, checkpointing and restart recovery separate from the process-local R-36 runtime.
 6. Add R-34 reproducible deployment artefacts and CI smoke tests; keep Vercel-specific production validation pending until 2027-02-01.
 7. Update the roadmap and this ledger only when the evidence exists.

@@ -1,6 +1,6 @@
 # RuntimeOS autonomous roadmap execution handoff
 
-**Updated:** 2026-12-31  
+**Updated:** 2027-01-02  
 **Repository:** SaurabhT2/RuntimeOS
 
 **Purpose:** Let another ChatGPT or agent window continue roadmap engineering
@@ -9,20 +9,17 @@ decisions, not ask the user to restate the strategy or perform routine work.
 
 ## 1. Mandatory session bootstrap
 
-1. Resume the persistent Vercel named sandbox
-   mcp-desktop-b6be35711450b6d0-s1 in project
-   prj_KozDXHZHGz8LhniUClFvG3Fchryf, team
-   team_tnJzQCl7MqB11WKt1vWgnLEt. Do not create a replacement unless the
-   existing sandbox is genuinely unrecoverable.
-2. Work in /vercel/RuntimeOS, repository
-   https://github.com/SaurabhT2/RuntimeOS.
-3. Before editing, inspect git status --short --branch, git rev-parse HEAD,
-   git log -5 --oneline, node --version and pnpm --version.
-4. Fetch origin and reconcile divergence deliberately. Inspect uncommitted work
-   before resetting or cleaning. Never discard user or prior-agent changes just
-   to obtain a clean tree.
-5. Follow the repository main-only operating rule. Keep commits atomic and
-   reviewable.
+1. The persistent Vercel named sandbox is unavailable until
+   2027-02-01. Do not attempt to resume or replace it before then.
+2. Work directly against the GitHub repository
+   https://github.com/SaurabhT2/RuntimeOS using the connected GitHub
+   operations and GitHub Actions. Do not rely on a local clone or Vercel.
+3. Before editing, inspect the current main SHA, relevant source, tests,
+   process notes, dependency boundaries and recent CI evidence.
+4. Follow the repository main-only operating rule. Publish atomic commits
+   directly to main with an expected-SHA check; do not create branches or PRs.
+5. Never discard user or prior-agent changes. GitHub main is the durable source
+   of truth; verify every publication and exact-SHA Actions result.
 6. Read this handoff, the relevant requirement process note,
    docs/roadmap/90-percent-completion-plan.md, current architecture, source,
    tests and recent CI evidence.
@@ -318,3 +315,31 @@ Adapter 32. Hosted GitHub Actions passed on commit
 a8037e8f813a5f6a029b4f0ccba359f4f76026f0:
 https://github.com/SaurabhT2/RuntimeOS/actions/runs/53184202416.
 R-22 and R-23 are now verified and closed.
+
+
+## 9. Current release position — 2027-01-02
+
+- **R-35:** Complete and CI-validated. Conditional pipeline execution and
+  request hardening are published on `main`; the R-35 process record contains
+  exact implementation and closeout commits.
+- **R-36:** Complete and CI-validated on implementation commit
+  `5493d62098468311f87d4e1ec137eec85baf7427`, GitHub Actions run #499 /
+  ID `53320523910`. All 30 workflow steps passed. Focused suites: agent
+  runtime 14/14, gateway bootstrap 33/33, gateway-server config 40/40 and
+  Vercel config 21/21. See
+  `docs/engineering/R-36-implementation-process.md`.
+- R-36 provides bounded DAG dispatch, exact-scope default-deny agent task
+  authorization, active manifest-version checks, concurrency/timeouts,
+  cancellation propagation to the provider adapter, run-scoped dependency
+  output isolation, immutable terminal records, aggregate cost accounting and
+  trace propagation through the shared RuntimeOS execution orchestrator.
+- Agent task policy configuration is supplied through
+  `AGENT_TASK_ACCESS_POLICIES_JSON` and the required
+  `AGENT_TASK_POLICY_VERSION`. Missing policy is default-deny.
+- **R-37 is next:** governed external tool registry and invocation. Preserve
+  the R-36 authorization and cancellation boundaries; do not treat the
+  authorized capability list as proof that a tool has actually executed.
+- **R-38 remains separate:** durable run storage, checkpointing, restart
+  recovery and resume. R-36 run/output state is process-local.
+- **R-34 remains separate:** reproducible deployment and production rollout
+  acceptance. CI container smoke tests are not production deployment evidence.
