@@ -20,6 +20,7 @@ describe("createProviderAbortContext", () => {
     const caller = new AbortController();
     caller.abort();
     const context = createProviderAbortContext(5_000, caller.signal);
+
     expect(context.signal.aborted).toBe(true);
     expect(context.cancelled()).toBe(true);
     expect(context.timedOut()).toBe(false);
