@@ -66,3 +66,16 @@ Run the SDK tests with:
 python -m pip install -e ".[test]"
 pytest
 ```
+
+## Governed embeddings
+
+Use `embed` to call the tenant-scoped RuntimeOS embedding route. The caller supplies input and tenant assertion only; provider and model selection come from server-side `embeddingRoutes` policy.
+
+```python
+with RuntimeOSClient(os.environ["RUNTIMEOS_URL"], api_key=os.environ["RUNTIMEOS_API_KEY"]) as runtime:
+    result = runtime.embed(["Transcript segment one", "Transcript segment two"],
+        {"organizationId": os.environ["RUNTIMEOS_ORGANIZATION_ID"]})
+    vectors = [item["embedding"] for item in result["data"]]
+```
+
+Configure `expectedDimensions` to match the existing vector index. Changing embedding models or dimensions requires an explicit re-embedding migration. RuntimeOS does not silently fall back to another provider.
