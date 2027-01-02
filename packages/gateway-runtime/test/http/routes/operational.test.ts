@@ -71,8 +71,8 @@ describe("R-33 OpenAPI contract", () => {
 
     const live = spec.split("  /live:\n")[1]?.split("  /ready:\n")[0] ?? "";
     const ready = spec.split("  /ready:\n")[1]?.split("  /v1/health:\n")[0] ?? "";
-    expect(live).toContain('const: alive');
-    expect(ready).toContain('const: ready');
+    expect(live).toContain("const: alive");
+    expect(ready).toContain("const: ready");
     expect(ready).toContain('"503"');
     expect(live).not.toContain("security:");
     expect(ready).not.toContain("security:");

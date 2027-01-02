@@ -101,12 +101,13 @@ No planner-supplied capability list may be treated as an authorization grant. Th
 - Neither preceding run alone established the R-33 OpenAPI contract assertions added in this follow-up.
 - Run #464 / ID `53302810542` failed because Prettier flagged `operational.test.ts`.
 - Run #465 / ID `53304004478` reproduced the same test-file formatting failure after the first attempted correction.
-- Run #466 / ID `53304346077` checked commit `a1e8bc07eca3157c4ce7c6079e89f1527594438a` and failed the format gate on **both** `operational.test.ts` and this evidence-ledger document. PostgreSQL and Redis initialized healthy; build, migrations, dependency graph, lint, typecheck and tests were skipped.
-- The next correction shortens the long OpenAPI test description and replaces the evidence table with a bullet ledger to avoid table-alignment drift. The exact changed files must pass the repository Prettier check before R-33 validation can proceed.
+- Run #466 / ID `53304346077` checked commit `a1e8bc07eca3157c4ce7c6079e89f1527594438a` and failed the format gate on `operational.test.ts` only. PostgreSQL and Redis initialized healthy; build, migrations, dependency graph, lint, typecheck and tests were skipped.
+- Run #467 / ID `53304589196` checked commit `8d72d529b4ac6f9a946efd2fe236f1a3a41064de` and again failed the format gate on `operational.test.ts` only. The actual remaining mismatch was two single-quoted assertion strings, contrary to the repository Prettier setting `singleQuote: false`. The evidence-ledger document was not flagged; the earlier statement that it was also unformatted was incorrect.
+- The corrective change replaces those two strings with double-quoted strings. No test assertions or runtime behaviour are weakened. The next exact-SHA CI run must prove the format gate and then execute the complete validation sequence.
 
 ### Follow-up release evidence
 
-- **R-33:** Route and OpenAPI contract tests are present. Implementation commit `4db2604cb8c67b835e71a0acdaca344da7283e95` did not pass run #465; corrective commit `a1e8bc07eca3157c4ce7c6079e89f1527594438a` did not pass run #466. Formatting correction is in progress; R-33 is not CI-validated.
+- **R-33:** Route and OpenAPI contract tests are present. Implementation commit `4db2604cb8c67b835e71a0acdaca344da7283e95` did not pass run #465; corrective commits `a1e8bc07eca3157c4ce7c6079e89f1527594438a` and `8d72d529b4ac6f9a946efd2fe236f1a3a41064de` did not pass runs #466 and #467. The remaining Prettier mismatch is identified and corrected in the next commit; R-33 is not CI-validated.
 - **R-34:** Container/deployment and rollback smoke evidence is not yet recorded. Status: in progress.
 - **R-35:** Conditional-step acceptance is not yet demonstrated. Status: in progress.
 - **R-36:** A live bounded task executor and lifecycle are not yet demonstrated. Status: in progress.
