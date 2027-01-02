@@ -1,0 +1,63 @@
+services:
+  gateway:
+    image: ${RUNTIMEOS_IMAGE:?Set RUNTIMEOS_IMAGE to an immutable image tag or digest}
+    restart: unless-stopped
+    init: true
+    expose: ["3000"]
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      MODEL_REGISTRY_STORAGE: postgres
+      CREDENTIAL_STORE_STORAGE: postgres
+      IDENTITY_STORE_STORAGE: postgres
+      GATEWAY_CONFIG_STORAGE: postgres
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL through the deployment secret manager}
+      REDIS_URL: ${REDIS_URL:?Set REDIS_URL through the deployment secret manager}
+      VAULT_ADDR: ${VAULT_ADDR:?Set VAULT_ADDR through the deployment secret manager}
+      VAULT_TOKEN: ${VAULT_TOKEN:?Set VAULT_TOKEN through the deployment secret manager}
+      VAULT_TRANSIT_KEY_NAME: ${VAULT_TRANSIT_KEY_NAME:?Set VAULT_TRANSIT_KEY_NAME}
+      VAULT_ALLOW_INSECURE_HTTP: "false"
+      GATEWAY_IDENTITY_PEPPER: ${GATEWAY_IDENTITY_PEPPER:?Set a stable pepper of at least 32 UTF-8 bytes}
+      GATEWAY_IDENTITY_AUDIENCE: ${GATEWAY_IDENTITY_AUDIENCE:-runtimeos.gateway}
+      CAPABILITY_ACCESS_POLICIES_JSON: ${CAPABILITY_ACCESS_POLICIES_JSON:-[]}
+      MODEL_ACCESS_POLICIES_JSON: ${MODEL_ACCESS_POLICIES_JSON:-[]}
+      BUDGET_POLICIES_JSON: ${BUDGET_POLICIES_JSON:-[]}
+      BUDGET_ENFORCEMENT_MODE: ${BUDGET_ENFORCEMENT_MODE:-shadow}
+      GROQ_PLATFORM_API_KEY: ${GROQ_PLATFORM_API_KEY:-}
+      NVIDIA_NIM_PLATFORM_API_KEY: ${NVIDIA_NIM_PLATFORM_API_KEY:-}
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    networks: [runtimeos]
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+    environment:
+      GATEWAY_DOMAIN: ${GATEWAY_DOMAIN:?Set GATEWAY_DOMAIN to a public DNS name}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [runtimeos]
+
+networks:
+  runtimeos:
+
+volumes:
+  caddy_data:
+  caddy_config:

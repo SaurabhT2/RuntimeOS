@@ -339,6 +339,70 @@ Logs are the one telemetry signal that works out of the box (see above).
   published `apps/gateway-server` binary — see
   ["Budget Governance"](#budget-governance-em-10-v12) above.
 
+## R-34 — Hardened container deployment profile
+
+The repository ships a multi-stage Docker build and a Compose reference
+profile. Caddy terminates public TLS; the gateway is private to the Compose
+network and does not publish port 3000. The gateway runs as the unprivileged
+`node` user, with a read-only root filesystem, dropped Linux capabilities,
+no-new-privileges, bounded PIDs and a readiness health check. The runtime
+base is pinned to Node.js `26.15.1` on Debian Bookworm slim.
+
+Build and tag the image immutably:
+
+```bash
+docker build --pull --build-arg NODE_VERSION=26.15.1 \
+  --tag ghcr.io/<your-org>/runtimeos-gateway:<immutable-release-tag> .
+```
+
+Push it to the approved registry. Supply `RUNTIMEOS_IMAGE`,
+`GATEWAY_DOMAIN`, `DATABASE_URL`, `REDIS_URL`, `VAULT_ADDR`,
+`VAULT_TOKEN`, `VAULT_TRANSIT_KEY_NAME` and
+`GATEWAY_IDENTITY_PEPPER` through deployment secret/environment
+injection. Never commit production values in an `.env` file. PostgreSQL,
+Redis and Vault Transit remain externally provisioned services. Apply
+versioned migrations and provision principals/API credentials before
+admitting traffic.
+
+Set `GATEWAY_DOMAIN` to a public DNS name reaching the host. Caddy obtains
+and renews certificates and persists ACME state in named volumes. An
+organization-managed TLS ingress may replace Caddy, but must preserve the
+TLS boundary and keep the gateway listener private.
+
+The container health check targets `GET /ready`; retain `GET /live` as
+the independent liveness probe. Readiness means shared composition has
+initialized, not that every provider is healthy. Provider health remains
+observable at `GET /v1/health`.
+
+Run `RUNTIMEOS_BASE_URL=https://<gateway-domain> pnpm smoke:deployment`
+against a reachable deployment. The harness checks liveness/readiness
+payloads, provider-health response shape, protected-route authentication,
+method handling and unknown-route behaviour. CI builds the image, checks
+the exact Node major and non-root UID, validates Compose, starts the image
+against disposable PostgreSQL/Redis and executes the smoke harness.
+
+### Rollback
+
+Deploy immutable image tags/digests, never `latest`. Record the prior
+accepted image digest. Restore its `RUNTIMEOS_IMAGE` value, then run
+`docker compose pull gateway` and
+`docker compose up -d --no-deps gateway`. Verify with
+`docker compose ps` and rerun the smoke harness. Do not automatically
+reverse database migrations during an application rollback; only roll
+back to an image compatible with the current schema. Prefer forward
+corrective migrations unless a separately reviewed database restore plan
+authorizes otherwise.
+
+### Deployment acceptance boundary
+
+CI validates image construction, non-root execution, Compose syntax,
+startup against disposable services and operational smoke behaviour. It
+does not prove a customer production hostname, real provider execution,
+production Vault permissions, external service availability, public
+certificate issuance or an actual production rollback. Those checks
+must be evidenced against the deployed image digest. Vercel-specific
+deployment acceptance remains separate from this container profile.
+
 ## Reference deployment
 
 The reference/target deployment for this release is a single Node.js

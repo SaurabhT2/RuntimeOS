@@ -173,6 +173,49 @@ jobs:
           echo "R07_VAULT_TOKEN=$transit_token" >> "$GITHUB_ENV"
           echo "Vault Transit configured with a least-privilege test token."
 
+      - name: Build hardened gateway container
+        run: docker build --pull --build-arg NODE_VERSION=26.15.1 --tag runtimeos/gateway-server:ci .
+
+      - name: Verify container runtime is pinned and non-root
+        run: |
+          docker run --rm --entrypoint node runtimeos/gateway-server:ci -e '
+            if (Number(process.versions.node.split(".")[0]) !== 26) throw new Error("Expected Node.js 26");
+            if (process.getuid?.() === 0) throw new Error("Container must not run as root");
+            console.log(JSON.stringify({ node: process.versions.node, uid: process.getuid() }));
+          '
+
+      - name: Validate production Compose deployment profile
+        env:
+          RUNTIMEOS_IMAGE: ghcr.io/saurabht2/runtimeos-gateway:ci
+          GATEWAY_DOMAIN: gateway.example.test
+          DATABASE_URL: postgres://runtimeos:runtimeos@localhost:5432/runtimeos_test
+          REDIS_URL: redis://localhost:6379
+          VAULT_ADDR: https://vault.example.test
+          VAULT_TOKEN: ci-placeholder-token
+          VAULT_TRANSIT_KEY_NAME: runtimeos-ci
+          GATEWAY_IDENTITY_PEPPER: ci-placeholder-pepper-with-at-least-32-bytes
+        run: docker compose -f compose.yaml config --quiet
+
+      - name: Container startup and operational smoke test
+        run: |
+          set -euo pipefail
+          cleanup() { docker rm --force runtimeos-gateway-smoke >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          docker run --detach --name runtimeos-gateway-smoke --network host \
+            --env NODE_ENV=development --env HOST=127.0.0.1 --env PORT=3000 \
+            --env GATEWAY_API_KEYS_JSON='[{"apiKey":"r34-smoke-api-key","tenant":{"organizationId":"r34-smoke-org"},"role":"org_admin"}]' \
+            --env DATABASE_URL="$DATABASE_URL" --env REDIS_URL="$REDIS_URL" \
+            --env MODEL_REGISTRY_STORAGE=postgres --env IDENTITY_STORE_STORAGE=bootstrap \
+            --env CREDENTIAL_STORE_STORAGE=memory --env GATEWAY_CONFIG_STORAGE=defaults \
+            runtimeos/gateway-server:ci
+          ready=false
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:3000/ready >/dev/null; then ready=true; break; fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then docker logs runtimeos-gateway-smoke; exit 1; fi
+          pnpm smoke:deployment
+
       - name: Dependency graph check (no cycles, boundaries respected)
         run: pnpm graph:check:ci
 

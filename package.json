@@ -23,7 +23,8 @@
     "release": "turbo run build && changeset publish",
     "clean": "turbo run clean && rm -rf node_modules",
     "format:staged": "node scripts/format-staged.mjs",
-    "prepare": "node scripts/install-git-hooks.mjs"
+    "prepare": "node scripts/install-git-hooks.mjs",
+    "smoke:deployment": "node scripts/deployment-smoke.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.27.10",
