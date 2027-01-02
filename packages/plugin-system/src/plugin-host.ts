@@ -70,17 +70,7 @@ export class PluginHost {
 
   constructor(options: PluginHostOptions = {}) {
     this.onPluginError = options.onPluginError ?? (() => undefined);
-    this.permissionGrants =
-      options.permissionGrants === undefined
-        ? undefined
-        : Object.freeze(
-            Object.fromEntries(
-              Object.entries(options.permissionGrants).map(([name, grants]) => [
-                name,
-                Object.freeze([...grants]),
-              ]),
-            ),
-          );
+    this.permissionGrants = options.permissionGrants;
   }
 
   /**
