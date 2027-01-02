@@ -529,7 +529,7 @@ describe("DefaultExecutionOrchestrator — health monitor / circuit breaker book
   });
 });
 
- 
+
 describe("DefaultExecutionOrchestrator — lifecycle integration", () => {
   it("records correlation and exactly one terminal success for a completed execution", async () => {
     const { ExecutionLifecycleRegistry } = await import("../src/execution-lifecycle.js");
