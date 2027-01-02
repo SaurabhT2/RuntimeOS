@@ -437,6 +437,9 @@ importers:
       '@ai-gateway/pipeline-orchestrator':
         specifier: workspace:*
         version: link:../pipeline-orchestrator
+      '@ai-gateway/plugin-system':
+        specifier: workspace:*
+        version: link:../plugin-system
       '@ai-gateway/policy-engine':
         specifier: workspace:*
         version: link:../policy-engine
