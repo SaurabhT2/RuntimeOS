@@ -708,4 +708,4 @@ These are unweighted row-level arithmetic means. They are not a weighted program
 
 | Date | Items | Change | Branch / commit | Evidence |
 |---|---|---|---|---|
-| 2027-01-02 | R-29, R-30; R-01–R-41 aggregate | Reconciled R-29 and R-30 to VERIFIED at 100%/100%; corrected the stale R-03 shared-state gap and streaming cancellation limitation; recalculated full-register/platform-core arithmetic means. | main / pending publication | Live Redis reliability 55/55; middleware 124/124; streaming 24/24; orchestrator 69/69; final workspace checks and hosted CI to be recorded after publication. |
+| 2027-01-02 | R-29, R-30; R-01–R-41 aggregate | Reconciled R-29 and R-30 to VERIFIED at 100%/100%; corrected the stale R-03 shared-state gap and streaming cancellation limitation; recalculated full-register/platform-core arithmetic means. | main / fb2e9cef5b70fcd774760b525418da02ed41f679 | GitHub Actions #452 (ID 53268493076) passed: format, build, migrations, dependency graph, lint, typecheck, full coverage tests, live Vault Transit integration and coverage upload. |

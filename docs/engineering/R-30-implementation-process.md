@@ -19,6 +19,7 @@ Prove deterministic cancellation and disconnect behaviour, pre-first-chunk provi
 - `pnpm --filter @ai-gateway/streaming test`: **2 files passed, 24 tests passed**. Includes provider AbortSignal propagation, consumer-disconnect abort and active-stream cleanup, explicit cancellation terminal chunk, and mid-stream error cleanup.
 - `pnpm --filter @ai-gateway/orchestrator test`: **6 files passed, 69 tests passed**. Includes pre-first-chunk retryable failover, non-retryable pre-first-chunk terminal behaviour, post-first-chunk typed terminal error with no provider splice, and explicit cancellation without provider-success accounting or fallback.
 - Regression checks retain the common SSE terminal-chunk contract and request correlation IDs.
+- Full workspace format, build, lint, typecheck, test and dependency-graph checks passed locally. GitHub Actions #452 (ID 53268493076) passed all CI steps, including the live Vault Transit integration and coverage upload, on the final R-29/R-30 publication commit.
 
 ## Closure
 
