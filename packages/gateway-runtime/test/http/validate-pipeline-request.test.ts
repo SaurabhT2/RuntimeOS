@@ -40,6 +40,24 @@ describe("validatePipelineRequest", () => {
     ).toThrow(GatewayError);
   });
 
+  it("throws INVALID_SCHEMA when a step supplies both input and inputFrom", () => {
+    expect(() =>
+      validatePipelineRequest(
+        validBody({
+          steps: [
+            { id: "s1", task: "summarization", input: { text: "source" } },
+            {
+              id: "s2",
+              task: "summarization",
+              input: { text: "ambiguous" },
+              inputFrom: "s1",
+            },
+          ],
+        }),
+      ),
+    ).toThrow(GatewayError);
+  });
+
   it("throws INVALID_SCHEMA for duplicate step ids", () => {
     expect(() =>
       validatePipelineRequest(

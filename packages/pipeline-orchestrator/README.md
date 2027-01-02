@@ -34,7 +34,10 @@ explicitly out of scope (architecture §41.5).
    step's failure is recorded in `stepResults` and the pipeline continues.
    Either way, every step actually attempted has an entry in
    `stepResults`; a step never reached because an earlier `required` step
-   failed has no entry at all.
+   failed has no entry at all. Input construction is inside the same
+   per-step error boundary: an unavailable `inputFrom` source is recorded
+   as a `GatewayError` and follows the same required/optional semantics,
+   rather than escaping and aborting the entire pipeline request.
 4. **`ctx.outputs` only ever holds successful responses.** A failed,
    non-required step contributes nothing a later step's `buildInput`
    could read (there's no `ExecuteResponse` to read) — it's still fully
@@ -67,7 +70,8 @@ explicitly out of scope (architecture §41.5).
   entity_extraction → json_generation) as an integration test, asserting
   each step actually received the _previous_ step's real output.
 - All four condition operators, false-condition skips, unavailable sources,
-  safe JSON-path traversal, and rejection of future-step references.
+  safe own-property JSON-path traversal, rejection of future-step references,
+  and reserved step-identifier rejection.
 - HTTP serialization of skipped outcomes and per-step authenticated context.
 - An enforcing-budget integration test proving the second step is blocked
   when the first step's recorded spend exhausts the tenant's remaining budget.

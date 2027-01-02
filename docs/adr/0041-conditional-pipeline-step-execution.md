@@ -23,6 +23,9 @@ scheduling.
 2. The predicate is a JSON-safe data contract:
    - `sourceStepId` identifies an earlier step.
    - `path` is an array rooted at `output.text` or `output.json`.
+   - A step ID must be unique and cannot be `__proto__`, `prototype` or
+     `constructor`; these reserved object-property names are rejected at
+     the HTTP boundary.
    - `operator` is one of `exists`, `equals`, `not_equals`, or
      `contains`.
    - Comparison operators require one scalar `value`; `exists` forbids it.
@@ -37,12 +40,17 @@ scheduling.
    execution orchestrator, consume execution budget, add output to
    `ctx.outputs`, or fail a required step. A later condition referencing
    that skipped step sees its source as unavailable.
-6. Every executed step calls the shared
+6. Each step supplies exactly one of a literal `input` or an earlier
+   `inputFrom` reference. Supplying both or neither is invalid.
+7. Every executed step calls the shared
    `ExecutionOrchestrator.execute()` independently with the authenticated
    authorization context. Therefore authorization, policy decisions,
    strategy/budget evaluation, credential resolution, routing, retries,
-   and successful usage recording remain per-step.
-7. The existing platform `maxSteps` cap counts all declared steps,
+   and successful usage recording remain per-step. Input construction is
+   inside the step's error boundary: an unavailable `inputFrom` source is
+   recorded as a step-level `GatewayError` and follows required/optional
+   failure semantics.
+8. The existing platform `maxSteps` cap counts all declared steps,
    including conditional steps. `totalCostUsd` sums successful executed
    steps only. A pipeline is complete when all reached steps succeed or
    are intentionally skipped; required-step failure or cancellation

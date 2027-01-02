@@ -262,6 +262,56 @@ describe("conditional pipeline execution over HTTP", () => {
   });
 });
 
+describe("pipeline inputFrom failure semantics over HTTP", () => {
+  it("serializes an unavailable optional inputFrom source and continues", async () => {
+    server = await startTestDispatchServer();
+    const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": "test-key-org-1",
+      },
+      body: JSON.stringify({
+        id: "input-from-skipped-pipeline",
+        tenant: { organizationId: "org-1" },
+        steps: [
+          { id: "classify", task: "summarization", input: { text: "classify" } },
+          {
+            id: "conditional",
+            task: "entity_extraction",
+            input: { text: "must be skipped" },
+            when: {
+              sourceStepId: "classify",
+              path: ["output", "text"],
+              operator: "equals",
+              value: "never returned",
+            },
+          },
+          {
+            id: "requires-skipped-output",
+            task: "entity_extraction",
+            inputFrom: "conditional",
+            required: false,
+          },
+          { id: "fallback", task: "json_generation", input: { text: "fallback" } },
+        ],
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.completed).toBe(true);
+    expect(body.stepResults.conditional).toMatchObject({
+      status: "skipped",
+      reason: "condition_not_met",
+    });
+    expect(body.stepResults["requires-skipped-output"]).toMatchObject({
+      code: "INVALID_TASK",
+    });
+    expect(body.stepResults.fallback.output.text).toContain("response from");
+  });
+});
+
 describe("per-step budget enforcement in pipelines", () => {
   it("records each successful step and blocks the next step against cumulative tenant spend", async () => {
     const spends: Array<{

@@ -151,13 +151,14 @@ components:
     PipelineStep:
       type: object
       required: [id, task]
-      anyOf:
+      oneOf:
         - required: [input]
         - required: [inputFrom]
       properties:
         id:
           type: string
           minLength: 1
+          description: Unique step ID; __proto__, prototype and constructor are reserved and rejected.
         task:
           type: string
         input:

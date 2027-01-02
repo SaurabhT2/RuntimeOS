@@ -46,7 +46,7 @@ describe("DefaultPipelineOrchestrator — the architecture §41.4 four-step work
 
     expect(result.completed).toBe(true);
     expect(Object.keys(result.stepResults)).toEqual(["extract", "summarize", "entities", "format"]);
-    expect(orchestrator.calls).toHaveLength(4);
+    expect(orchestrator.calls).toHaveLength(5);
     // Each downstream call actually received the *previous* step's output —
     // proof this is real threading, not four independent calls.
     expect(orchestrator.calls[1]?.input.text).toBe("extracted facts");
@@ -478,6 +478,17 @@ describe("DefaultPipelineOrchestrator — all conditional operators", () => {
               operator: "exists",
             },
             buildInput: () => ({ input: { text: "exists" } }),
+          },
+          {
+            id: "equals",
+            task: "entity_extraction",
+            when: {
+              sourceStepId: "source",
+              path: ["output", "json", "approved"],
+              operator: "equals",
+              value: true,
+            },
+            buildInput: () => ({ input: { text: "equals" } }),
           },
           {
             id: "not-equals",

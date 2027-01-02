@@ -20,6 +20,9 @@ export interface PipelineOrchestratorOptions {
 type ConditionOutcome = "matched" | "not_matched" | "source_unavailable";
 
 function evaluateCondition(condition: PipelineCondition, ctx: PipelineContext): ConditionOutcome {
+  if (!Object.prototype.hasOwnProperty.call(ctx.outputs, condition.sourceStepId)) {
+    return "source_unavailable";
+  }
   const source = ctx.outputs[condition.sourceStepId];
   if (!source) return "source_unavailable";
 
@@ -83,8 +86,11 @@ export class DefaultPipelineOrchestrator {
     }
 
     const startedAt = Date.now();
-    let ctx: PipelineContext = { pipelineId: pipeline.id, outputs: {} };
-    const stepResults: PipelineResult["stepResults"] = {};
+    let ctx: PipelineContext = {
+      pipelineId: pipeline.id,
+      outputs: Object.create(null) as Record<string, ExecuteResponse>,
+    };
+    const stepResults: PipelineResult["stepResults"] = Object.create(null) as PipelineResult["stepResults"];
     let totalCostUsd = 0;
     let completed = true;
 
@@ -141,8 +147,8 @@ export class DefaultPipelineOrchestrator {
     ctx: PipelineContext,
     authorization?: ExecutionAuthorizationContext,
   ): Promise<ExecuteResponse | GatewayError> {
-    const input = step.buildInput(ctx);
     try {
+      const input = step.buildInput(ctx);
       return await this.orchestrator.execute(
         {
           ...input,

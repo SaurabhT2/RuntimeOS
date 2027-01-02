@@ -47,7 +47,13 @@ const pipelineConditionWireSchema = z
 
 const pipelineStepWireSchema = z
   .object({
-    id: z.string().min(1),
+    id: z
+      .string()
+      .min(1)
+      .refine(
+        (id) => !["__proto__", "prototype", "constructor"].includes(id),
+        "step id must not be a reserved object-property name",
+      ),
     task: taskTypeSchema,
     input: z
       .object({

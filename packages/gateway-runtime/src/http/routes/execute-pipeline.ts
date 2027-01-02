@@ -10,7 +10,7 @@ import { validatePipelineRequest } from "../validate-pipeline-request.js";
 import { toPolicyAuthorizationContext } from "../../policy-authorization.js";
 
 function serializePipelineResult(result: PipelineResult): unknown {
-  const stepResults: Record<string, unknown> = {};
+  const stepResults: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   for (const [stepId, outcome] of Object.entries(result.stepResults)) {
     stepResults[stepId] = isGatewayError(outcome) ? outcome.toJSON() : outcome;
   }
