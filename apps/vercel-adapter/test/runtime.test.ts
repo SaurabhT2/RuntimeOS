@@ -61,13 +61,22 @@ describe("runtime.getWarmInstance (warm-instance bootstrap + router singleton)",
     expect(poolQuery).toHaveBeenCalledTimes(7);
     expect(poolQuery).toHaveBeenCalledWith("SELECT request_id FROM runtimeos_budget_usage LIMIT 0");
     expect(poolQuery).toHaveBeenCalledWith("SELECT run_id, tenant_id, workspace_id, principal_id, revision, checkpoint FROM runtimeos_agent_runs LIMIT 0");
+    expect(instance.app.agentRunStore).toBeDefined();
+    await expect(
+      instance.app.agentRunStore?.get("missing-run", {
+        tenantId: "org-r04",
+        workspaceId: "ws-r04",
+        principalId: "principal-r04",
+      }),
+    ).resolves.toBeNull();
+    expect(poolQuery).toHaveBeenCalledTimes(8);
     await instance.app.budgetLedger?.recordSpend(
       { organizationId: "org-r04", workspaceId: "ws-r04" },
       "groq",
       0.01,
       { requestId: "r24-runtime-write", applicationId: "app-r04", modelId: "llama-3.3-70b" },
     );
-    expect(poolQuery).toHaveBeenCalledTimes(8);
+    expect(poolQuery).toHaveBeenCalledTimes(9);
     expect(poolQuery).toHaveBeenCalledWith(
       expect.stringContaining("INSERT INTO runtimeos_budget_usage"),
       expect.any(Array),
