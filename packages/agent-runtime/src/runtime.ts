@@ -327,11 +327,12 @@ export class AgentExecutionRuntime {
             states[task.id] = "pending";
             delete records[task.id];
           } else {
+            const priorStartedAt = records[task.id]?.startedAt;
             states[task.id] = "failed";
             records[task.id] = immutable({
               taskId: task.id,
-              state: "failed",
-              ...(records[task.id]?.startedAt ? { startedAt: records[task.id].startedAt } : {}),
+              state: "failed" as const,
+              ...(priorStartedAt ? { startedAt: priorStartedAt } : {}),
               finishedAt: new Date(this.now()).toISOString(),
               errorCode: "RUN_INTERRUPTED_OUTCOME_UNKNOWN",
             });
