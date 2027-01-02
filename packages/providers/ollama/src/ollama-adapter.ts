@@ -149,15 +149,13 @@ export class OllamaAdapter implements ProviderAdapter {
     signal?: AbortSignal,
   ): AsyncIterable<NormalizedChunk> {
     assertCredential(cred);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), req.timeoutMs);
-    timer.unref?.();
+    const abortContext = createProviderAbortContext(req.timeoutMs, signal);
     try {
       const response = await this.fetchImpl(`${this.baseUrl}/api/chat`, {
         method: "POST",
         headers: this.headers(cred),
         body: JSON.stringify(toOllamaBody(req, true)),
-        signal: controller.signal,
+        signal: abortContext.signal,
       });
       if (!response.ok) throw mapHttpError(response.status, await response.text());
       if (!response.body)
@@ -217,7 +215,7 @@ export class OllamaAdapter implements ProviderAdapter {
       throw createGatewayError("INTERNAL_ERROR", `Ollama stream failed: ${errorMessage(error)}`);
     } finally {
       abortContext.abort();
-      clearTimeout(timer);
+      abortContext.cleanup();
     }
   }
   async healthCheck(cred: ScopedCredential): Promise<ProviderHealthSnapshot> {

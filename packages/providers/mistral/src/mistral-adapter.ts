@@ -140,7 +140,6 @@ export class MistralAdapter implements ProviderAdapter {
       if (isGatewayError(error)) throw error;
       throw createGatewayError("INTERNAL_ERROR", `Mistral request failed: ${errorMessage(error)}`);
     } finally {
-      abortContext.abort();
       abortContext.cleanup();
     }
   }
@@ -153,9 +152,7 @@ export class MistralAdapter implements ProviderAdapter {
     assertCredential(cred);
     await this.rateLimiter.acquire(estimateTokens(req), req.timeoutMs);
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), req.timeoutMs);
-    timer.unref?.();
+    const abortContext = createProviderAbortContext(req.timeoutMs, signal);
 
     try {
       let res: Response;
@@ -166,7 +163,7 @@ export class MistralAdapter implements ProviderAdapter {
           body: JSON.stringify(
             toMistralRequestBody({ ...req, stream: true }, this.streamIncludeUsage),
           ),
-          signal: controller.signal,
+          signal: abortContext.signal,
         });
       } catch (error) {
         if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
@@ -218,7 +215,8 @@ export class MistralAdapter implements ProviderAdapter {
       if (isGatewayError(error)) throw error;
       throw createGatewayError("INTERNAL_ERROR", `Mistral stream failed: ${errorMessage(error)}`);
     } finally {
-      clearTimeout(timer);
+      abortContext.abort();
+      abortContext.cleanup();
     }
   }
 
