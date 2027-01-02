@@ -1,3 +1,4 @@
+import { DEFAULT_GATEWAY_CONFIG } from "@ai-gateway/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const VALID_ENV = {
@@ -83,6 +84,55 @@ describe("runtime.getWarmInstance (warm-instance bootstrap + router singleton)",
     );
     expect(poolEnd).not.toHaveBeenCalled();
     vi.doUnmock("pg");
+  });
+
+  it("loads durable versioned configuration alongside the agent run store", async () => {
+    process.env = {
+      ...process.env,
+      NODE_ENV: "test",
+      GATEWAY_CONFIG_STORAGE: "postgres",
+      DATABASE_URL: "postgres://runtimeos:runtimeos@localhost:5432/runtimeos_test",
+    };
+    delete process.env.GATEWAY_API_KEYS_JSON;
+    const poolQuery = vi.fn(async (text: string) => {
+      if (text.includes("SELECT v.payload FROM runtimeos_config_heads")) {
+        return { rows: [{ payload: DEFAULT_GATEWAY_CONFIG }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    const poolEnd = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("pg", () => ({
+      Pool: class {
+        query = poolQuery;
+        end = poolEnd;
+      },
+    }));
+    const { getWarmInstance } = await import("../src/runtime.js");
+    const instance = await getWarmInstance();
+    expect(instance.app.agentRunStore).toBeDefined();
+    expect(poolQuery).toHaveBeenCalledWith(
+      expect.stringContaining("SELECT event_id FROM runtimeos_config_events"),
+    );
+    expect(poolQuery).toHaveBeenCalledWith(
+      expect.stringContaining("SELECT v.payload FROM runtimeos_config_heads"),
+      ["gateway"],
+    );
+    expect(poolEnd).not.toHaveBeenCalled();
+    vi.doUnmock("pg");
+  });
+
+  it("fails closed when durable budget enforcement is enabled without PostgreSQL", async () => {
+    process.env = {
+      ...process.env,
+      NODE_ENV: "test",
+      BUDGET_ENFORCEMENT_MODE: "enforcing",
+    };
+    delete process.env.DATABASE_URL;
+    delete process.env.GATEWAY_API_KEYS_JSON;
+    const { getWarmInstance } = await import("../src/runtime.js");
+    await expect(getWarmInstance()).rejects.toThrow(
+      "DATABASE_URL is required for durable budget accounting and usage reporting.",
+    );
   });
 
   it("does not permanently cache a failed bootstrap: a later call gets a fresh attempt", async () => {
