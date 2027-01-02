@@ -83,7 +83,7 @@ jobs:
 
       - name: R-40 formatter verification payload
         run: |
-          files="packages/gateway-runtime/src/embedding-executor.ts packages/providers/ollama/src/ollama-adapter.ts packages/providers/ollama/test/ollama-adapter.test.ts"
+          files="packages/gateway-runtime/src/embedding-executor.ts packages/gateway-runtime/src/http/routes/embeddings.ts packages/providers/ollama/src/ollama-adapter.ts packages/providers/ollama/test/ollama-adapter.test.ts"
           pnpm exec prettier --write $files
           for file in $files; do
             echo "R40_FORMATTED_FILE_START:$file"
