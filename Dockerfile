@@ -2,7 +2,7 @@
 ARG NODE_VERSION=26.15.1
 FROM node:${NODE_VERSION}-bookworm-slim AS build
 WORKDIR /workspace
-RUN corepack enable
+RUN npm install --global pnpm@9.15.9
 COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm build
