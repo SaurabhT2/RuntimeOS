@@ -86,6 +86,7 @@ export interface AgentTaskEnvelope {
   readonly dependencyOutputs: readonly DependencyOutputRef[];
   /** Runtime-injected after Control Plane authorization; never planner-granted. */
   readonly authorizedCapabilities: readonly string[];
+  readonly authorizationPolicyVersion: string;
   readonly budget: TaskBudget;
   readonly trace: ExecutionTraceContext;
 }

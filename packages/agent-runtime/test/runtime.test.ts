@@ -67,6 +67,7 @@ describe("AgentExecutionRuntime", () => {
     expect(authorize).toHaveBeenCalledTimes(2);
     expect(execute.mock.calls[1]?.[0].dependencyOutputs).toEqual([{ taskId: "a", outputRef: "runtimeos:run-1:a" }]);
     expect(execute.mock.calls[0]?.[0].trace).toEqual({ traceId: "trace-1", correlationId: "corr-1" });
+    expect(execute.mock.calls[0]?.[0].authorizationPolicyVersion).toBe("policy-v1");
     expect(Object.isFrozen(value)).toBe(true);
   });
 

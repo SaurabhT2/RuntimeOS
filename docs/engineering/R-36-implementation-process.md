@@ -20,7 +20,7 @@
 
 ## Implementation
 
-- Added `packages/agent-runtime` with the bounded DAG executor, task lifecycle records, output isolation, cancellation and immutable run result.
+- Added `packages/agent-runtime` with the bounded DAG executor, task lifecycle records, output isolation, cancellation and immutable run result. Each task envelope carries the policy version that authorized its exact capability set.
 - Added `StaticAgentTaskAuthorizer`, a versioned default-deny policy evaluator matching exact organization, workspace, principal type/ID, agent ID/version and requested capabilities. Both hosting config loaders accept `AGENT_TASK_ACCESS_POLICIES_JSON` with required `AGENT_TASK_POLICY_VERSION`; the host can also inject a live Control Plane authorizer through `BootstrapOverrides`.
 - Wired `GatewayApp.agentRuntime` in the shared `gateway-runtime` composition root. Built-in agent manifests are registered once; tasks use the same `orchestrator` instance as ordinary inference.
 - Extended `ExecutionOrchestrator.execute` with an optional `AbortSignal`, passed to the provider adapter and checked by retry execution. Existing callers remain source-compatible.

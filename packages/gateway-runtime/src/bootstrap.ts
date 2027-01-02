@@ -666,6 +666,10 @@ export async function bootstrap(
     const request: ExecuteRequest = {
       contractVersion: "1.1",
       task: "complex_reasoning",
+      constraints: {
+        maxCostUsd: envelope.budget.maxCostUsd,
+        maxLatencyMs: envelope.budget.timeoutMs,
+      },
       input: {
         text: JSON.stringify({
           objective: envelope.objective,

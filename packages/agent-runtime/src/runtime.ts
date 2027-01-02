@@ -257,6 +257,7 @@ export class AgentExecutionRuntime {
           evidenceRefs: [...task.evidenceRefs],
           dependencyOutputs,
           authorizedCapabilities: [...authorization.authorizedCapabilities],
+          authorizationPolicyVersion: authorization.policyVersion,
           budget: { ...task.budget },
           trace: { ...trace },
         });
