@@ -25,12 +25,7 @@ export {
 
 export { computeBackoffMs, defaultJitterSource, type JitterSource } from "./backoff-policies.js";
 
-export {
-  type RetryEngine,
-  DefaultRetryEngine,
-  type RetryEngineOptions,
-  type RetryExecutionOptions,
-} from "./retry-engine.js";
+export { type RetryEngine, DefaultRetryEngine, type RetryEngineOptions } from "./retry-engine.js";
 
 export {
   type CircuitBreaker,
