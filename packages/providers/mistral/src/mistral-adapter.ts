@@ -113,7 +113,11 @@ export class MistralAdapter implements ProviderAdapter {
       });
   }
 
-  async invoke(req: NormalizedInvocation, cred: ScopedCredential, signal?: AbortSignal): Promise<NormalizedResult> {
+  async invoke(
+    req: NormalizedInvocation,
+    cred: ScopedCredential,
+    signal?: AbortSignal,
+  ): Promise<NormalizedResult> {
     assertCredential(cred);
     await this.rateLimiter.acquire(estimateTokens(req), req.timeoutMs);
 
@@ -134,9 +138,10 @@ export class MistralAdapter implements ProviderAdapter {
       const json = (await res.json()) as MistralChatCompletionResponse;
       return fromMistralResponse(json);
     } catch (error) {
-      if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+      if (abortContext.cancelled())
+        throw createGatewayError("CANCELLED", "Provider request was cancelled.");
       if (abortContext.timedOut() || isAbortError(error))
-        throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
+        throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
       if (isGatewayError(error)) throw error;
       throw createGatewayError("INTERNAL_ERROR", `Mistral request failed: ${errorMessage(error)}`);
     } finally {
@@ -166,9 +171,10 @@ export class MistralAdapter implements ProviderAdapter {
           signal: abortContext.signal,
         });
       } catch (error) {
-        if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+        if (abortContext.cancelled())
+          throw createGatewayError("CANCELLED", "Provider request was cancelled.");
         if (abortContext.timedOut() || isAbortError(error))
-          throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
+          throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
         throw createGatewayError(
           "INTERNAL_ERROR",
           `Mistral streaming request failed: ${errorMessage(error)}`,
@@ -209,9 +215,10 @@ export class MistralAdapter implements ProviderAdapter {
         );
       }
     } catch (error) {
-      if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
-        if (abortContext.timedOut() || isAbortError(error))
-          throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
+      if (abortContext.cancelled())
+        throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+      if (abortContext.timedOut() || isAbortError(error))
+        throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
       if (isGatewayError(error)) throw error;
       throw createGatewayError("INTERNAL_ERROR", `Mistral stream failed: ${errorMessage(error)}`);
     } finally {
