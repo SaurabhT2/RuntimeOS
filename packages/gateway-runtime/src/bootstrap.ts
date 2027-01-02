@@ -94,6 +94,7 @@ import type { AgentTaskExecutor, AgentTaskResult } from "@ai-gateway/agent-runti
 import { InMemoryToolRegistry, ToolInvocationRuntime, type ToolInvocationAuthorizer, type ToolAuditSink, type ToolAuditEvent } from "@ai-gateway/tool-runtime";
 import { PluginHost, loadPlugins, type PluginLoadResult, type PluginPermission, type PluginSource } from "@ai-gateway/plugin-system";
 import { PluginExecutionOrchestrator } from "./plugin-execution-orchestrator.js";
+import { EmbeddingExecutor, type EmbeddingRoute } from "./embedding-executor.js";
 
 /**
  * The RuntimeOS composition root — architecture §6.4's "the only place in
@@ -131,6 +132,8 @@ export interface GatewayRuntimeConfig {
     groq: string;
     "nvidia-nim": string;
   };
+  /** Explicit tenant-scoped embedding routes; clients cannot select provider or model. */
+  embeddingRoutes?: EmbeddingRoute[];
   credentialFallbackPolicy?: CredentialFallbackPolicyConfig;
   credentialPriority: CredentialScope[];
   apiKeys: ApiKeyRecord[];
@@ -197,6 +200,7 @@ export interface GatewayApp {
   streamManager: StreamManager;
   adapterRegistry: InMemoryProviderAdapterRegistry;
   orchestrator: ExecutionOrchestrator;
+  embeddingExecutor: EmbeddingExecutor;
   auth: AuthMiddleware;
   rateLimit: RateLimitMiddleware;
   cache: CacheMiddleware;
@@ -615,6 +619,7 @@ export async function bootstrap(
     new MistralAdapter(),
   ];
   const adapterRegistry = new InMemoryProviderAdapterRegistry(adapters);
+  const embeddingExecutor = new EmbeddingExecutor(runtimeConfig.embeddingRoutes ?? [], credentialResolver, adapterRegistry, telemetry);
 
   // --- Governed Plugin System (R-39) -------------------------------------------
   const pluginHost = new PluginHost({
@@ -680,6 +685,7 @@ export async function bootstrap(
   // caller uses, never a second execution engine.
   const pipelineOrchestrator = new DefaultPipelineOrchestrator({
     orchestrator: governedOrchestrator,
+    embeddingExecutor,
     maxSteps: runtimeConfig.maxPipelineSteps,
   });
 

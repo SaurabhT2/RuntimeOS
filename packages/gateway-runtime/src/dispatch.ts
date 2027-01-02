@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { GatewayApp } from "./bootstrap.js";
 import { Router } from "./router.js";
 import { handleExecute } from "./http/routes/execute.js";
+import { handleEmbeddings } from "./http/routes/embeddings.js";
 import { handleExecuteStream } from "./http/routes/execute-stream.js";
 import { handleExecutePipeline } from "./http/routes/execute-pipeline.js";
 import { handleHealth } from "./http/routes/health.js";
@@ -13,6 +14,7 @@ import { sendError } from "./http/respond.js";
 export function buildGatewayRouter(app: GatewayApp): Router {
   const router = new Router();
   router.register("POST", "/v1/execute", (req, res) => handleExecute(req, res, app));
+  router.register("POST", "/v1/embeddings", (req, res) => handleEmbeddings(req, res, app));
   router.register("POST", "/v1/execute/stream", (req, res) => handleExecuteStream(req, res, app));
   router.register("POST", "/v1/execute/pipeline", (req, res) =>
     handleExecutePipeline(req, res, app),

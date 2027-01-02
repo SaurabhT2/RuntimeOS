@@ -56,7 +56,8 @@
     "@ai-gateway/prompt-optimizer": "workspace:*",
     "@ai-gateway/learning": "workspace:*",
     "redis": "^4.7.0",
-    "@ai-gateway/plugin-system": "workspace:*"
+    "@ai-gateway/plugin-system": "workspace:*",
+    "@ai-gateway/provider-sdk": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.1",
