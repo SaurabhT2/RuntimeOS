@@ -1,43 +1,63 @@
 import { GatewayError, isGatewayError, type ExecuteResponse } from "@ai-gateway/core-contracts";
 import type { ExecutionOrchestrator } from "@ai-gateway/orchestrator";
-import type { ExecutionPipeline, PipelineContext, PipelineResult, PipelineStep } from "./types.js";
+import type {
+  ExecutionPipeline,
+  PipelineCondition,
+  PipelineContext,
+  PipelineResult,
+  PipelineStep,
+} from "./types.js";
 
 type ExecutionAuthorizationContext = NonNullable<Parameters<ExecutionOrchestrator["execute"]>[1]>;
 
 export interface PipelineOrchestratorOptions {
-  /**
-   * The *same*, unmodified `ExecutionOrchestrator` every other caller in
-   * this platform uses (architecture §41.1: "reuses the existing
-   * execution flow ... does not duplicate policy, provider, or retry
-   * logic"). This package calls only `.execute()` — never a provider
-   * adapter, `PolicyEngine`, or `AIStrategyLayer` directly.
-   */
+  /** The same governed ExecutionOrchestrator used by single-request execution. */
   orchestrator: ExecutionOrchestrator;
-  /**
-   * architecture ADR-014 (§46): a mandatory, platform-configured hard cap
-   * on `pipeline.steps.length`, enforced *before* any step executes.
-   * Defaults to `20` — this package's own documented, conservative
-   * default (ADR-014 says "e.g., 20", not a fixed number); a deployment
-   * that wants a different platform-wide cap sets this at construction
-   * time, not per-pipeline (ADR-014: mandatory, not a per-request
-   * opt-out).
-   */
+  /** Mandatory platform-wide cap; counts every declared step, including conditional steps. */
   maxSteps?: number;
 }
 
+type ConditionOutcome = "matched" | "not_matched" | "source_unavailable";
+
+function evaluateCondition(condition: PipelineCondition, ctx: PipelineContext): ConditionOutcome {
+  const source = ctx.outputs[condition.sourceStepId];
+  if (!source) return "source_unavailable";
+
+  let current: unknown = source;
+  for (const segment of condition.path) {
+    if (
+      current === null ||
+      typeof current !== "object" ||
+      !Object.prototype.hasOwnProperty.call(current, segment)
+    ) {
+      return "not_matched";
+    }
+    current = (current as Record<string, unknown>)[segment];
+  }
+
+  switch (condition.operator) {
+    case "exists":
+      return "matched";
+    case "equals":
+      return current === condition.value ? "matched" : "not_matched";
+    case "not_equals":
+      return current !== condition.value ? "matched" : "not_matched";
+    case "contains":
+      if (typeof current === "string") {
+        return current.includes(String(condition.value)) ? "matched" : "not_matched";
+      }
+      if (Array.isArray(current)) {
+        return current.includes(condition.value) ? "matched" : "not_matched";
+      }
+      return "not_matched";
+  }
+}
+
 /**
- * architecture §41: Multi-Step Execution Pipelines. Sequences ordinary
- * `ExecuteRequest`s through the existing `ExecutionOrchestrator.execute()`
- * — the *same* Strategy Layer → Policy Engine → Execution Plan → Provider
- * flow every single-request caller already goes through (architecture
- * §41.1). This class contains no execution logic of its own: no provider
- * calls, no retry/failover, no Strategy or Policy decisions — it only
- * decides *which* `ExecuteRequest` to build next and *whether* to keep
- * going.
- *
- * v1.2 scope (architecture §41.5, explicit): steps execute strictly
- * sequentially. No DAG, no fan-out/fan-in, no parallel step execution —
- * deferred to a future milestone, not attempted here.
+ * Executes steps sequentially through the same ExecutionOrchestrator.execute()
+ * used by the single-request path. Each executed step therefore re-enters
+ * authorization, policy, strategy/budget enforcement, credential resolution,
+ * provider selection, retries and usage accounting independently.
  */
 export class DefaultPipelineOrchestrator {
   private readonly orchestrator: ExecutionOrchestrator;
@@ -48,22 +68,11 @@ export class DefaultPipelineOrchestrator {
     this.maxSteps = options.maxSteps ?? 20;
   }
 
-  /**
-   * `signal`, when provided, is checked *between* steps (never mid-step —
-   * a step already in flight runs to completion, exactly like every other
-   * `ExecutionOrchestrator.execute()` caller's own cancellation semantics,
-   * architecture §17's streaming cancellation being the closest analogue).
-   * A cancellation between steps behaves exactly like a `required` step
-   * failure: the pipeline stops, `completed` is `false`, and every prior
-   * step's result is still returned in `stepResults`.
-   */
   async executePipeline(
     pipeline: ExecutionPipeline,
     signal?: AbortSignal,
     authorization?: ExecutionAuthorizationContext,
   ): Promise<PipelineResult> {
-    // ADR-014: enforced before any step executes — a pipeline that would
-    // exceed the cap runs *zero* steps, not "runs until the cap is hit."
     if (pipeline.steps.length > this.maxSteps) {
       throw new GatewayError(
         "INVALID_TASK",
@@ -85,6 +94,23 @@ export class DefaultPipelineOrchestrator {
         break;
       }
 
+      if (step.when) {
+        const condition = evaluateCondition(step.when, ctx);
+        if (condition !== "matched") {
+          stepResults[step.id] = {
+            status: "skipped",
+            reason:
+              condition === "source_unavailable"
+                ? "condition_source_unavailable"
+                : "condition_not_met",
+            sourceStepId: step.when.sourceStepId,
+            path: step.when.path,
+            operator: step.when.operator,
+          };
+          continue;
+        }
+      }
+
       const outcome = await this.runStep(pipeline, step, ctx, authorization);
       stepResults[step.id] = outcome;
 
@@ -93,9 +119,6 @@ export class DefaultPipelineOrchestrator {
           completed = false;
           break;
         }
-        // Non-required failure: recorded, pipeline continues, but this
-        // step contributes no `outputs` entry (see `PipelineContext`'s own
-        // doc comment) and no cost.
         continue;
       }
 
@@ -129,13 +152,7 @@ export class DefaultPipelineOrchestrator {
         authorization,
       );
     } catch (error) {
-      // `ExecutionOrchestrator.execute` never rejects with anything but a
-      // `GatewayError` (its own doc comment, architecture §17) — this
-      // catch exists to make that guarantee explicit at this call site
-      // too, not to paper over an unexpected exception type.
-      if (isGatewayError(error)) {
-        return error;
-      }
+      if (isGatewayError(error)) return error;
       return new GatewayError(
         "INTERNAL_ERROR",
         error instanceof Error ? error.message : "Unknown pipeline step failure.",

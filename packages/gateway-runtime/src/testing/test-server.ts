@@ -34,6 +34,7 @@ export async function startTestDispatchServer(
   process.env.TEST_NIM_PLATFORM_API_KEY ??= "test-platform-key-nim";
 
   const app = await bootstrap(testRuntimeConfig(configOverrides), {
+    ...bootstrapOverrides,
     adapters: bootstrapOverrides.adapters ?? [
       fakeAdapter({ id: "groq" }),
       fakeAdapter({ id: "nvidia-nim" }),

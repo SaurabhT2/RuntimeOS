@@ -157,3 +157,133 @@ describe("validatePipelineRequest", () => {
     });
   });
 });
+
+
+describe("validatePipelineRequest — conditional branch contracts", () => {
+  it("accepts a condition over a prior step's JSON output", () => {
+    const result = validatePipelineRequest(
+      validBody({
+        steps: [
+          { id: "classify", task: "summarization", input: { text: "classify" } },
+          {
+            id: "approved",
+            task: "json_generation",
+            input: { text: "approved" },
+            when: {
+              sourceStepId: "classify",
+              path: ["output", "json", "approved"],
+              operator: "equals",
+              value: true,
+            },
+          },
+        ],
+      }),
+    );
+    expect(result.steps[1]?.when).toEqual({
+      sourceStepId: "classify",
+      path: ["output", "json", "approved"],
+      operator: "equals",
+      value: true,
+    });
+  });
+
+  it("rejects a condition that references a later step", () => {
+    expect(() =>
+      validatePipelineRequest(
+        validBody({
+          steps: [
+            {
+              id: "branch",
+              task: "summarization",
+              input: { text: "branch" },
+              when: {
+                sourceStepId: "later",
+                path: ["output", "text"],
+                operator: "exists",
+              },
+            },
+            { id: "later", task: "summarization", input: { text: "later" } },
+          ],
+        }),
+      ),
+    ).toThrow(GatewayError);
+  });
+
+  it("rejects prototype traversal in condition paths", () => {
+    expect(() =>
+      validatePipelineRequest(
+        validBody({
+          steps: [
+            { id: "source", task: "summarization", input: { text: "source" } },
+            {
+              id: "branch",
+              task: "json_generation",
+              input: { text: "branch" },
+              when: {
+                sourceStepId: "source",
+                path: ["output", "json", "__proto__"],
+                operator: "exists",
+              },
+            },
+          ],
+        }),
+      ),
+    ).toThrow(GatewayError);
+  });
+
+  it("requires a scalar value for comparisons and forbids it for exists", () => {
+    const source = { id: "source", task: "summarization", input: { text: "source" } };
+    expect(() =>
+      validatePipelineRequest(
+        validBody({
+          steps: [
+            source,
+            {
+              id: "branch",
+              task: "json_generation",
+              input: { text: "branch" },
+              when: {
+                sourceStepId: "source",
+                path: ["output", "text"],
+                operator: "equals",
+              },
+            },
+          ],
+        }),
+      ),
+    ).toThrow(GatewayError);
+    expect(() =>
+      validatePipelineRequest(
+        validBody({
+          steps: [
+            source,
+            {
+              id: "branch",
+              task: "json_generation",
+              input: { text: "branch" },
+              when: {
+                sourceStepId: "source",
+                path: ["output", "text"],
+                operator: "exists",
+                value: "unexpected",
+              },
+            },
+          ],
+        }),
+      ),
+    ).toThrow(GatewayError);
+  });
+
+  it("rejects inputFrom references to later steps", () => {
+    expect(() =>
+      validatePipelineRequest(
+        validBody({
+          steps: [
+            { id: "first", task: "summarization", inputFrom: "second" },
+            { id: "second", task: "summarization", input: { text: "later" } },
+          ],
+        }),
+      ),
+    ).toThrow(GatewayError);
+  });
+});

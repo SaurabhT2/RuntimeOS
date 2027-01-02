@@ -1,9 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import {
-  isGatewayError,
-  type ExecuteResponse,
-  type GatewayError,
-} from "@ai-gateway/core-contracts";
+import { isGatewayError } from "@ai-gateway/core-contracts";
 import { resolveAuthenticatedTenant } from "@ai-gateway/middleware";
 import type { PipelineResult } from "@ai-gateway/pipeline-orchestrator";
 import type { GatewayApp } from "../../bootstrap.js";
@@ -14,7 +10,7 @@ import { validatePipelineRequest } from "../validate-pipeline-request.js";
 import { toPolicyAuthorizationContext } from "../../policy-authorization.js";
 
 function serializePipelineResult(result: PipelineResult): unknown {
-  const stepResults: Record<string, ExecuteResponse | ReturnType<GatewayError["toJSON"]>> = {};
+  const stepResults: Record<string, unknown> = {};
   for (const [stepId, outcome] of Object.entries(result.stepResults)) {
     stepResults[stepId] = isGatewayError(outcome) ? outcome.toJSON() : outcome;
   }

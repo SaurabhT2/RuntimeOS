@@ -30,17 +30,25 @@ export function fakeResponse(overrides: Partial<ExecuteResponse> = {}): ExecuteR
  * the actual `ExecuteRequest` received (so a test can assert what
  * `buildInput` produced). Records every call for assertions.
  */
+type ExecutionAuthorizationContext = Parameters<ExecutionOrchestrator["execute"]>[1];
+
 export function fakeOrchestrator(
   script: Record<
     string,
     ExecuteResponse | GatewayError | ((req: ExecuteRequest) => ExecuteResponse | GatewayError)
   >,
-): ExecutionOrchestrator & { calls: ExecuteRequest[] } {
+): ExecutionOrchestrator & {
+  calls: ExecuteRequest[];
+  authorizations: Array<ExecutionAuthorizationContext | undefined>;
+} {
   const calls: ExecuteRequest[] = [];
+  const authorizations: Array<ExecutionAuthorizationContext | undefined> = [];
   return {
     calls,
-    execute: vi.fn(async (req: ExecuteRequest) => {
+    authorizations,
+    execute: vi.fn(async (req: ExecuteRequest, authorization?: ExecutionAuthorizationContext) => {
       calls.push(req);
+      authorizations.push(authorization);
       const scripted = script[req.task];
       const result = typeof scripted === "function" ? scripted(req) : scripted;
       if (!result) {

@@ -6,22 +6,46 @@ import type {
 } from "@ai-gateway/pipeline-orchestrator";
 import { z } from "zod";
 
-/**
- * architecture §41.3's own endpoint sketch (`POST /v1/execute/pipeline
- * { steps: [...] } -> PipelineResult`) is deliberately terse — it names the
- * endpoint and the top-level shape, not a full wire schema for
- * `PipelineStep.buildInput`, which is a *function* in the in-process
- * `ExecutionPipeline` type and therefore cannot be sent over HTTP JSON
- * as-is. This file is that missing translation, not an architecture
- * reinterpretation: each wire step supplies either a literal `input`
- * (architecture §10.3's own `ExecuteRequest.input` shape, for a pipeline's
- * first step or any step independent of prior ones) or `inputFrom`, a
- * prior step's `id` whose `ExecuteResponse.output` becomes this step's
- * `input.text` — `output.text` when present, else `JSON.stringify(output.json)`
- * as a documented, deliberately simple fallback. Selecting individual
- * fields, combining multiple prior steps, or other richer mappings are
- * natural future extensions, not attempted in this milestone.
- */
+const conditionValueSchema = z.union([z.string(), z.number().finite(), z.boolean(), z.null()]);
+
+const pipelineConditionWireSchema = z
+  .object({
+    sourceStepId: z.string().min(1),
+    path: z
+      .array(
+        z
+          .string()
+          .min(1)
+          .refine((segment) => !["__proto__", "prototype", "constructor"].includes(segment)),
+      )
+      .min(2)
+      .max(8)
+      .refine(
+        (path) =>
+          path[0] === "output" &&
+          ((path[1] === "text" && path.length === 2) || path[1] === "json"),
+        "condition path must start at output.text or output.json",
+      ),
+    operator: z.enum(["exists", "equals", "not_equals", "contains"]),
+    value: conditionValueSchema.optional(),
+  })
+  .superRefine((condition, ctx) => {
+    if (condition.operator === "exists" && condition.value !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "exists conditions must not include value",
+        path: ["value"],
+      });
+    }
+    if (condition.operator !== "exists" && condition.value === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${condition.operator} conditions require a scalar value`,
+        path: ["value"],
+      });
+    }
+  });
+
 const pipelineStepWireSchema = z
   .object({
     id: z.string().min(1),
@@ -33,6 +57,7 @@ const pipelineStepWireSchema = z
       })
       .optional(),
     inputFrom: z.string().optional(),
+    when: pipelineConditionWireSchema.optional(),
     required: z.boolean().optional(),
   })
   .refine((step) => step.input !== undefined || step.inputFrom !== undefined, {
@@ -57,17 +82,13 @@ function buildInputFor(
     const input = step.input;
     return () => ({ input });
   }
-  const sourceStepId = step.inputFrom!; // schema's own .refine already guarantees exactly one of these is set
+  const sourceStepId = step.inputFrom!;
   return (ctx: PipelineContext) => {
     const sourceOutput = ctx.outputs[sourceStepId];
     if (!sourceOutput) {
-      // Only reachable if `sourceStepId` names a step that failed (and was
-      // non-required) or that hasn't run yet by pipeline-definition order —
-      // both are request-shape problems the caller can fix, not a platform
-      // failure.
       throw new GatewayError(
         "INVALID_TASK",
-        `Step "${step.id}"'s inputFrom ("${sourceStepId}") has no successful output to read — it either failed, was skipped, or does not precede this step.`,
+        `Step "${step.id}"'s inputFrom ("${sourceStepId}") has no successful output to read.`,
         false,
         { stepId: step.id, inputFrom: sourceStepId },
       );
@@ -78,12 +99,6 @@ function buildInputFor(
   };
 }
 
-/**
- * Validates a raw HTTP body as this endpoint's wire schema and translates
- * it into a real, in-process `ExecutionPipeline` — every `inputFrom`
- * reference becomes a `buildInput` closure reading `ctx.outputs`, per this
- * file's own doc comment above.
- */
 export function validatePipelineRequest(body: unknown): ExecutionPipeline {
   const parsed = pipelineWireSchema.safeParse(body);
   if (!parsed.success) {
@@ -95,24 +110,39 @@ export function validatePipelineRequest(body: unknown): ExecutionPipeline {
     );
   }
 
-  const stepIds = new Set(parsed.data.steps.map((s) => s.id));
+  const stepIds = new Set(parsed.data.steps.map((step) => step.id));
   if (stepIds.size !== parsed.data.steps.length) {
     throw new GatewayError("INVALID_SCHEMA", "Every pipeline step must have a unique id.", false);
   }
+
+  const priorStepIds = new Set<string>();
   for (const step of parsed.data.steps) {
-    if (step.inputFrom && !stepIds.has(step.inputFrom)) {
+    if (step.inputFrom && !priorStepIds.has(step.inputFrom)) {
+      const referenceType = stepIds.has(step.inputFrom) ? "does not precede this step" : "is unknown";
       throw new GatewayError(
         "INVALID_SCHEMA",
-        `Step "${step.id}"'s inputFrom ("${step.inputFrom}") does not name any step in this pipeline.`,
+        `Step "${step.id}"'s inputFrom ("${step.inputFrom}") ${referenceType}.`,
         false,
       );
     }
+    if (step.when && !priorStepIds.has(step.when.sourceStepId)) {
+      const referenceType = stepIds.has(step.when.sourceStepId)
+        ? "does not precede this step"
+        : "is unknown";
+      throw new GatewayError(
+        "INVALID_SCHEMA",
+        `Step "${step.id}"'s condition source ("${step.when.sourceStepId}") ${referenceType}.`,
+        false,
+      );
+    }
+    priorStepIds.add(step.id);
   }
 
   const steps: PipelineStep[] = parsed.data.steps.map((step) => ({
     id: step.id,
     task: step.task,
     buildInput: buildInputFor(step),
+    when: step.when,
     required: step.required,
   }));
 

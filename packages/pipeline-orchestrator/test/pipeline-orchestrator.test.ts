@@ -1,5 +1,6 @@
 import { GatewayError } from "@ai-gateway/core-contracts";
 import { describe, expect, it } from "vitest";
+import type { ExecutionOrchestrator } from "@ai-gateway/orchestrator";
 import { DefaultPipelineOrchestrator } from "../src/pipeline-orchestrator.js";
 import { fakeOrchestrator, fakeResponse, pipeline } from "./fixtures.js";
 
@@ -319,5 +320,136 @@ describe("DefaultPipelineOrchestrator — cancellation", () => {
       }),
     );
     expect(result.completed).toBe(true);
+  });
+});
+
+
+describe("DefaultPipelineOrchestrator — conditional execution and per-step governance", () => {
+  it("evaluates output conditions sequentially, skips false branches, and runs matching branches", async () => {
+    const orchestrator = fakeOrchestrator({
+      summarization: fakeResponse({
+        output: { json: { approved: true, labels: ["safe", "reviewed"] } },
+      }),
+      json_generation: fakeResponse({ output: { text: "selected branch" } }),
+    });
+    const pipelineOrchestrator = new DefaultPipelineOrchestrator({ orchestrator });
+    const result = await pipelineOrchestrator.executePipeline(
+      pipeline({
+        steps: [
+          {
+            id: "classify",
+            task: "summarization",
+            buildInput: () => ({ input: { text: "classify" } }),
+          },
+          {
+            id: "blocked-branch",
+            task: "entity_extraction",
+            when: {
+              sourceStepId: "classify",
+              path: ["output", "json", "approved"],
+              operator: "equals",
+              value: false,
+            },
+            buildInput: () => ({ input: { text: "must not execute" } }),
+          },
+          {
+            id: "approved-branch",
+            task: "json_generation",
+            when: {
+              sourceStepId: "classify",
+              path: ["output", "json", "labels"],
+              operator: "contains",
+              value: "safe",
+            },
+            buildInput: () => ({ input: { text: "execute approved branch" } }),
+          },
+        ],
+      }),
+    );
+
+    expect(result.completed).toBe(true);
+    expect(Object.keys(result.stepResults)).toEqual([
+      "classify",
+      "blocked-branch",
+      "approved-branch",
+    ]);
+    expect(result.stepResults["blocked-branch"]).toMatchObject({
+      status: "skipped",
+      reason: "condition_not_met",
+      sourceStepId: "classify",
+    });
+    expect(orchestrator.calls.map((call) => call.task)).toEqual([
+      "summarization",
+      "json_generation",
+    ]);
+    expect(result.totalCostUsd).toBe(0.002);
+  });
+
+  it("skips a conditional step when its optional source step failed", async () => {
+    const orchestrator = fakeOrchestrator({
+      summarization: new GatewayError("TIMEOUT", "classification failed", true),
+      json_generation: fakeResponse(),
+    });
+    const result = await new DefaultPipelineOrchestrator({ orchestrator }).executePipeline(
+      pipeline({
+        steps: [
+          {
+            id: "classify",
+            task: "summarization",
+            required: false,
+            buildInput: () => ({ input: { text: "classify" } }),
+          },
+          {
+            id: "conditional",
+            task: "json_generation",
+            when: {
+              sourceStepId: "classify",
+              path: ["output", "text"],
+              operator: "exists",
+            },
+            buildInput: () => ({ input: { text: "must be skipped" } }),
+          },
+          {
+            id: "fallback",
+            task: "json_generation",
+            buildInput: () => ({ input: { text: "fallback" } }),
+          },
+        ],
+      }),
+    );
+
+    expect(result.completed).toBe(true);
+    expect(result.stepResults.conditional).toMatchObject({
+      status: "skipped",
+      reason: "condition_source_unavailable",
+    });
+    expect(orchestrator.calls.map((call) => call.task)).toEqual([
+      "summarization",
+      "json_generation",
+    ]);
+  });
+
+  it("forwards the same authenticated authorization context to every executed step", async () => {
+    const orchestrator = fakeOrchestrator({ summarization: fakeResponse() });
+    const authorization = {
+      principalId: "application-1",
+      principalType: "application",
+      keyId: "key-1",
+      tenant: { organizationId: "org-1" },
+      authorizedActions: ["inference.execute"],
+    } as NonNullable<Parameters<ExecutionOrchestrator["execute"]>[1]>;
+
+    await new DefaultPipelineOrchestrator({ orchestrator }).executePipeline(
+      pipeline({
+        steps: [
+          { id: "s1", task: "summarization", buildInput: () => ({ input: { text: "one" } }) },
+          { id: "s2", task: "summarization", buildInput: () => ({ input: { text: "two" } }) },
+        ],
+      }),
+      undefined,
+      authorization,
+    );
+
+    expect(orchestrator.authorizations).toEqual([authorization, authorization]);
   });
 });

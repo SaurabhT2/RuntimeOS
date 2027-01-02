@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import type { DurableBudgetLedger } from "@ai-gateway/budget-governance";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fakeAdapter } from "../../../src/testing/fixtures.js";
 import {
   startTestDispatchServer,
   type TestDispatchServer,
@@ -215,5 +217,135 @@ describe("POST /v1/execute/pipeline", () => {
       }),
     });
     expect(res.status).toBe(200);
+  });
+});
+
+
+describe("conditional pipeline execution over HTTP", () => {
+  it("serializes a conditionally skipped step without treating it as a failure", async () => {
+    server = await startTestDispatchServer();
+    const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer test-key-org-1",
+      },
+      body: JSON.stringify({
+        id: "conditional-pipeline",
+        tenant: { organizationId: "org-1" },
+        steps: [
+          { id: "classify", task: "summarization", input: { text: "classify" } },
+          {
+            id: "approved-only",
+            task: "entity_extraction",
+            input: { text: "must not execute" },
+            when: {
+              sourceStepId: "classify",
+              path: ["output", "text"],
+              operator: "contains",
+              value: "this-text-does-not-occur",
+            },
+          },
+          { id: "finish", task: "json_generation", input: { text: "finish" } },
+        ],
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.completed).toBe(true);
+    expect(body.stepResults["approved-only"]).toMatchObject({
+      status: "skipped",
+      reason: "condition_not_met",
+      sourceStepId: "classify",
+    });
+    expect(body.stepResults.finish.output.text).toContain("response from");
+  });
+});
+
+describe("per-step budget enforcement in pipelines", () => {
+  it("records each successful step and blocks the next step against cumulative tenant spend", async () => {
+    const spends: Array<{
+      organizationId: string;
+      workspaceId?: string;
+      providerId: string;
+      costUsd: number;
+    }> = [];
+    const durableBudgetLedger: DurableBudgetLedger = {
+      durability: "durable",
+      recordSpend: vi.fn(async (tenant, providerId, costUsd) => {
+        spends.push({
+          organizationId: tenant.organizationId,
+          workspaceId: tenant.workspaceId,
+          providerId,
+          costUsd,
+        });
+      }),
+      getSpend: vi.fn(async (tenant, _window, providerId) =>
+        spends
+          .filter(
+            (record) =>
+              record.organizationId === tenant.organizationId &&
+              record.workspaceId === tenant.workspaceId &&
+              (providerId === undefined || record.providerId === providerId),
+          )
+          .reduce((total, record) => total + record.costUsd, 0),
+      ),
+      listUsage: vi.fn(async () => ({ items: [], total: spends.length })),
+      getUsageSummary: vi.fn(async () => ({
+        requestCount: spends.length,
+        totalCostUsd: spends.reduce((total, record) => total + record.costUsd, 0),
+        inputTokens: 0,
+        outputTokens: 0,
+        byProviderModel: [],
+      })),
+    };
+
+    server = await startTestDispatchServer(
+      {
+        enableStrategyLayer: true,
+        budgetEnforcementMode: "enforcing",
+        budgetPolicies: [
+          {
+            tenant: { organizationId: "org-1", workspaceId: "ws-1" },
+            dailyBudgetUsd: 0.001,
+            thresholds: [{ atPercentOfBudget: 100, action: "block" }],
+          },
+        ],
+      },
+      {
+        adapters: [
+          fakeAdapter({ id: "groq", costUsd: 0.00095 }),
+          fakeAdapter({ id: "nvidia-nim", costUsd: 0.00095 }),
+        ],
+        durableBudgetLedger,
+      },
+    );
+
+    const res = await fetch(`${server.baseUrl}/v1/execute/pipeline`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer test-key-org-1",
+      },
+      body: JSON.stringify({
+        id: "budgeted-pipeline",
+        tenant: { organizationId: "org-1" },
+        steps: [
+          { id: "first", task: "summarization", input: { text: "x" } },
+          { id: "second", task: "entity_extraction", input: { text: "x" } },
+        ],
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(server.app.budgetEnforcer).toBeDefined();
+    expect(body.completed).toBe(false);
+    expect(body.stepResults.first.output).toBeDefined();
+    expect(body.stepResults.second.code).toBe("BUDGET_EXCEEDED");
+    expect(durableBudgetLedger.getSpend).toHaveBeenCalledTimes(4);
+    expect(durableBudgetLedger.recordSpend).toHaveBeenCalledTimes(1);
+    expect(spends).toHaveLength(1);
   });
 });
