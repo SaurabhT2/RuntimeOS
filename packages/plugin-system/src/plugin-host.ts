@@ -6,10 +6,7 @@ import type { GatewayPlugin } from "./plugin-contract.js";
 /** architecture §11's `GatewayPlugin` has no explicit lifecycle field — this is this package's own bookkeeping, not part of the frozen contract. */
 export type PluginLifecycleState = "registered" | "unregistered";
 
-export type PluginPermission =
-  | "request:transform"
-  | "response:transform"
-  | "provider:observe";
+export type PluginPermission = "request:transform" | "response:transform" | "provider:observe";
 
 export interface PluginRecord {
   plugin: GatewayPlugin;
