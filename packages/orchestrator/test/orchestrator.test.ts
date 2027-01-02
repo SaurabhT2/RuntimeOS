@@ -529,15 +529,22 @@ describe("DefaultExecutionOrchestrator — health monitor / circuit breaker book
   });
 });
 
-
+ 
 describe("DefaultExecutionOrchestrator — lifecycle integration", () => {
   it("records correlation and exactly one terminal success for a completed execution", async () => {
     const { ExecutionLifecycleRegistry } = await import("../src/execution-lifecycle.js");
     const lifecycle = new ExecutionLifecycleRegistry();
     const orchestrator = buildOrchestrator({ lifecycleRegistry: lifecycle });
-    const response = await orchestrator.execute(baseRequest({ requestId: "life-1", correlationId: "trace-1" }));
+    const response = await orchestrator.execute(
+      baseRequest({ requestId: "life-1", correlationId: "trace-1" }),
+    );
     expect(response.requestId).toBe("life-1");
-    expect(lifecycle.get("life-1")).toMatchObject({ requestId: "life-1", correlationId: "trace-1", state: "succeeded", terminalAt: expect.any(Number) });
+    expect(lifecycle.get("life-1")).toMatchObject({
+      requestId: "life-1",
+      correlationId: "trace-1",
+      state: "succeeded",
+      terminalAt: expect.any(Number),
+    });
   });
 
   it("records a typed terminal failure", async () => {
@@ -545,11 +552,19 @@ describe("DefaultExecutionOrchestrator — lifecycle integration", () => {
     const lifecycle = new ExecutionLifecycleRegistry();
     const orchestrator = buildOrchestrator({
       lifecycleRegistry: lifecycle,
-      adapterRegistry: new InMemoryProviderAdapterRegistry([failingAdapter("groq", new GatewayError("CONTENT_FILTERED", "blocked", false))]),
+      adapterRegistry: new InMemoryProviderAdapterRegistry([
+        failingAdapter("groq", new GatewayError("CONTENT_FILTERED", "blocked", false)),
+      ]),
     });
-    await expect(orchestrator.execute(baseRequest({ requestId: "life-fail" }))).rejects.toSatisfy(
+    await expect(
+      orchestrator.execute(baseRequest({ requestId: "life-fail" })),
+    ).rejects.toSatisfy(
       (error: unknown) => isGatewayError(error) && error.code === "CONTENT_FILTERED",
     );
-    expect(lifecycle.get("life-fail")).toMatchObject({ state: "failed", errorCode: "CONTENT_FILTERED", terminalAt: expect.any(Number) });
+    expect(lifecycle.get("life-fail")).toMatchObject({
+      state: "failed",
+      errorCode: "CONTENT_FILTERED",
+      terminalAt: expect.any(Number),
+    });
   });
 });
