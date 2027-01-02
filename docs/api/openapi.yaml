@@ -1,0 +1,120 @@
+openapi: 3.1.0
+info:
+  title: RuntimeOS Gateway API
+  version: 1.0.0
+  description: |
+    HTTP contract for the RuntimeOS gateway. Operational liveness and
+    readiness are unauthenticated. Execution and usage routes retain the
+    gateway's configured API-key authentication and policy enforcement.
+servers:
+  - url: https://gateway.example.com
+paths:
+  /live:
+    get:
+      operationId: getLiveness
+      summary: Process liveness
+      description: Confirms that the HTTP process is responding; does not call providers.
+      responses:
+        "200":
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: alive }
+  /ready:
+    get:
+      operationId: getReadiness
+      summary: Application readiness
+      description: Confirms the gateway application composition is initialized and serving requests.
+      responses:
+        "200":
+          description: Gateway is ready.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: ready }
+        "503":
+          description: Gateway is not ready.
+  /v1/health:
+    get:
+      operationId: getProviderHealth
+      summary: Provider health
+      description: Checks registered provider adapters; degraded state remains HTTP 200.
+      responses:
+        "200": { description: At least one provider is healthy, or all providers are healthy. }
+        "503": { description: No registered provider is healthy. }
+  /v1/execute:
+    post:
+      operationId: execute
+      summary: Execute one governed inference request
+      security: [{ ApiKeyAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: Execution completed. }
+        "400": { description: Invalid request. }
+        "401": { description: Authentication failed. }
+        "403": { description: Policy denied execution. }
+  /v1/execute/stream:
+    post:
+      operationId: executeStream
+      summary: Execute a governed streaming inference request
+      security: [{ ApiKeyAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: Server-sent event stream. }
+        "400": { description: Invalid request. }
+        "401": { description: Authentication failed. }
+        "403": { description: Policy denied execution. }
+  /v1/execute/pipeline:
+    post:
+      operationId: executePipeline
+      summary: Execute a bounded sequential pipeline
+      security: [{ ApiKeyAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: Pipeline result. }
+        "400": { description: Invalid request. }
+        "401": { description: Authentication failed. }
+        "403": { description: Policy denied execution. }
+  /v1/usage:
+    get:
+      operationId: getUsage
+      summary: Query usage records
+      security: [{ ApiKeyAuth: [] }]
+      responses:
+        "200": { description: Paginated usage records. }
+        "401": { description: Authentication failed. }
+        "403": { description: Access denied. }
+  /v1/usage/summary:
+    get:
+      operationId: getUsageSummary
+      summary: Query usage summary
+      security: [{ ApiKeyAuth: [] }]
+      responses:
+        "200": { description: Usage summary. }
+        "401": { description: Authentication failed. }
+        "403": { description: Access denied. }
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
