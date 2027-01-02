@@ -260,6 +260,7 @@ describe("DefaultStreamManager cancellation", () => {
 
     const bNext = await iterB.next();
     expect(bNext.value).toEqual({ delta: {}, done: true, finishReason: "stop" }); // req-b unaffected by req-a's cancellation
+  });
   it("aborts the provider operation and yields a cancelled terminal chunk when cancellation interrupts an in-flight read", async () => {
     const manager = new DefaultStreamManager();
     let providerSignal: AbortSignal | undefined;
@@ -347,6 +348,5 @@ describe("DefaultStreamManager cancellation", () => {
     });
     await expect(closing).resolves.toMatchObject({ done: true });
     expect(manager.isOpen("return-in-flight")).toBe(false);
-  });
   });
 });
