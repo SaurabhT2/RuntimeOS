@@ -1,6 +1,6 @@
 # R-38 — Durable agent runs, checkpoints and recovery
 
-**Status:** Implementation published to `main`; exact-SHA CI validation pending.
+**Status:** Complete — implementation published to `main`; exact-SHA CI run #518 passed on 2027-01-02.
 
 ## Architecture
 
@@ -46,10 +46,21 @@ idempotency, database backup/retention and encryption at rest remain host and
 infrastructure responsibilities. No automatic replay is enabled for the
 default provider executor.
 
-## Validation plan
+## Validation record
 
-Focused tests cover store creation and scoped lookup, idempotency collisions,
-optimistic concurrency, durable checkpoint writes, completed-run replay,
-dependency-output rehydration, interrupted-task recovery with and without
-executor idempotency, and tenant/principal isolation. Full workspace CI is the
-release gate.
+GitHub Actions [CI run #518](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53334357620)
+passed on `main` commit
+`b84ecda39562f194a7429b52d89e3c3fc82e3e23`. The
+`@ai-gateway/agent-runtime` coverage run passed both focused test files:
+4 store tests and 26 runtime tests (30 total). Coverage reports were uploaded.
+
+The same CI run passed formatting, build, lint, typecheck, dependency graph,
+all configured database migration steps including
+`001_agent_run_checkpoints.sql`, hardened container build and non-root /
+pinned runtime checks, production Compose profile validation, container
+startup smoke test, and live Vault Transit integration.
+
+This validates the implementation and its CI integration. Production database
+backup/retention, encryption-at-rest configuration, and downstream idempotency
+remain host/infrastructure responsibilities; interrupted side effects are not
+claimed to be exactly-once.
