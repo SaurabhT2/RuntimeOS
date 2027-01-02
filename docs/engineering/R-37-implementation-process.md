@@ -1,6 +1,6 @@
 # R-37 — Governed tool invocation
 
-**Status:** Implementation committed; CI is the release validation gate.
+**Status:** VERIFIED — implementation published to main and exact-SHA CI passed.
 
 ## Decisions and boundaries
 
@@ -15,3 +15,11 @@ The existing plugin framework remains separate; R-39 owns plugin lifecycle integ
 ## Validation
 
 Tests cover version lookup, default deny, per-call authorization, input/output schema validation, replay rejection, redacted audit and fail-closed audit persistence.
+
+## Exact-SHA closeout evidence
+
+- Main implementation/fix commit: `2e254906897c3039fc41383875e98458e49d5021`.
+- GitHub Actions run #507: https://github.com/SaurabhT2/RuntimeOS/actions/runs/53328189606 — passed.
+- Focused tests: tool-runtime 6/6; agent-runtime 15/15; gateway-runtime 166/166.
+- Full repository CI passed: formatting, build, migrations, hardened container build, non-root/pinned-image checks, Compose profile validation, container startup smoke test, dependency graph, lint, typecheck, test-with-coverage, live Vault Transit integration and coverage upload.
+- No production deployment or production configuration change was performed. Vercel preview checks were rate-limited; this does not change the GitHub Actions result or imply production deployment acceptance.

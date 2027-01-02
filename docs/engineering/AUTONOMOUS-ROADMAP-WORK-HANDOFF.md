@@ -336,10 +336,19 @@ R-22 and R-23 are now verified and closed.
 - Agent task policy configuration is supplied through
   `AGENT_TASK_ACCESS_POLICIES_JSON` and the required
   `AGENT_TASK_POLICY_VERSION`. Missing policy is default-deny.
-- **R-37 is next:** governed external tool registry and invocation. Preserve
-  the R-36 authorization and cancellation boundaries; do not treat the
-  authorized capability list as proof that a tool has actually executed.
-- **R-38 remains separate:** durable run storage, checkpointing, restart
-  recovery and resume. R-36 run/output state is process-local.
+- **R-37:** Complete and CI-validated on exact main commit
+  `2e254906897c3039fc41383875e98458e49d5021`, GitHub Actions run #507 /
+  ID `53328189606`. Focused suites passed: tool-runtime 6/6,
+  agent-runtime 15/15 and gateway-runtime 166/166. Full format, build,
+  migration, container, dependency graph, lint, typecheck, coverage and live
+  Vault Transit checks passed. See
+  `docs/engineering/R-37-implementation-process.md`.
+- R-37 adds a version-addressed tool registry and a fresh exact-scope
+  authorization decision for each invocation. Tool input/output validation,
+  deadlines/cancellation, run-scoped replay protection and redacted audit are
+  enforced. Audit and replay state are process-local by default; production
+  hosts must inject durable audit and authoritative policy adapters.
+- **R-38 is next:** durable run storage, checkpointing, restart recovery and
+  resume. Agent run/output state remains process-local.
 - **R-34 remains separate:** reproducible deployment and production rollout
   acceptance. CI container smoke tests are not production deployment evidence.

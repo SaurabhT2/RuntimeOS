@@ -109,7 +109,7 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | ---- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | R-35 | Multi-step orchestration          | Sequential conditional steps use safe output predicates; executed steps re-enter shared auth/policy/budget path; cumulative spend enforced. CI validated on `bb6c310`. | VERIFIED |
 | R-36 | Agent execution primitives        | Versioned agent/task envelope, default-deny capability authorization, bounded DAG execution, cancellation, dependency isolation and trace propagation; no business-domain logic in RuntimeOS. | VERIFIED |
-| R-37 | Governed tool invocation          | Versioned tool registry, per-invocation exact-scope grants, input/output validation, bounded cancellation/timeouts, replay protection and redacted authorization audit. Gateway and agent-task invocation context wired. | IMPLEMENTED_UNVERIFIED |
+| R-37 | Governed tool invocation          | Versioned tool registry, per-invocation exact-scope grants, input/output validation, bounded cancellation/timeouts, replay protection and redacted authorization audit. Gateway and agent-task invocation context wired; tool-runtime 6/6, agent-runtime 15/15, gateway-runtime 166/166. Actions #507 passed on `2e254906`. | VERIFIED |
 | R-38 | Execution checkpoints/recovery    | Checkpoint and resume semantics for eligible long-running workflows with idempotency and tenant isolation.                                                                                           | AUDIT_REQUIRED |
 | R-39 | Plugin-system integration         | Existing plugin framework wired into runtime composition with lifecycle, permissions, isolation and conformance tests.                                                                               | AUDIT_REQUIRED |
 | R-40 | Meeting Intelligence integration  | MI Meeting QA uses RuntimeOS SDK/contract; Ollama/Qwen inference is mediated by RuntimeOS; no direct provider-specific inference integration remains in MI QA. Regression and end-to-end tests pass. | NOT_STARTED    |
@@ -799,7 +799,7 @@ The detailed §9.2 register has been reconciled against the requirement-specific
 - **R-40:** Meeting Intelligence migration to the RuntimeOS SDK/contract and E2E acceptance.
 - **R-41:** second application client proving the same contract and governance path.
 
-R-02–R-33 and R-35–R-36 are repository-level VERIFIED. R-34 is CI_VALIDATED only. No row-level score asserts that production infrastructure or consumer applications have been deployed unless its acceptance evidence explicitly says so.
+R-02–R-33 and R-35–R-37 are repository-level VERIFIED. R-34 is CI_VALIDATED only. No row-level score asserts that production infrastructure or consumer applications have been deployed unless its acceptance evidence explicitly says so.
 
 #### Evidence anchors
 
@@ -807,10 +807,11 @@ R-02–R-33 and R-35–R-36 are repository-level VERIFIED. R-34 is CI_VALIDATED 
 - R-34: Actions [#474](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53308262809) passed on exact implementation commit `a402cb9aceae6dce547c67e8fdbd53fca7086e91`; production acceptance remains external.
 - R-35: Actions [#488](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53316239880) passed on exact implementation commit `bb6c310ce1a12c620aa52f20a15dee827db1928d`.
 - R-36: Actions [#499](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53320523910) passed on exact implementation commit `5493d62098468311f87d4e1ec137eec85baf7427`.
+- R-37: Actions [#507](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53328189606) passed on exact implementation commit `2e254906897c3039fc41383875e98458e49d5021`; tool-runtime 6/6, agent-runtime 15/15 and gateway-runtime 166/166 passed; full build, lint, typecheck, coverage, container and dependency checks passed.
 - The immediately preceding roadmap documentation update at `d3d008a3d7b83180525feb70e5e87e1ef5587cef` passed full CI [#502](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53321273170). This run is documentation validation, not a substitute for requirement-specific evidence above.
 
 #### Audit log
 
 | Date | Items | Change | Branch / commit | Evidence |
 |---|---|---|---|---|
-| 2027-01-02 | R-01–R-41; R-36 explicit closeout | Reconciled stale detailed rows to requirement-specific engineering records, corrected R-33/R-34 boundaries, recalculated arithmetic means from all 41 detailed item scores, and retained R-36 VERIFIED at 100%/100%. | main / this reconciliation | R-33 Actions #469; R-34 #474; R-35 #488; R-36 #499; documentation CI #502. |
+| 2027-01-02 | R-01–R-41; R-36 and R-37 closeout | Reconciled stale detailed rows to requirement-specific engineering records, corrected R-33/R-34 boundaries, recalculated arithmetic means from all 41 detailed item scores, retained R-36 VERIFIED, and closed R-37 at VERIFIED on exact-SHA CI. | main / `2e254906` | R-33 Actions #469; R-34 #474; R-35 #488; R-36 #499; R-37 #507. |
