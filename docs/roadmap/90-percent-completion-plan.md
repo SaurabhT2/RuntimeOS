@@ -100,7 +100,7 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | R-30 | Streaming failure semantics | Cancellation, disconnect, pre-first-chunk failover and post-first-chunk terminal errors documented and tested.                                  | AUDIT_REQUIRED |
 | R-31 | Execution audit trail       | Trace links caller, policy decision, selected model/provider, credential reference, usage, outcome and correlation IDs without leaking secrets. | AUDIT_REQUIRED |
 | R-32 | OpenTelemetry exporters     | Configured production exporters for traces, metrics and logs with service/resource attributes and sampling policy.                              | AUDIT_REQUIRED |
-| R-33 | Operational API and OpenAPI | Versioned OpenAPI spec, health/readiness semantics and operational endpoints; auth scopes documented and tested.                                | AUDIT_REQUIRED |
+| R-33 | Operational API and OpenAPI | Versioned OpenAPI spec, health/readiness semantics and operational endpoints; auth scopes documented and tested. CI validated on `d0f49ac` (run #469). | CI_VALIDATED |
 | R-34 | Deployment acceptance       | Reproducible container/deployment profile, TLS boundary, secret injection, health checks, rollback and smoke tests.                             | AUDIT_REQUIRED |
 
 ### Wave 5 — Advanced execution foundations and application acceptance
