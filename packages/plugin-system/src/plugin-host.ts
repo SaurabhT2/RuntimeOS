@@ -50,16 +50,10 @@ export interface PluginHostOptions {
 }
 
 /**
- * architecture §11's `plugin-host.ts`. Registration, lifecycle, and
- * (self-contained, non-Orchestrator) hook execution for `GatewayPlugin`
- * implementations. Deliberately **not** wired into `orchestrator` —
- * Blueprint §7 EM-7: "Do NOT integrate plugins into the Orchestrator yet.
- * That occurs during EM-8." `runOnRequest`/`runOnResponse` exist so this
- * package's own "execution"/"isolation" test requirements (Blueprint §7)
- * can be verified against a real, working pipeline — a future
- * `orchestrator` integration (EM-8) is expected to either reuse this class
- * directly or call an equivalent seam at the appropriate point in the
- * request lifecycle (architecture §17).
+ * Implements the plugin host contract: registration, lifecycle, permission
+ * enforcement and isolated hook execution. The shared gateway-runtime
+ * composition root owns runtime integration; this package remains independent
+ * of the orchestrator and provider implementations.
  */
 export class PluginHost {
   private readonly plugins = new Map<string, PluginRecord>();

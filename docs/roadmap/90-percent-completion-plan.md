@@ -109,9 +109,9 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | ---- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | R-35 | Multi-step orchestration          | Sequential conditional steps use safe output predicates; executed steps re-enter shared auth/policy/budget path; cumulative spend enforced. CI validated on `bb6c310`. | VERIFIED |
 | R-36 | Agent execution primitives        | Versioned agent/task envelope, default-deny capability authorization, bounded DAG execution, cancellation, dependency isolation and trace propagation; no business-domain logic in RuntimeOS. | VERIFIED |
-| R-37 | Governed tool invocation          | Versioned tool registry, per-invocation exact-scope grants, input/output validation, bounded cancellation/timeouts, replay protection and redacted authorization audit. Gateway and agent-task invocation context wired; tool-runtime 6/6, agent-runtime 15/15, gateway-runtime 166/166. Actions #507 passed on `2e254906`. | VERIFIED |
-| R-38 | Execution checkpoints/recovery    | Checkpoint and resume semantics for eligible long-running workflows with idempotency and tenant isolation.                                                                                           | AUDIT_REQUIRED |
-| R-39 | Plugin-system integration         | Existing plugin framework wired into runtime composition with lifecycle, permissions, isolation and conformance tests.                                                                               | AUDIT_REQUIRED |
+| R-37 | Governed tool invocation | VERIFIED | 100% | 100% | `packages/tool-runtime`; gateway/agent invocation context; CI run #507 (`53328189606`) on `2e254906897c3039fc41383875e98458e49d5021` | Versioned registry, exact-scope authorization, argument/result validation, bounded execution, replay protection and redacted audit; tool-runtime 6/6, agent-runtime 15/15, gateway-runtime 166/166; full CI passed. |
+| R-38 | Execution checkpoints/recovery | VERIFIED | 100% | 100% | `packages/agent-runtime`; gateway-server and Vercel composition roots; CI run #518 (`53334357620`) on `b84ecda39562f194a7429b52d89e3c3fc82e3e23` | Durable PostgreSQL run/checkpoint store, compare-and-swap revisions, scoped idempotency, task-result rehydration and guarded interrupted-task recovery; focused tests 4 store + 26 runtime passed; full CI passed. |
+| R-39 | Plugin-system integration | VERIFIED | 100% | 100% | `packages/plugin-system`; `packages/gateway-runtime/src/plugin-execution-orchestrator.ts`; CI run #529 (`53337452930`) on `b9444c74aa2fb09431a61644f6bc95e7eb5f699b` | Shared runtime wiring, lifecycle, default-deny exact-name permission grants, per-plugin fault isolation, immutable tenant/correlation envelope and conformance tests; plugin-system 48 tests (99.44% statements, 98.78% branches, 100% functions), gateway-runtime 170 tests (94.52% statements); full CI passed. |
 | R-40 | Meeting Intelligence integration  | MI Meeting QA uses RuntimeOS SDK/contract; Ollama/Qwen inference is mediated by RuntimeOS; no direct provider-specific inference integration remains in MI QA. Regression and end-to-end tests pass. | NOT_STARTED    |
 | R-41 | Application integration reference | At least two distinct application clients use the same contract and governance path; one is MI and the second is a small reference client.                                                           | NOT_STARTED    |
 
@@ -270,9 +270,9 @@ Scores are deliberately coarse and acceptance-criterion based; they are not test
 | R-34 | Deployment acceptance                  | CI_VALIDATED | 100% | 75% | Hardened Node 26 container, non-root/read-only runtime, private gateway/TLS ingress profile, runtime secret injection, probes, Compose and smoke harness; `docs/engineering/R-34-implementation-process.md`; Actions #474 on `a402cb9aceae6dce547c67e8fdbd53fca7086e91` | CI validated reproducible image construction, pinned Node 26.15.1 runtime, UID 1000, hardened container checks, Compose and disposable-service startup/smoke. Production DNS/certificates, live provider execution, production Vault identity/secrets, external-service health and actual rollback remain unproven; Vercel acceptance is pending access. |
 | R-35 | Multi-step orchestration               |               VERIFIED |  100% |   100% | `packages/pipeline-orchestrator/src/pipeline-orchestrator.ts`, `packages/gateway-runtime/src/http/routes/execute-pipeline.ts`; `docs/engineering/R-35-implementation-process.md`; Actions #488 on `bb6c310ce1a12c620aa52f20a15dee827db1928d` | Sequential conditional orchestration, bounded safe predicates, explicit skips, required/optional failure semantics, shared authenticated execution, per-step policy/budget enforcement and cumulative spend; exact-SHA CI passed. DAG/parallel scheduling and agent lifecycle remain outside R-35. |
 | R-36 | Agent execution primitives             |              VERIFIED |  100% |   100% | `packages/agent-runtime`; shared gateway bootstrap; orchestrator/retry cancellation path; gateway-server/Vercel policy loaders; CI run #499 (`53320523910`) on `5493d62098468311f87d4e1ec137eec85baf7427` | All R-36 acceptance criteria are implemented and CI-validated. Agent runtime 14/14, gateway bootstrap 33/33, gateway-server config 40/40, Vercel config 21/21; all 30 workflow steps passed. Durable run persistence is R-38; tool invocation is R-37; production deployment acceptance remains R-34. |
-| R-37 | Governed tool invocation               |            IN_PROGRESS |   25% |    25% | `packages/core-contracts/src/response.ts` ToolCall shape; `packages/plugin-system/src/plugin-contract.ts`, plugin-host; plugin tests                                                                                                                       | Tool-call data shape and plugin hooks exist, but no governed tool registry/authorization/argument validation/invocation runtime is wired end-to-end. Implement policy-gated tool execution.                                                                                                                                                                                                                                                                              |
-| R-38 | Execution checkpoints/recovery         |            NOT_STARTED |    0% |     0% | No checkpoint/resume store or runtime implementation found in current tree                                                                                                                                                                                 | Define checkpoint schema and idempotency semantics; implement durable checkpoint/resume with tenant isolation and recovery tests.                                                                                                                                                                                                                                                                                                                                        |
-| R-39 | Plugin-system integration              |            IN_PROGRESS |   50% |    25% | `packages/plugin-system/src/plugin-host.ts`, `loader.ts`, `discovery.ts`; plugin lifecycle/execution tests                                                                                                                                                 | Plugin host, registration and hooks exist, but plugin host is explicitly not wired into orchestrator/runtime composition. Integrate with permissions, isolation, telemetry and conformance tests.                                                                                                                                                                                                                                                                        |
+| R-37 | Governed tool invocation | VERIFIED | 100% | 100% | `packages/tool-runtime`; gateway/agent invocation context; CI run #507 (`53328189606`) on `2e254906897c3039fc41383875e98458e49d5021` | Versioned registry, exact-scope authorization, argument/result validation, bounded execution, replay protection and redacted audit; tool-runtime 6/6, agent-runtime 15/15, gateway-runtime 166/166; full CI passed. |
+| R-38 | Execution checkpoints/recovery | VERIFIED | 100% | 100% | `packages/agent-runtime`; gateway-server and Vercel composition roots; CI run #518 (`53334357620`) on `b84ecda39562f194a7429b52d89e3c3fc82e3e23` | Durable PostgreSQL run/checkpoint store, compare-and-swap revisions, scoped idempotency, task-result rehydration and guarded interrupted-task recovery; focused tests 4 store + 26 runtime passed; full CI passed. |
+| R-39 | Plugin-system integration | VERIFIED | 100% | 100% | `packages/plugin-system`; `packages/gateway-runtime/src/plugin-execution-orchestrator.ts`; CI run #529 (`53337452930`) on `b9444c74aa2fb09431a61644f6bc95e7eb5f699b` | Shared runtime wiring, lifecycle, default-deny exact-name permission grants, per-plugin fault isolation, immutable tenant/correlation envelope and conformance tests; plugin-system 48 tests (99.44% statements, 98.78% branches, 100% functions), gateway-runtime 170 tests (94.52% statements); full CI passed. |
 | R-40 | Meeting Intelligence integration       |            NOT_STARTED |    0% |     0% | No MI client integration or end-to-end evidence in RuntimeOS repository; separate MI repository/runtime not audited as part of this source pass                                                                                                            | Audit MI repository and production configuration; migrate Meeting QA to RuntimeOS contract/SDK, mediate Ollama/Qwen through RuntimeOS and pass MI regression/E2E tests.                                                                                                                                                                                                                                                                                                  |
 | R-41 | Application integration reference      |            NOT_STARTED |    0% |     0% | No second independent application client or two-client acceptance evidence located in RuntimeOS repository                                                                                                                                                 | Build a small second reference client; prove MI and reference client use the same authenticated contract, policy, routing and telemetry path.                                                                                                                                                                                                                                                                                                                            |
 
@@ -780,12 +780,12 @@ The detailed §9.2 register has been reconciled against the requirement-specific
 | Requirement cohort | Implementation points | Validation points | Rows |
 |---|---:|---:|---:|
 | R-01–R-26 | 2,600 | 2,575 | 26 |
-| R-27–R-39 | 1,075 | 1,025 | 13 |
+| R-27–R-39 | 1,300 | 1,275 | 13 |
 | R-40–R-41 | 0 | 0 | 2 |
-| **R-01–R-41 total** | **3,675** | **3,600** | **41** |
+| **R-01–R-41 total** | **3,900** | **3,850** | **41** |
 
-- **Full R-01–R-41 unweighted mean:** 3,675 / 41 = **89.6% implementation**; 3,600 / 41 = **87.8% validation**.
-- **Platform-core R-01–R-39 unweighted mean:** 3,675 / 39 = **94.2% implementation**; 3,600 / 39 = **92.3% validation**.
+- **Full R-01–R-41 unweighted mean:** 3,900 / 41 = **95.1% implementation**; 3,850 / 41 = **93.9% validation**.
+- **Platform-core R-01–R-39 unweighted mean:** 3,900 / 39 = **100.0% implementation**; 3,850 / 39 = **98.7% validation**.
 - R-40/R-41 consumer acceptance remains 0%/0%; these two rows are included in the full programme mean and excluded from the platform-core mean.
 - The weighted programme maturity score remains undefined because fixed workstream weights have not been agreed. These arithmetic means are register indicators, not weighted programme maturity, code coverage or production deployment percentages.
 
@@ -793,13 +793,10 @@ The detailed §9.2 register has been reconciled against the requirement-specific
 
 - **R-01:** explicit shared-database schema/role boundary and target deployment qualification.
 - **R-34:** production-host acceptance, production secret/identity and provider validation, rollback evidence; Vercel access boundary remains in the R-34 handoff.
-- **R-37:** governed tool registry, exact capability authorization, argument/result validation and auditable invocation.
-- **R-38:** durable checkpoints, idempotency and restart recovery.
-- **R-39:** plugin-host integration into runtime composition with lifecycle, permissions and isolation.
 - **R-40:** Meeting Intelligence migration to the RuntimeOS SDK/contract and E2E acceptance.
 - **R-41:** second application client proving the same contract and governance path.
 
-R-02–R-33 and R-35–R-37 are repository-level VERIFIED. R-34 is CI_VALIDATED only. No row-level score asserts that production infrastructure or consumer applications have been deployed unless its acceptance evidence explicitly says so.
+R-02–R-33 and R-35–R-39 are repository-level VERIFIED. R-34 is CI_VALIDATED only. No row-level score asserts that production infrastructure or consumer applications have been deployed unless its acceptance evidence explicitly says so.
 
 #### Evidence anchors
 
@@ -814,4 +811,67 @@ R-02–R-33 and R-35–R-37 are repository-level VERIFIED. R-34 is CI_VALIDATED 
 
 | Date | Items | Change | Branch / commit | Evidence |
 |---|---|---|---|---|
-| 2027-01-02 | R-01–R-41; R-36 and R-37 closeout | Reconciled stale detailed rows to requirement-specific engineering records, corrected R-33/R-34 boundaries, recalculated arithmetic means from all 41 detailed item scores, retained R-36 VERIFIED, and closed R-37 at VERIFIED on exact-SHA CI. | main / `2e254906` | R-33 Actions #469; R-34 #474; R-35 #488; R-36 #499; R-37 #507. |
+| 2027-01-02 | R-37–R-39 closeout | Closed R-37, R-38 and R-39 at VERIFIED using requirement-specific records and exact-SHA CI; updated current row scores and recomputed all 41-item arithmetic. | main / `b9444c7` | R-37 Actions #507; R-38 #518; R-39 #529. |
+
+
+### 9.20 Current-main reconciliation — R-37 through R-39 — 2027-01-02
+
+**Scope:** close the three governed-execution requirements using their
+requirement-specific engineering records and exact-SHA GitHub Actions evidence.
+This section supersedes earlier R-37–R-39 scores and the preceding aggregate.
+
+- **R-37 — VERIFIED (100% implementation / 100% validation):** versioned tool
+  registry, exact-scope authorization, input/output validation, bounded
+  invocation, replay protection and redacted audit. Actions #507 passed on
+  `2e254906897c3039fc41383875e98458e49d5021`.
+- **R-38 — VERIFIED (100% / 100%):** durable PostgreSQL checkpoints,
+  compare-and-swap revisions, scoped idempotency, result rehydration and
+  guarded interrupted-task recovery. Actions #518 passed on
+  `b84ecda39562f194a7429b52d89e3c3fc82e3e23`.
+- **R-39 — VERIFIED (100% / 100%):** plugin lifecycle is wired into the shared
+  gateway runtime, with default-deny exact-name grants, isolated hooks,
+  immutable execution identity and conformance coverage. Plugin-system passed
+  48 tests across 7 files at 99.44% statement / 98.78% branch / 100% function
+  coverage. Gateway-runtime passed 170 tests, including the R-39 integration
+  tests, at 94.52% statement / 89.14% branch / 96.15% function coverage.
+  Actions #529 passed on
+  `b9444c74aa2fb09431a61644f6bc95e7eb5f699b`.
+
+#### Recomputed unweighted register arithmetic
+
+The prior R-27–R-39 subtotal of 1,075 / 1,025 is increased by 225
+implementation and 250 validation points after updating R-37 from 25/25,
+R-38 from 0/0 and R-39 from 50/25 to 100/100 each.
+
+| Requirement cohort | Implementation points | Validation points | Rows |
+|---|---:|---:|---:|
+| R-01–R-26 | 2,600 | 2,575 | 26 |
+| R-27–R-39 | 1,300 | 1,275 | 13 |
+| R-40–R-41 | 0 | 0 | 2 |
+| **R-01–R-41 total** | **3,900** | **3,850** | **41** |
+
+- **Full R-01–R-41 unweighted mean:** 95.1% implementation / 93.9% validation.
+- **Platform-core R-01–R-39 unweighted mean:** 100.0% implementation /
+  98.7% validation.
+- R-40 and R-41 remain separate consumer-acceptance requirements at 0% / 0%.
+- R-34 remains CI_VALIDATED only; production-host acceptance is still an
+  external deployment gate. The weighted programme maturity remains
+  undefined.
+
+#### Acceptance boundaries
+
+R-39 is an in-process trusted-plugin integration, not an OS/process sandbox.
+Streaming hooks are not included because the frozen plugin contract has no
+stream lifecycle. Production plugin grants and rollout remain host
+configuration responsibilities. R-38 does not claim exactly-once external
+side effects; downstream idempotency and durable database operations remain
+hosting responsibilities.
+
+#### Evidence anchors
+
+- R-37: [Actions #507](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53328189606)
+  on `2e254906897c3039fc41383875e98458e49d5021`.
+- R-38: [Actions #518](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53334357620)
+  on `b84ecda39562f194a7429b52d89e3c3fc82e3e23`.
+- R-39: [Actions #529](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53337452930)
+  on `b9444c74aa2fb09431a61644f6bc95e7eb5f699b`.
