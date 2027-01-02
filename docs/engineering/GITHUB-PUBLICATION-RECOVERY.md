@@ -78,3 +78,12 @@ Never publish a file read from a hosted workspace unless its full byte/character
 ## R-31/R-32 incident
 
 On 2027-01-02, the first R-31/R-32 publication attempt treated shortened session-file payloads as complete. GitHub Actions caught the resulting pnpm lockfile mismatch. The repository was restored to the last verified source tree before retrying. The recovery used a chunked, length-checked unified patch, context-checked application against GitHub main, complete blob creation, and a single parent-checked tree/commit publication. This document records the reusable safeguards discovered during that recovery.
+
+
+## Current execution route while Vercel is unavailable (2027-01-02)
+
+Vercel sandbox/workspace execution is unavailable until 2027-02-01. During this window, use the connected GitHub integration to inspect source and create complete Git blobs/trees/commits, then advance `main` with a non-force expected-SHA check. GitHub Actions is the execution environment and must run the repository's real CI commands on the exact published SHA. Inspect job steps and logs for failures, publish corrective commits on the latest main head, and repeat. Do not treat successful Git object publication as validation.
+
+The complete reusable procedure, including baseline inspection, Git object publication, compare-and-swap, Actions polling, recovery and evidence recording, is documented in `docs/engineering/GITHUB-ACTIONS-EXECUTION-WORKFLOW.md`. The R-33 through R-36 scope/evidence handoff is in `docs/engineering/R-33-to-R-36-implementation-process.md`.
+
+On 2027-01-02, commit `72fab12e581b7f0d5d898d38128987caa3a86361` was published from baseline `32ee98dd2e4984d9b3e09ae29b2e761e41603cad` using the expected-SHA update. GitHub Actions run #461 (ID `53292110293`) completed successfully on that exact SHA. This confirms the GitHub-native path works without Vercel. It does not imply Vercel deployment acceptance.
