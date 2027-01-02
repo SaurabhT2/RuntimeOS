@@ -453,7 +453,6 @@ describe("DefaultPipelineOrchestrator — conditional execution and per-step gov
   });
 });
 
-
 describe("DefaultPipelineOrchestrator — all conditional operators", () => {
   it("evaluates exists, not_equals, string contains, and rejects contains on scalar values", async () => {
     const orchestrator = fakeOrchestrator({
