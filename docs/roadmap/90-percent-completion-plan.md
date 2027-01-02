@@ -94,7 +94,7 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 | ID   | Item                        | Acceptance criteria                                                                                                                             | Initial status |
 | ---- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | R-26 | Provider cancellation       | AbortSignal or equivalent reaches provider work; cancellation tests prove underlying work stops where provider supports it.                     | AUDIT_REQUIRED |
-| R-27 | Execution lifecycle         | Durable or explicitly bounded lifecycle states, request correlation, terminal state and idempotency semantics.                                  | AUDIT_REQUIRED |
+| R-27 | Execution lifecycle         | Bounded lifecycle states, request/correlation IDs, immutable terminal outcomes and explicit idempotency boundary validated for non-streaming execution. | COMPLETE |
 | R-28 | Retry and recovery          | Retry classification, backoff, deadlines and recovery tested under transient/permanent provider faults.                                         | AUDIT_REQUIRED |
 | R-29 | Distributed resilience      | Shared circuit breaker and provider health state validated across multiple instances.                                                           | AUDIT_REQUIRED |
 | R-30 | Streaming failure semantics | Cancellation, disconnect, pre-first-chunk failover and post-first-chunk terminal errors documented and tested.                                  | AUDIT_REQUIRED |

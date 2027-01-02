@@ -24,6 +24,7 @@ import type { AIStrategyLayer, StrategyDecision } from "@ai-gateway/strategy-lay
 import { toStreamChunk, type StreamManager } from "@ai-gateway/streaming";
 import type { Telemetry } from "@ai-gateway/telemetry";
 import { randomUUID } from "node:crypto";
+import { ExecutionLifecycleRegistry } from "./execution-lifecycle.js";
 import { SpanStatusCode } from "@opentelemetry/api";
 import { buildCacheHitResponse, buildCacheHitStreamChunk } from "./cache-hit-response.js";
 import { allProvidersUnavailable, isFailoverEligible } from "./errors.js";
@@ -78,6 +79,8 @@ export interface ExecutionOrchestratorOptions {
   now?: () => number;
   /** Injected for deterministic tests. Defaults to `node:crypto`'s `randomUUID`. */
   generateRequestId?: () => string;
+  /** Optional bounded lifecycle ledger; defaults to a process-local 2,000-entry/15-minute registry. */
+  lifecycleRegistry?: ExecutionLifecycleRegistry;
   /**
    * (v1.2, EM-8) Optional — architecture §30's AI Strategy Layer. Omitting
    * it (the default) preserves EM-7 behavior exactly: `execute`/`executeStream`
@@ -178,6 +181,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
   private readonly healthMonitor: HealthMonitor | undefined;
   private readonly now: () => number;
   private readonly generateRequestId: () => string;
+  private readonly lifecycleRegistry: ExecutionLifecycleRegistry;
   private readonly strategyLayer: AIStrategyLayer | undefined;
   private readonly onExecutionCompleted:
     ((req: ExecuteRequest, response: ExecuteResponse) => void | Promise<void>) | undefined;
@@ -193,6 +197,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     this.healthMonitor = options.healthMonitor;
     this.now = options.now ?? Date.now;
     this.generateRequestId = options.generateRequestId ?? (() => randomUUID());
+    this.lifecycleRegistry = options.lifecycleRegistry ?? new ExecutionLifecycleRegistry();
     this.strategyLayer = options.strategyLayer;
     this.onExecutionCompleted = options.onExecutionCompleted;
   }
@@ -203,6 +208,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
   ): Promise<ExecuteResponse> {
     const requestId = req.requestId ?? this.generateRequestId();
     this.validate(req);
+    this.lifecycleRegistry.start(requestId, req.correlationId);
     const span = this.telemetry.startSpan("orchestrator.execute", {
       requestId,
       task: req.task,
@@ -210,11 +216,13 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     });
     const attempts: Array<{ providerId: string; code: GatewayErrorCode; message: string }> = [];
     try {
+      this.lifecycleRegistry.transition(requestId, "planning");
       const strategyDecision = await this.buildStrategyDecision(req);
       if (strategyDecision?.cacheHit && req.selection?.mode !== "pinned") {
         const response = buildCacheHitResponse(requestId, strategyDecision.cacheHit);
         this.telemetry.recordMetric("orchestrator.execute.cacheHit", 1, {});
         this.telemetry.log("info", "execute served from Strategy Layer cache hit", { requestId });
+        this.lifecycleRegistry.transition(requestId, "succeeded");
         span.setStatus({ code: SpanStatusCode.OK });
         return response;
       }
@@ -225,9 +233,11 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
       );
       const deadlineAt = this.deadlineAt(req);
       const candidates = [plan, ...plan.fallbackPlans];
+      this.lifecycleRegistry.transition(requestId, "resolving");
 
       for (const [i, candidate] of candidates.entries()) {
         try {
+          this.lifecycleRegistry.transition(requestId, i > 0 ? "failing_over" : "executing");
           const { result, meta } = await this.attemptCandidate(
             req,
             candidate,
@@ -247,6 +257,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
             failedOver: meta.failedOver,
           });
           await this.runExecutionCompletedHook(req, response, requestId);
+          this.lifecycleRegistry.transition(requestId, "succeeded");
           span.setStatus({ code: SpanStatusCode.OK });
           return response;
         } catch (error) {
@@ -265,6 +276,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
       throw allProvidersUnavailable(attempts);
     } catch (error) {
       const gwErr = this.toGatewayError(error);
+      this.lifecycleRegistry.transition(requestId, "failed", gwErr.code);
       span.setStatus({ code: SpanStatusCode.ERROR, message: gwErr.message });
       this.telemetry.recordMetric("orchestrator.execute.failure", 1, { code: gwErr.code });
       this.telemetry.log("error", "execute failed", {
@@ -491,6 +503,7 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
     try {
       const result = await this.retryEngine.execute(() => {
         attemptCount++;
+        if (attemptCount > 1) this.lifecycleRegistry.transition(requestId, "retrying");
         return resolved.adapter.invoke(invocation, resolved.cred);
       }, candidate.retryPolicy);
 

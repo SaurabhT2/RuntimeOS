@@ -32,3 +32,12 @@ export {
 export { buildNormalizedInvocation } from "./invocation-builder.js";
 export { buildExecuteResponse, type ExecutionMeta } from "./response-mapper.js";
 export { providerUnavailable, allProvidersUnavailable } from "./errors.js";
+
+export {
+  EXECUTION_STATES,
+  ExecutionLifecycleRegistry,
+  type ExecutionLifecycleOptions,
+  type ExecutionLifecycleRecord,
+  type ExecutionState,
+  type TerminalExecutionState,
+} from "./execution-lifecycle.js";
