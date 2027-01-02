@@ -113,7 +113,11 @@ export class NimAdapter implements ProviderAdapter {
     this.streamIncludeUsage = options.streamIncludeUsage ?? true;
   }
 
-  async invoke(req: NormalizedInvocation, cred: ScopedCredential, signal?: AbortSignal): Promise<NormalizedResult> {
+  async invoke(
+    req: NormalizedInvocation,
+    cred: ScopedCredential,
+    signal?: AbortSignal,
+  ): Promise<NormalizedResult> {
     assertCredential(cred);
 
     const abortContext = createProviderAbortContext(req.timeoutMs, signal);
@@ -133,9 +137,10 @@ export class NimAdapter implements ProviderAdapter {
       const json = (await res.json()) as NimChatCompletionResponse;
       return fromNimResponse(json);
     } catch (error) {
-      if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+      if (abortContext.cancelled())
+        throw createGatewayError("CANCELLED", "Provider request was cancelled.");
       if (abortContext.timedOut() || isAbortError(error))
-        throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
+        throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
       if (isGatewayError(error)) throw error;
       throw createGatewayError(
         "INTERNAL_ERROR",
@@ -165,9 +170,10 @@ export class NimAdapter implements ProviderAdapter {
           signal: abortContext.signal,
         });
       } catch (error) {
-        if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+        if (abortContext.cancelled())
+          throw createGatewayError("CANCELLED", "Provider request was cancelled.");
         if (abortContext.timedOut() || isAbortError(error))
-          throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
+          throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
         throw createGatewayError(
           "INTERNAL_ERROR",
           `NVIDIA NIM streaming request failed: ${errorMessage(error)}`,
@@ -205,9 +211,10 @@ export class NimAdapter implements ProviderAdapter {
         );
       }
     } catch (error) {
-      if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
-        if (abortContext.timedOut() || isAbortError(error))
-          throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
+      if (abortContext.cancelled())
+        throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+      if (abortContext.timedOut() || isAbortError(error))
+        throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
       if (isGatewayError(error)) throw error;
       throw createGatewayError(
         "INTERNAL_ERROR",

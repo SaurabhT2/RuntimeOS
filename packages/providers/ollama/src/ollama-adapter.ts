@@ -112,7 +112,11 @@ export class OllamaAdapter implements ProviderAdapter {
     this.capabilities = { ...DEFAULT_CAPABILITIES, ...options.capabilities };
     this.pricing = options.pricing ?? DEFAULT_PRICING;
   }
-  async invoke(req: NormalizedInvocation, cred: ScopedCredential, signal?: AbortSignal): Promise<NormalizedResult> {
+  async invoke(
+    req: NormalizedInvocation,
+    cred: ScopedCredential,
+    signal?: AbortSignal,
+  ): Promise<NormalizedResult> {
     assertCredential(cred);
     const abortContext = createProviderAbortContext(req.timeoutMs, signal);
     try {
@@ -133,13 +137,13 @@ export class OllamaAdapter implements ProviderAdapter {
         raw: result,
       };
     } catch (error) {
-      if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
-        if (abortContext.timedOut() || isAbortError(error))
-          throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
+      if (abortContext.cancelled())
+        throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+      if (abortContext.timedOut() || isAbortError(error))
+        throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
       if (isGatewayError(error)) throw error;
       throw createGatewayError("INTERNAL_ERROR", `Ollama request failed: ${errorMessage(error)}`);
     } finally {
-      abortContext.abort();
       abortContext.cleanup();
     }
   }
@@ -208,9 +212,10 @@ export class OllamaAdapter implements ProviderAdapter {
       if (!terminal)
         throw createGatewayError("INTERNAL_ERROR", "Ollama stream ended without a terminal event.");
     } catch (error) {
-      if (abortContext.cancelled()) throw createGatewayError("CANCELLED", "Provider request was cancelled.");
-        if (abortContext.timedOut() || isAbortError(error))
-          throw createGatewayError("TIMEOUT", "Exceeded timeoutMs=" + req.timeoutMs);
+      if (abortContext.cancelled())
+        throw createGatewayError("CANCELLED", "Provider request was cancelled.");
+      if (abortContext.timedOut() || isAbortError(error))
+        throw createGatewayError("TIMEOUT", `Exceeded timeoutMs=${req.timeoutMs}`);
       if (isGatewayError(error)) throw error;
       throw createGatewayError("INTERNAL_ERROR", `Ollama stream failed: ${errorMessage(error)}`);
     } finally {

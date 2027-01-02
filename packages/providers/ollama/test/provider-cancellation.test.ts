@@ -20,11 +20,9 @@ function abortableFetch(): typeof fetch {
         reject(new DOMException("aborted", "AbortError"));
         return;
       }
-      signal?.addEventListener(
-        "abort",
-        () => reject(new DOMException("aborted", "AbortError")),
-        { once: true },
-      );
+      signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), {
+        once: true,
+      });
     });
 }
 
@@ -32,7 +30,9 @@ describe("OllamaAdapter cancellation", () => {
   it("aborts an in-flight non-streaming provider request and reports CANCELLED", async () => {
     const adapter = new OllamaAdapter({ fetchImpl: abortableFetch() });
     const caller = new AbortController();
+
     const pending = adapter.invoke(invocation, credential, caller.signal);
+
     caller.abort();
     await expect(pending).rejects.toMatchObject({ code: "CANCELLED" });
   });
@@ -40,7 +40,11 @@ describe("OllamaAdapter cancellation", () => {
   it("aborts an in-flight streaming provider request and reports CANCELLED", async () => {
     const adapter = new OllamaAdapter({ fetchImpl: abortableFetch() });
     const caller = new AbortController();
-    const pending = adapter.invokeStream({ ...invocation, stream: true }, credential, caller.signal).next();
+    const pending = adapter
+      .invokeStream({ ...invocation, stream: true }, credential, caller.signal)
+      .next();
+
+
     caller.abort();
     await expect(pending).rejects.toMatchObject({ code: "CANCELLED" });
   });
