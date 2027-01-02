@@ -499,6 +499,8 @@ it("validates budget enforcement mode and policy schema", () => {
       ]),
     }),
   ).toThrow(/BUDGET_POLICIES_JSON is invalid/);
+});
+
   it("loads versioned exact-scope agent task access policies", () => {
     const policy = {
       organizationId: "org-1",
