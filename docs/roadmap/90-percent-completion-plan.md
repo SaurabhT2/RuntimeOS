@@ -520,7 +520,7 @@ The SDK supports canonical typed execution, dynamic/static bearer auth, request 
 | R-20 | VERIFIED | 100% | 100% | Default-deny capability grants, capability registry resolution, reasoning/context ceilings and redacted decision telemetry; Actions #410. |
 | R-21 | VERIFIED | 100% | 100% | Credential owner hierarchy, monotonic explicit fallback policy, platform-deny default, fail-closed validation and secret-free audit trace; Actions #417 on final main commit. |
 
-R-14–R-18 are now reconciled to VERIFIED (100% implementation / 100% validation) against their requirement-specific engineering records and successful GitHub Actions run #399 on main commit 03b9b080276bcf433257c771ca812c8cb2d751dc. Scores for R-19–R-41 remain at their existing item-level register estimates pending their next requirement-specific audit; they have not been inflated based on general CI success.
+At the time of this 2027-01-01 reconciliation, R-14–R-18 were newly reconciled to VERIFIED against CI #399. The then-current R-19–R-41 scores were retained pending requirement-specific audit. This historical statement is superseded for R-19–R-26 by the subsequent evidence and reconciliation in section 9.12.
 
 #### Recalculated unweighted progress
 
@@ -562,3 +562,50 @@ These are register-derived, unweighted progress indicators, not a weighted progr
 - **CI evidence:** GitHub Actions [run #417 / ID 53164971319](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53164971319) passed on final `main` commit `c470009eb8a9e9fa747b8e982b67d6e054bc6af6`. Format, build, all database migrations, dependency graph, lint, typecheck, full coverage tests, live Vault Transit verification and coverage upload passed. Focused suites: Credential Resolver 195 passed / 1 skipped; Gateway Runtime 136/136; Gateway Server 56/56; Vercel Adapter 30/30. The single Credential Resolver skip is an optional conformance scenario and is not an R-21 acceptance test.
 - **Publication:** direct to `main`; no feature branch or PR. No production credentials, deployment variables, tenant policies, databases or deployments were changed. Shared platform fallback remains opt-in.
 - **Process record:** `docs/engineering/R-21-implementation-process.md`.
+
+
+### 9.12 Current-main reconciliation — R-22 through R-26 — 2027-01-02
+
+**Scope:** reconcile R-22–R-26 using their requirement-specific engineering records and exact-commit hosted GitHub Actions evidence. This section supersedes the earlier R-01–R-41 and R-01–R-39 aggregate figures in section 9.11 as the latest scoring status, but does not fabricate missing item scores for R-27–R-41.
+
+#### Reconciled item scores
+
+| Requirement | Status | Implementation | Validation | Evidence basis |
+|---|---|---:|---:|---|
+| R-22 | VERIFIED | 100% | 100% | Budget enforcement configuration, validated tenant policy and fail-closed enforcing-mode startup; Actions #421 on commit a8037e8f813a5f6a029b4f0ccba359f4f76026f0. |
+| R-23 | VERIFIED | 100% | 100% | Budget action routing, actual provider-switch dispatch and fail-closed all-candidates-excluded integration tests; Actions #421 on commit a8037e8f813a5f6a029b4f0ccba359f4f76026f0. |
+| R-24 | VERIFIED | 100% | 100% | PostgreSQL durable usage ledger, idempotent writes, spend aggregation and database-backed persistence integration; Actions #424 on commit 210534cfbc47dc82fc593d950ead557c0ac2b855. |
+| R-25 | VERIFIED | 100% | 100% | Authenticated, authorized, tenant-scoped usage list and summary APIs with pagination/filtering; Actions #424 on commit 210534cfbc47dc82fc593d950ead557c0ac2b855. |
+| R-26 | VERIFIED | 100% | 100% | Provider cancellation propagated to Groq, Mistral, NVIDIA NIM and Ollama transports; stream cancellation tests; Actions #436 on implementation commit 419b9b915ab84a1a003103160746f27083d06a7a. Final publication record CI #438 passed on main commit 03df8e9854bced494fc1508e129c5f0b5de30678. |
+
+R-22/R-23's CI #421 passed the full repository gates (format, build, migrations, dependency graph, lint, typecheck and coverage). R-24/R-25's CI #424 passed with the budget usage migration applied before the database-backed integration test. R-26's CI #436 passed format, build, migrations, dependency graph, lint, typecheck and full coverage; CI #438 passed the final publication/documentation commit.
+
+#### Recalculated verified cohort progress
+
+The row-level scores currently available and explicitly reconciled cover R-01–R-26:
+
+- R-01 implementation: 100%; validation: 75% (remains IMPLEMENTED_UNVERIFIED due schema/deployment qualification).
+- R-02–R-26: 25 requirements at 100% implementation and 100% validation.
+
+Therefore:
+
+- **R-01–R-26 implementation:** 2,600 / 26 = **100.0%**.
+- **R-01–R-26 validation:** 2,575 / 26 = **99.0%** (2,575 / 26 = 99.038%).
+- **90% target comparison for this cohort:** implementation is 10.0 percentage points above 90%; validation is 9.0 percentage points above 90%.
+
+These are unweighted means for the explicitly reconciled 26-requirement cohort only. They are **not** the full R-01–R-41 programme score and must not be presented as overall RuntimeOS maturity. The earlier full-programme figures (61.6% implementation / 53.7% validation) are now historical and cannot be accurately updated from the available register because it does not expose the prior numeric row scores for R-22–R-26 or the current numeric row scores for R-27–R-41. The historical totals cannot be adjusted by simply adding 500 percentage points: that would double-count the previous contributions of R-22–R-26.
+
+**Full-programme scoring gap:** recover or establish explicit implementation and validation percentages for R-27–R-41, and the superseded prior scores for R-22–R-26 if a like-for-like delta is required. Until that is done, report the R-01–R-26 cohort score above and mark the R-01–R-41 aggregate **AUDIT_REQUIRED / NOT RECALCULATED**. Do not infer missing scores from CI success alone.
+
+#### Evidence boundaries
+
+- VERIFIED means repository-level requirement acceptance supported by the requirement-specific tests and cited hosted CI. It does not claim that production database migrations, tenant budget policies, provider credentials or application deployments have been configured in production.
+- R-22/R-23 deliberately leave production enforcing mode unavailable in deployment hosts until a durable ledger adapter is supplied; R-24 adds the durable PostgreSQL ledger, but production migrations and environment configuration remain operator/deployment work.
+- R-26 tests prove cancellation reaches the injected provider HTTP transport. They do not prove a provider stops server-side computation after a client disconnect. The optional AbortSignal contract is available to direct adapter consumers; end-to-end request-signal plumbing across every gateway transport remains a separate integration concern.
+- The 90% programme target remains the exit threshold. The 26-row cohort currently exceeds 90% on both unweighted measures; the full 41-row programme has not yet been recalculated and therefore cannot be declared at or above 90%.
+
+#### Audit log
+
+| Date | Items | Change | Branch / commit | Evidence |
+|---|---|---|---|---|
+| 2027-01-02 | R-22–R-26; R-01–R-26 cohort | Reconciled five requirements to VERIFIED at 100%/100%; calculated the exact unweighted R-01–R-26 cohort score; marked the full R-01–R-41 aggregate for audit rather than inventing missing row scores. | main / latest publication commit 03df8e9854bced494fc1508e129c5f0b5de30678 | Actions #421 (R-22/R-23), #424 (R-24/R-25), #436 (R-26 implementation), #438 (final R-26 publication record). |
