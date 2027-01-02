@@ -45,6 +45,7 @@ export interface ExecutionOrchestrator {
   execute(
     req: ExecuteRequest,
     authorization?: PolicyAuthorizationContext,
+    signal?: AbortSignal,
   ): Promise<ExecuteResponse>;
 
   /** The streaming variant of the same lifecycle (architecture §12.1, §17): yields `StreamChunk`s as they arrive, failing over to the next plan only if no chunk has yet been yielded for this request. Never rejects with anything but a `GatewayError`. */
