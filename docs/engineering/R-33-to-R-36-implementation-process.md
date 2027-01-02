@@ -67,7 +67,12 @@ Current implemented behaviour includes:
 - platform-configured maximum step count is enforced before execution;
 - pipeline results include per-step outcomes, aggregate successful-step cost, latency and completion state.
 
-The roadmap R-35 criterion additionally calls for **conditional steps** and explicit per-step policy/budget enforcement evidence. Do not treat the current sequential pipeline as satisfying conditional execution unless the condition contract, runtime evaluation and tests are implemented. Each step must continue to use the ordinary governed execution path; no bypass of authorization, budget enforcement or execution telemetry is acceptable.
+R-35's conditional-step and per-step governance criteria are implemented and
+ CI-validated. The public contract uses bounded declarative predicates, each
+ executed step re-enters the ordinary governed execution path, and cumulative
+ tenant spend can block a later step. The final exact-SHA evidence is recorded
+ in `R-35-implementation-process.md`; do not expand this milestone into DAG,
+ parallel scheduling or agent lifecycle work.
 
 ## 5. R-36 — Agent execution primitives
 
@@ -111,7 +116,10 @@ No planner-supplied capability list may be treated as an authorization grant. Th
 
 - **R-33:** Route and OpenAPI contract tests are present and passed on exact commit `d0f49ac41e1766d8def33c7297d810ccf3661ab3` in run #469 / ID `53305473274`. All required CI steps passed; the gateway-runtime suite reported 154 passing tests, including all 6 operational/OpenAPI tests. R-33 is CI-validated; production deployment acceptance remains separate.
 - **R-34:** Container/deployment and rollback smoke evidence is not yet recorded. Status: in progress.
-- **R-35:** Conditional-step acceptance is not yet demonstrated. Status: in progress.
+- **R-35:** Conditional-step acceptance is CI-validated on
+  `bb6c310ce1a12c620aa52f20a15dee827db1928d`, run #488 / ID
+  `53316239880`; 22 pipeline-orchestrator, 17 validator, 16 route and
+  163 gateway-runtime tests passed. Status: complete (CI-validated).
 - **R-36:** A live bounded task executor and lifecycle are not yet demonstrated. Status: in progress.
 
 ## 7. Next agent instructions
@@ -119,7 +127,7 @@ No planner-supplied capability list may be treated as an authorization grant. Th
 1. Read `GITHUB-ACTIONS-EXECUTION-WORKFLOW.md` first.
 2. Re-fetch main and inspect exact current source; this handoff is not a substitute for live repository state.
 3. Complete and verify R-33 route/OpenAPI tests on the exact published SHA.
-4. Implement and test R-35 conditional-step semantics without bypassing the existing execution path.
+4. R-35 is complete and CI-validated; proceed to R-36 bounded agent task dispatch and lifecycle.
 5. Design and implement R-36 task dispatch/lifecycle only behind explicit Control Plane authorization and aggregate resource limits.
 6. Add R-34 reproducible deployment artefacts and CI smoke tests; keep Vercel-specific production validation pending until 2027-02-01.
 7. Update the roadmap and this ledger only when the evidence exists.

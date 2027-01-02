@@ -107,7 +107,7 @@ The previously discussed **60% overall maturity is an estimate**, not a measured
 
 | ID   | Item                              | Acceptance criteria                                                                                                                                                                                  | Initial status |
 | ---- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| R-35 | Multi-step orchestration          | Sequential conditional steps use safe output predicates; executed steps re-enter shared auth/policy/budget path; cumulative spend enforced. CI validated on `1f04413`. | CI_VALIDATED |
+| R-35 | Multi-step orchestration          | Sequential conditional steps use safe output predicates; executed steps re-enter shared auth/policy/budget path; cumulative spend enforced. CI validated on `bb6c310`. | CI_VALIDATED |
 | R-36 | Agent execution primitives        | Standard agent/task envelope, lifecycle, bounded execution and trace propagation; no business-domain logic in RuntimeOS.                                                                             | AUDIT_REQUIRED |
 | R-37 | Governed tool invocation          | Tool registry, capability grants, input/output validation, timeouts and auditable authorization at invocation.                                                                                       | AUDIT_REQUIRED |
 | R-38 | Execution checkpoints/recovery    | Checkpoint and resume semantics for eligible long-running workflows with idempotency and tenant isolation.                                                                                           | AUDIT_REQUIRED |
@@ -743,3 +743,18 @@ These are unweighted row-level arithmetic means. They are not a weighted program
 - **Deployment boundary:** no production collector endpoint or credentials
   were supplied; production ingestion/retention remains to be verified in
   the target deployment. This does not reduce implementation completeness.
+
+
+### 9.7 R-35 closeout update — 2027-01-02
+
+R-35 is complete against its scoped acceptance criteria and CI-validated:
+
+- **Implementation commit:** `bb6c310ce1a12c620aa52f20a15dee827db1928d`.
+- **Exact-SHA CI:** [GitHub Actions run #488 / ID 53316239880](https://github.com/SaurabhT2/RuntimeOS/actions/runs/53316239880), successful on that exact commit.
+- **Pipeline orchestrator:** 22/22 tests passed.
+- **Gateway request validator:** 17/17 tests passed.
+- **Gateway pipeline HTTP route:** 16/16 tests passed.
+- **Gateway runtime suite:** 20/20 test files and 163/163 tests passed.
+- Format, build, migrations, hardened container checks, Compose validation, container smoke, dependency graph, lint, typecheck, Vault Transit integration and coverage upload all passed.
+
+The closed scope is bounded sequential conditional orchestration: safe declarative output predicates, explicit skip outcomes, required/optional failure behavior, shared authenticated execution and per-step governance, cumulative budget enforcement, and public HTTP/OpenAPI/client documentation. DAG/parallel scheduling, loops, tool invocation, agent lifecycle and production deployment acceptance are not part of R-35.
