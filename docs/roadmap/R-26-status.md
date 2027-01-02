@@ -13,18 +13,17 @@
 
 ## Local validation
 
-| Scope | Result |
-|---|---:|
-| Provider SDK | 51 passed, 3 skipped |
-| Streaming | 22 passed |
-| Groq | 68 passed, 3 skipped |
-| Mistral | 68 passed, 3 skipped |
-| NVIDIA NIM | 54 passed, 3 skipped |
-| Ollama | 17 passed, 3 skipped |
-| Workspace build | Passed |
-| Targeted typechecks | Passed |
-| Workspace lint | Passed |
-| Format and dependency-boundary checks | Passed |
+| Scope                 |               Result |
+| --------------------- | -------------------: |
+| Provider SDK          | 51 passed, 3 skipped |
+| Streaming             |            22 passed |
+| Groq                  | 68 passed, 3 skipped |
+| Mistral               | 68 passed, 3 skipped |
+| NVIDIA NIM            | 54 passed, 3 skipped |
+| Ollama                | 17 passed, 3 skipped |
+| Workspace build       |               Passed |
+| Targeted typechecks   |               Passed |
+| Diff whitespace check |               Passed |
 
 Tests use injected fetch implementations and do not call live provider APIs. They validate client-side transport cancellation, not remote provider compute termination.
 

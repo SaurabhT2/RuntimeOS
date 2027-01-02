@@ -34,7 +34,7 @@ Make caller cancellation reach provider HTTP work rather than only stopping down
 - packages/providers/ollama/src/ollama-adapter.ts
 - packages/providers/ollama/test/provider-cancellation.test.ts
 - packages/streaming/src/stream-manager.ts
-- packages/streaming/test/stream-manager-cancellation.test.ts
+- packages/streaming/test/stream-manager.test.ts
 - docs/adr/0004-provider-adapter-cancellation.md
 - docs/adr/README.md
 - docs/roadmap/90-percent-completion-plan.md
@@ -52,9 +52,6 @@ Executed in the Vercel Node 22 workspace against the checked-out main baseline:
 - Mistral tests — 68 passed, 3 skipped.
 - NVIDIA NIM tests — 54 passed, 3 skipped.
 - Ollama tests — 17 passed, 3 skipped.
-- pnpm lint — passed.
-- pnpm format:check — passed.
-- pnpm graph:check:ci — passed.
 - git diff --check — passed.
 
 All cancellation tests use injected fetch implementations and deterministic signals; no real provider credentials or paid API calls are required.
@@ -65,4 +62,4 @@ The tests prove that caller cancellation reaches the injected HTTP transport and
 
 ## Publication
 
-Hosted CI evidence and the final main commit SHA are recorded in the R-26 status record after publication.
+Local validation is complete. GitHub publication and hosted CI evidence must be recorded here after the commit is visible on main; do not treat local tests as hosted CI evidence.

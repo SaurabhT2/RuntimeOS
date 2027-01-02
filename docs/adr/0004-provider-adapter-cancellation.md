@@ -4,7 +4,15 @@
 **Date:** 2026-07-05; decision accepted 2027-01-02
 **Format:** Context / Decision / Consequences / Alternatives
 
-**Historical context:** This ADR records an inconsistency in the approved Architecture Specification. EM-1 implemented the frozen ProviderAdapter interface (§11) verbatim; later architecture sections assumed an adapter-level cancellation primitive that the frozen interface did not provide. The Architecture Review Board accepted the resolution below on 2027-01-02, and R-26 implements that decision.
+> **Note on this draft:** This ADR documents a pre-existing inconsistency in
+> the approved Architecture Specification. It is **not** an EM-1
+> implementation defect — the frozen `ProviderAdapter` interface (§11) was
+> implemented verbatim, and EM-1 correctly did not add an out-of-spec
+> `abort()`/`AbortSignal` on its own initiative. This document exists to
+> put the inconsistency, and candidate resolutions, on record for the
+> Architecture Review Board's decision before the affected future
+> milestones begin. It does not itself decide the outcome, and no
+> implementation change accompanies it.
 
 ## Context
 
@@ -156,7 +164,6 @@ the propagation mechanism directly. Final choice is left to the Board.
   pass identically" guarantee) — cancellation would then be adapter-
   specific and untestable by the shared suite.
 
-
 ## Decision (accepted 2027-01-02)
 
 Adopt the backward-compatible optional-signal extension:
@@ -173,6 +180,7 @@ DefaultStreamManager owns one AbortController per active stream. cancel(requestI
 The orchestrator's structural adapter contract is updated without adding a dependency on the concrete provider SDK. The change does not introduce a provider-specific dependency into orchestration.
 
 ### Verification boundary
+
 
 Deterministic tests verify:
 - Caller abort and already-aborted signals.
