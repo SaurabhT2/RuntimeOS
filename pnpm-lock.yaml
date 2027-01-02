@@ -431,6 +431,9 @@ importers:
       '@ai-gateway/nvidia-nim':
         specifier: workspace:*
         version: link:../providers/nvidia-nim
+      '@ai-gateway/ollama':
+        specifier: workspace:*
+        version: link:../providers/ollama
       '@ai-gateway/orchestrator':
         specifier: workspace:*
         version: link:../orchestrator
@@ -443,6 +446,9 @@ importers:
       '@ai-gateway/policy-engine':
         specifier: workspace:*
         version: link:../policy-engine
+      '@ai-gateway/provider-sdk':
+        specifier: workspace:*
+        version: link:../providers/provider-sdk
       '@ai-gateway/prompt-optimizer':
         specifier: workspace:*
         version: link:../prompt-optimizer
