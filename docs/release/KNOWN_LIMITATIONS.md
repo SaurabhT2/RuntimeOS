@@ -123,26 +123,30 @@ _Source: `credential-resolver/README.md` (Design notes, Deferred Work);
 
 ## 5. Reliability and streaming
 
-### 5.1 Cancellation stops waiting, not the underlying work
+### 5.1 Provider cancellation is transport-bounded
 
-`TimeoutManager.withTimeout` races work against a deadline and rejects
-if the deadline fires first, but this does not abort the in-flight
-provider call itself — there is no `AbortSignal`-style cancellation
-primitive on `ProviderAdapter`. Streaming cancellation is cooperative
-(`StreamManager.cancel(requestId)` stops yielding further chunks to the
-caller) rather than preemptive. This is tracked as an open, undecided
-ADR — see 6.1 below.
+Provider adapters accept an optional `AbortSignal` for streaming and
+non-streaming invocations. Streaming cancellation and downstream iterator
+closure abort the upstream provider request and release the active stream.
+This stops local transport work where the provider adapter supports abort;
+it does not prove that a remote provider has stopped server-side compute
+already accepted for processing. The distinction is recorded in R-26.
 
-_Source: `reliability/README.md`; `streaming/README.md` (Deferred Work);
-`orchestrator/README.md` (Deferred Work); ADR-0004._
+_Source: provider-sdk abort context; provider adapter implementations;
+`streaming/src/stream-manager.ts`; R-26 implementation record._
 
 ### 5.2 Streaming failover only before the first chunk
 
-Once any chunk has reached the caller, a mid-stream provider failure
-surfaces as a terminal error rather than silently switching providers
-mid-response (which would splice two providers' output together).
+A retryable provider failure before any chunk is yielded may fail over to
+the next approved execution plan. Once a chunk has reached the caller, a
+mid-stream provider failure surfaces as a terminal typed error rather than
+silently switching providers and splicing two providers' output together.
+Explicit caller cancellation yields a `cancelled` terminal chunk, does not
+count as provider success, and does not trigger provider failover. A
+consumer disconnect closes the iterator and aborts upstream work.
 
-_Source: `orchestrator/README.md`, Design notes / Engineering Decision 5._
+_Source: `orchestrator/src/orchestrator.ts`; `streaming/src/stream-manager.ts`;
+R-30 implementation and regression tests._
 
 ### 5.3 No WebSocket transport
 

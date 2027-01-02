@@ -404,6 +404,44 @@ describe("DefaultExecutionOrchestrator.executeStream", () => {
     expect(chunks.at(-1)?.done).toBe(true);
   });
 
+  it("treats explicit cancellation as a terminal outcome, not provider success or failover", async () => {
+    const healthMonitor = new DefaultHealthMonitor();
+    const reportSuccess = vi.spyOn(healthMonitor, "reportSuccess");
+    const groq = fakeAdapter("groq", {
+      onInvokeStream: async function* (_invocation, _credential, signal) {
+        await new Promise<void>((resolve) => {
+          if (signal?.aborted) resolve();
+          else signal?.addEventListener("abort", () => resolve(), { once: true });
+        });
+        yield { delta: {}, done: true, finishReason: "cancelled" };
+      },
+    });
+    const nim = fakeAdapter("nvidia-nim");
+    const fallbackSpy = vi.fn(nim.invokeStream);
+    nim.invokeStream = fallbackSpy;
+    const orchestrator = buildOrchestrator({
+      healthMonitor,
+      policyEngine: fakePolicyEngine(
+        plan({
+          providerId: "groq",
+          streaming: true,
+          fallbackPlans: [plan({ providerId: "nvidia-nim", streaming: true })],
+        }),
+      ),
+      adapterRegistry: new InMemoryProviderAdapterRegistry([groq, nim]),
+    });
+
+    const iterator = orchestrator.executeStream(baseRequest({ requestId: "cancel-stream" }))[Symbol.asyncIterator]();
+    const pending = iterator.next();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    orchestrator.cancel("cancel-stream");
+    const terminal = await pending;
+    expect(terminal.value?.finishReason).toBe("cancelled");
+    await iterator.next();
+    expect(reportSuccess).not.toHaveBeenCalled();
+    expect(fallbackSpy).not.toHaveBeenCalled();
+  });
+
   it("does NOT fail over after a chunk has already been yielded (partial output already delivered)", async () => {
     const groq = fakeAdapter("groq", {
       onInvokeStream: async function* () {

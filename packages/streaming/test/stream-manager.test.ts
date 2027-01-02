@@ -191,6 +191,30 @@ describe("DefaultStreamManager.openStream", () => {
 });
 
 describe("DefaultStreamManager cancellation", () => {
+  it("aborts upstream provider work and releases the request when the consumer disconnects", async () => {
+    const manager = new DefaultStreamManager();
+    let providerSignal: AbortSignal | undefined;
+    const adapter = fakeAdapter([]);
+    adapter.invokeStream = async function* (_invocation, _credential, signal) {
+      providerSignal = signal;
+      yield { delta: { text: "partial" }, done: false };
+      await new Promise<void>((resolve) => {
+        if (signal?.aborted) resolve();
+        else signal?.addEventListener("abort", () => resolve(), { once: true });
+      });
+    };
+
+    const iterator = manager.openStream(adapter, invocation(), credential, "req-disconnect")[Symbol.asyncIterator]();
+    const first = await iterator.next();
+    expect(first.value?.delta.text).toBe("partial");
+    expect(providerSignal?.aborted).toBe(false);
+
+    await iterator.return?.();
+
+    expect(providerSignal?.aborted).toBe(true);
+    expect(manager.isOpen("req-disconnect")).toBe(false);
+  });
+
   it("replaces the next chunk with a synthetic cancelled terminal chunk once cancel() is called", async () => {
     const chunks: NormalizedChunk[] = [
       { delta: { text: "a" }, done: false },

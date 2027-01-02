@@ -350,6 +350,15 @@ export class DefaultExecutionOrchestrator implements ExecutionOrchestrator {
           )) {
             yieldedAny = true;
             yield toStreamChunk(chunk, requestId);
+            if (chunk.done && chunk.finishReason === "cancelled") {
+              // Caller cancellation is not a provider success or provider
+              // failure. Preserve the explicit terminal marker without
+              // changing provider health/circuit state or attempting failover.
+              this.telemetry.recordMetric("orchestrator.executeStream.cancelled", 1, {
+                providerId: candidate.providerId,
+              });
+              return;
+            }
             if (chunk.done) {
               await this.circuitBreaker?.recordSuccess(resolved.key);
               await this.healthMonitor?.reportSuccess(candidate.providerId, {
