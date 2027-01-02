@@ -46,7 +46,7 @@ describe("DefaultPipelineOrchestrator — the architecture §41.4 four-step work
 
     expect(result.completed).toBe(true);
     expect(Object.keys(result.stepResults)).toEqual(["extract", "summarize", "entities", "format"]);
-    expect(orchestrator.calls).toHaveLength(5);
+    expect(orchestrator.calls).toHaveLength(4);
     // Each downstream call actually received the *previous* step's output —
     // proof this is real threading, not four independent calls.
     expect(orchestrator.calls[1]?.input.text).toBe("extracted facts");
@@ -532,6 +532,103 @@ describe("DefaultPipelineOrchestrator — all conditional operators", () => {
       status: "skipped",
       reason: "condition_not_met",
     });
-    expect(orchestrator.calls).toHaveLength(4);
+    expect(orchestrator.calls).toHaveLength(5);
+  });
+});
+
+
+describe("DefaultPipelineOrchestrator — input preparation failures", () => {
+  it("records an optional buildInput failure and continues to the next step", async () => {
+    const orchestrator = fakeOrchestrator({ summarization: fakeResponse() });
+    const result = await new DefaultPipelineOrchestrator({ orchestrator }).executePipeline(
+      pipeline({
+        steps: [
+          {
+            id: "source",
+            task: "summarization",
+            buildInput: () => ({ input: { text: "source" } }),
+          },
+          {
+            id: "missing-input",
+            task: "summarization",
+            required: false,
+            buildInput: () => {
+              throw new GatewayError("INVALID_TASK", "source output is unavailable", false);
+            },
+          },
+          {
+            id: "fallback",
+            task: "summarization",
+            buildInput: () => ({ input: { text: "fallback" } }),
+          },
+        ],
+      }),
+    );
+
+    expect(result.completed).toBe(true);
+    expect(result.stepResults["missing-input"]).toBeInstanceOf(GatewayError);
+    expect((result.stepResults["missing-input"] as GatewayError).code).toBe("INVALID_TASK");
+    expect(orchestrator.calls.map((call) => call.input.text)).toEqual(["source", "fallback"]);
+  });
+
+  it("aborts after a required buildInput failure without invoking later steps", async () => {
+    const orchestrator = fakeOrchestrator({ summarization: fakeResponse() });
+    const result = await new DefaultPipelineOrchestrator({ orchestrator }).executePipeline(
+      pipeline({
+        steps: [
+          {
+            id: "missing-input",
+            task: "summarization",
+            buildInput: () => {
+              throw new GatewayError("INVALID_TASK", "source output is unavailable", false);
+            },
+          },
+          {
+            id: "unreached",
+            task: "summarization",
+            buildInput: () => ({ input: { text: "must not execute" } }),
+          },
+        ],
+      }),
+    );
+
+    expect(result.completed).toBe(false);
+    expect(result.stepResults["missing-input"]).toBeInstanceOf(GatewayError);
+    expect(result.stepResults["unreached"]).toBeUndefined();
+    expect(orchestrator.calls).toHaveLength(0);
+  });
+
+  it("treats inherited object properties as unavailable condition sources", async () => {
+    const orchestrator = fakeOrchestrator({
+      summarization: new GatewayError("TIMEOUT", "optional source failed", true),
+    });
+    const result = await new DefaultPipelineOrchestrator({ orchestrator }).executePipeline(
+      pipeline({
+        steps: [
+          {
+            id: "constructor",
+            task: "summarization",
+            required: false,
+            buildInput: () => ({ input: { text: "source" } }),
+          },
+          {
+            id: "branch",
+            task: "summarization",
+            when: {
+              sourceStepId: "constructor",
+              path: ["output", "text"],
+              operator: "exists",
+            },
+            buildInput: () => ({ input: { text: "must be skipped" } }),
+          },
+        ],
+      }),
+    );
+
+    expect(result.stepResults.branch).toMatchObject({
+      status: "skipped",
+      reason: "condition_source_unavailable",
+    });
+    expect(orchestrator.calls).toHaveLength(1);
   });
 });
