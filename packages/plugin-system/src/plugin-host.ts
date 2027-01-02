@@ -100,7 +100,9 @@ export class PluginHost {
       throw new InvalidPluginError("a plugin with this name is already registered", plugin.name);
     }
     if (this.permissionGrants !== undefined) {
-      const grants = Object.hasOwn(this.permissionGrants, plugin.name) ? this.permissionGrants[plugin.name] : undefined;
+      const grants = Object.hasOwn(this.permissionGrants, plugin.name)
+        ? this.permissionGrants[plugin.name]
+        : undefined;
       if (!grants?.length) {
         throw new InvalidPluginError("no explicit permission grant configured", plugin.name);
       }
@@ -110,7 +112,10 @@ export class PluginHost {
         "provider:observe",
       ]);
       if (grants.some((grant) => !allowed.has(grant))) {
-        throw new InvalidPluginError("permission grant contains an unknown permission", plugin.name);
+        throw new InvalidPluginError(
+          "permission grant contains an unknown permission",
+          plugin.name,
+        );
       }
     }
     for (const hookName of ["onRequest", "onResponse", "onProviderRegistered"] as const) {

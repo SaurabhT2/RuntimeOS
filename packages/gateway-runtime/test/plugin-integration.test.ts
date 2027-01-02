@@ -6,17 +6,19 @@ import { PluginExecutionOrchestrator } from "../src/plugin-execution-orchestrato
 import { bootstrap as bootstrapRuntime } from "../src/bootstrap.js";
 import { fakeAdapter, TEST_MODEL_SEED, testRuntimeConfig } from "../src/testing/fixtures.js";
 
-const request = (): ExecuteRequest => ({
-  contractVersion: "1.1",
-  task: "summarization",
-  input: { text: "original" },
-  tenant: { organizationId: "org-1", workspaceId: "ws-1" },
-  requestId: "request-1",
-  correlationId: "correlation-1",
-});
+function createRequest(): ExecuteRequest {
+  return {
+    contractVersion: "1.1",
+    task: "summarization",
+    input: { text: "original" },
+    tenant: { organizationId: "org-1", workspaceId: "ws-1" },
+    requestId: "request-1",
+    correlationId: "correlation-1",
+  };
+}
 
-const response = (): ExecuteResponse =>
-  ({
+function createResponse(): ExecuteResponse {
+  return {
     requestId: "request-1",
     output: { text: "result" },
     finishReason: "stop",
@@ -32,7 +34,10 @@ const response = (): ExecuteResponse =>
       selectedProviderId: "test",
     },
     usage: { inputTokens: 1, outputTokens: 1, estimatedCostUsd: 0 },
-  }) as unknown as ExecuteResponse;
+  } as unknown as ExecuteResponse;
+}
+
+async function* emptyStream() {}
 
 describe("R-39 plugin integration", () => {
   it("decorates execution with request and response hooks", async () => {
@@ -43,7 +48,10 @@ describe("R-39 plugin integration", () => {
     });
     host.register({
       name: "input-normalizer",
-      onRequest: async (req) => ({ ...req, input: { text: "normalized" } }),
+      onRequest: async (req) => ({
+        ...req,
+        input: { text: "normalized" },
+      }),
       onResponse: async (res) => ({
         ...res,
         output: { text: "plugin:" + res.output.text },
@@ -52,13 +60,13 @@ describe("R-39 plugin integration", () => {
     const inner = {
       execute: vi.fn(async (req: ExecuteRequest) => {
         expect(req.input.text).toBe("normalized");
-        return response();
+        return createResponse();
       }),
-      executeStream: vi.fn(() => (async function* () {})()),
+      executeStream: vi.fn(emptyStream),
       cancel: vi.fn(),
     } as unknown as ExecutionOrchestrator;
     const decorated = new PluginExecutionOrchestrator(inner, host);
-    const result = await decorated.execute(request());
+    const result = await decorated.execute(createRequest());
     expect(result.output.text).toBe("plugin:result");
     expect(inner.execute).toHaveBeenCalledOnce();
   });
@@ -76,11 +84,11 @@ describe("R-39 plugin integration", () => {
     });
     const inner = {
       execute: vi.fn(),
-      executeStream: vi.fn(),
+      executeStream: vi.fn(emptyStream),
       cancel: vi.fn(),
     } as unknown as ExecutionOrchestrator;
     await expect(
-      new PluginExecutionOrchestrator(inner, host).execute(request()),
+      new PluginExecutionOrchestrator(inner, host).execute(createRequest()),
     ).rejects.toThrow(/immutable execution identity/);
     expect(inner.execute).not.toHaveBeenCalled();
   });
