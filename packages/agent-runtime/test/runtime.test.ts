@@ -3,7 +3,7 @@ import { InMemoryAgentRegistry } from "@ai-gateway/agent-registry";
 import type { AgentManifest } from "@ai-gateway/agent-registry";
 import type { AgentTask, AgentTaskEnvelope, AgentTaskResult, ExecutionPlan } from "@ai-gateway/agent-orchestration";
 import type { PolicyAuthorizationContext } from "@ai-gateway/policy-engine";
-import { AgentExecutionRuntime, StaticAgentTaskAuthorizer } from "../src/index.js";
+import { AgentExecutionRuntime, StaticAgentTaskAuthorizer, type AgentTaskExecutionContext } from "../src/index.js";
 
 const manifest: AgentManifest = {
   id: "research",
@@ -65,7 +65,7 @@ describe("AgentExecutionRuntime", () => {
     expect(value.tasks.a?.state).toBe("succeeded");
     expect(execute).toHaveBeenCalledTimes(2);
     expect(authorize).toHaveBeenCalledTimes(2);
-    expect(execute.mock.calls[1]?.[0].dependencyOutputs).toEqual([{ taskId: "a", outputRef: "opaque:a" }]);
+    expect(execute.mock.calls[1]?.[0].dependencyOutputs).toEqual([{ taskId: "a", outputRef: "runtimeos:run-1:a" }]);
     expect(execute.mock.calls[0]?.[0].trace).toEqual({ traceId: "trace-1", correlationId: "corr-1" });
     expect(Object.isFrozen(value)).toBe(true);
   });
@@ -225,6 +225,21 @@ describe("AgentExecutionRuntime", () => {
       .toThrow(/Duplicate agent task access rule/);
     expect(() => new StaticAgentTaskAuthorizer({ policyVersion: "", rules: [rule] }))
       .toThrow(/policy version is required/);
+  });
+
+  it("resolves only the successful direct dependency output references", async () => {
+    const execute = vi.fn(async (envelope: AgentTaskEnvelope, _signal: AbortSignal, context: AgentTaskExecutionContext) => {
+      if (envelope.taskId === "b") {
+        expect(context.resolveDependencyOutput(envelope.dependencyOutputs[0]!.outputRef)?.summary)
+          .toBe("Completed a");
+        expect(context.resolveDependencyOutput("runtimeos:run-1:unrelated")).toBeUndefined();
+      }
+      return result(envelope);
+    });
+    const { runtime: subject } = runtime(execute);
+    const value = await subject.run(plan([task("a"), task("b", ["a"])]), principal,
+      { traceId: "t", correlationId: "c" });
+    expect(value.status).toBe("completed");
   });
 
 });

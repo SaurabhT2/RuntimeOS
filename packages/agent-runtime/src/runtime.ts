@@ -102,7 +102,10 @@ function assertIdentity(plan: ExecutionPlan, principal: PolicyAuthorizationConte
 }
 
 function taskResultWithinBudget(task: AgentTask, result: AgentTaskResult): boolean {
-  return Number.isFinite(result.estimatedCostUsd) && Number.isInteger(result.inputTokens) &&
+  return typeof result.summary === "string" && Array.isArray(result.evidenceRefs) &&
+    Array.isArray(result.assumptions) && Array.isArray(result.unknowns) &&
+    Array.isArray(result.proposedActions) && Array.isArray(result.warnings) &&
+    Number.isFinite(result.estimatedCostUsd) && Number.isInteger(result.inputTokens) &&
     Number.isInteger(result.outputTokens) && Number.isFinite(result.latencyMs) &&
     result.taskId === task.id &&
     result.agentId === task.agentId &&
@@ -186,6 +189,12 @@ export class AgentExecutionRuntime {
     }
 
     const started = this.now();
+    if (
+      plan.limits.maxPlanDurationMs > 2_147_483_647 ||
+      plan.tasks.some((task) => task.budget.timeoutMs > 2_147_483_647)
+    ) {
+      throw new AgentExecutionRuntimeError("PLAN_TIMER_LIMIT_EXCEEDED", "Plan or task timeout exceeds the supported timer bound.");
+    }
     const deadline = started + plan.limits.maxPlanDurationMs;
     const runId = this.generateRunId();
     const states: Record<string, ExecutionTaskState> = Object.create(null) as Record<string, ExecutionTaskState>;
@@ -271,7 +280,7 @@ export class AgentExecutionRuntime {
         const storedResult = immutable({
           ...result,
           ...(result.state === "succeeded"
-            ? { outputRef: result.outputRef ?? `runtimeos:${runId}:${task.id}` }
+            ? { outputRef: `runtimeos:${runId}:${task.id}` }
             : {}),
         });
         results.set(task.id, storedResult);

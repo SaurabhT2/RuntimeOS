@@ -11,7 +11,7 @@ implementations.
   requester identity before any dispatch.
 - Resolves every agent ID to the exact active manifest version.
 - Rejects requested capabilities absent from the manifest.
-- Calls the Control Plane authorizer immediately before each task. The
+- Calls the Control Plane authorizer immediately before each task. Gateway Server and Vercel configuration accept versioned `AGENT_TASK_ACCESS_POLICIES_JSON` / `AGENT_TASK_POLICY_VERSION` rules. The
   `StaticAgentTaskAuthorizer` supplies exact organization/workspace/principal/
   agent/version grants and defaults to deny. A host may inject a live policy
   authorizer; planner-provided capabilities are never grants.

@@ -499,4 +499,47 @@ it("validates budget enforcement mode and policy schema", () => {
       ]),
     }),
   ).toThrow(/BUDGET_POLICIES_JSON is invalid/);
+  it("loads versioned exact-scope agent task access policies", () => {
+    const policy = {
+      organizationId: "org-1",
+      workspaceId: "ws-1",
+      principalId: "principal-1",
+      principalType: "application",
+      agentId: "research",
+      agentVersion: "1.0.0",
+      allowedCapabilities: ["web.search", "knowledge.search"],
+    };
+    const config = loadServerConfigFromEnv({
+      ...VALID_ENV,
+      AGENT_TASK_ACCESS_POLICIES_JSON: JSON.stringify([policy]),
+      AGENT_TASK_POLICY_VERSION: "agent-policy-v1",
+    });
+    expect(config.agentTaskAccessPolicies).toEqual([policy]);
+    expect(config.agentTaskPolicyVersion).toBe("agent-policy-v1");
+  });
+
+  it("requires a policy version and valid rule shape for agent task access policies", () => {
+    const policy = {
+      organizationId: "org-1",
+      workspaceId: "ws-1",
+      principalId: "principal-1",
+      principalType: "application",
+      agentId: "research",
+      allowedCapabilities: ["web.search"],
+    };
+    expect(() => loadServerConfigFromEnv({
+      ...VALID_ENV,
+      AGENT_TASK_ACCESS_POLICIES_JSON: JSON.stringify([policy]),
+    })).toThrow(/AGENT_TASK_POLICY_VERSION is required/);
+    expect(() => loadServerConfigFromEnv({
+      ...VALID_ENV,
+      AGENT_TASK_ACCESS_POLICIES_JSON: JSON.stringify([{ ...policy, agentId: "Research" }]),
+      AGENT_TASK_POLICY_VERSION: "agent-policy-v1",
+    })).toThrow(/AGENT_TASK_ACCESS_POLICIES_JSON is invalid/);
+    expect(() => loadServerConfigFromEnv({
+      ...VALID_ENV,
+      AGENT_TASK_POLICY_VERSION: "agent-policy-v1",
+    })).toThrow(/cannot be set without AGENT_TASK_ACCESS_POLICIES_JSON/);
+  });
+
 });

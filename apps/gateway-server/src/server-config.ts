@@ -156,6 +156,20 @@ const capabilityAccessRuleSchema = z.object({
   maxContextTokens: z.number().int().nonnegative().safe().optional(),
 });
 
+const agentTaskAccessRuleSchema = z.object({
+  organizationId: z.string().min(1),
+  workspaceId: z.string().min(1),
+  principalId: z.string().min(1),
+  principalType: z.enum(["user", "application"]),
+  agentId: z.string().regex(/^[a-z][a-z0-9-]*$/),
+  agentVersion: z.string().regex(/^\d+\.\d+\.\d+$/).optional(),
+  allowedCapabilities: z.array(z.string().min(1)).min(1).refine(
+    (values) => new Set(values).size === values.length,
+    "allowedCapabilities must not contain duplicates",
+  ),
+});
+const agentTaskAccessPolicyListSchema = z.array(agentTaskAccessRuleSchema).min(1);
+
 const credentialPriorityEnvSchema = z
   .string()
   .optional()
@@ -466,6 +480,22 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
       "BUDGET_POLICIES_JSON is invalid: " + budgetPoliciesParse.error.message,
     );
   }
+  const agentTaskAccessPoliciesParse = env.AGENT_TASK_ACCESS_POLICIES_JSON
+    ? agentTaskAccessPolicyListSchema.safeParse(parseJsonEnv(env, "AGENT_TASK_ACCESS_POLICIES_JSON"))
+    : { success: true as const, data: [] };
+  if (!agentTaskAccessPoliciesParse.success) {
+    throw new GatewayServerConfigError(
+      "AGENT_TASK_ACCESS_POLICIES_JSON is invalid: " + agentTaskAccessPoliciesParse.error.message,
+    );
+  }
+  const agentTaskPolicyVersion = env.AGENT_TASK_POLICY_VERSION;
+  if (agentTaskAccessPoliciesParse.data.length > 0 && !agentTaskPolicyVersion) {
+    throw new GatewayServerConfigError("AGENT_TASK_POLICY_VERSION is required when agent task policies are configured.");
+  }
+  if (agentTaskPolicyVersion && agentTaskAccessPoliciesParse.data.length === 0) {
+    throw new GatewayServerConfigError("AGENT_TASK_POLICY_VERSION cannot be set without AGENT_TASK_ACCESS_POLICIES_JSON.");
+  }
+
   const budgetEnforcementMode = env.BUDGET_ENFORCEMENT_MODE;
   if (
     budgetEnforcementMode !== undefined &&
@@ -528,6 +558,8 @@ export function loadServerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): G
     },
     enableStrategyLayer: parseOptionalBool(env.ENABLE_STRATEGY_LAYER, "ENABLE_STRATEGY_LAYER"),
     budgetPolicies: budgetPoliciesParse.data,
+    agentTaskAccessPolicies: agentTaskAccessPoliciesParse.data,
+    ...(agentTaskPolicyVersion ? { agentTaskPolicyVersion } : {}),
     ...(budgetEnforcementMode ? { budgetEnforcementMode } : {}),
   };
 }
