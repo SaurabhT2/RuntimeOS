@@ -84,7 +84,7 @@ export class PluginHost {
       throw new InvalidPluginError("a plugin with this name is already registered", plugin.name);
     }
     if (this.permissionGrants !== undefined) {
-      const grants = this.permissionGrants[plugin.name];
+      const grants = Object.hasOwn(this.permissionGrants, plugin.name) ? this.permissionGrants[plugin.name] : undefined;
       if (!grants?.length) throw new InvalidPluginError("no explicit permission grant configured", plugin.name);
       const allowed = new Set<PluginPermission>(["request:transform", "response:transform", "provider:observe"]);
       if (grants.some((grant) => !allowed.has(grant))) throw new InvalidPluginError("permission grant contains an unknown permission", plugin.name);
@@ -133,8 +133,12 @@ export class PluginHost {
     return this.plugins.get(name)?.state;
   }
 
+  private report(event: PluginExecutionError): void {
+    try { this.onPluginError(event); } catch { /* telemetry failure must not break plugin isolation */ }
+  }
+
   private hasPermission(pluginName: string, permission: PluginPermission): boolean {
-    return this.permissionGrants === undefined || this.permissionGrants[pluginName]?.includes(permission) === true;
+    return this.permissionGrants === undefined || (Object.hasOwn(this.permissionGrants, pluginName) && this.permissionGrants[pluginName]?.includes(permission) === true);
   }
 
   /**
@@ -153,7 +157,7 @@ export class PluginHost {
       try {
         current = await plugin.onRequest(current);
       } catch (error) {
-        this.onPluginError({ pluginName: plugin.name, hook: "onRequest", error });
+        this.report({ pluginName: plugin.name, hook: "onRequest", error });
       }
     }
     return current;

@@ -7,13 +7,14 @@ export class PluginExecutionOrchestrator implements ExecutionOrchestrator {
   constructor(private readonly inner: ExecutionOrchestrator, private readonly plugins: PluginHost) {}
 
   async execute(request: ExecuteRequest, authorization?: PolicyAuthorizationContext, signal?: AbortSignal): Promise<ExecuteResponse> {
+    const identity = { organizationId: request.tenant.organizationId, workspaceId: request.tenant.workspaceId, projectId: request.tenant.projectId, applicationId: request.tenant.applicationId, userId: request.tenant.userId, requestId: request.requestId, correlationId: request.correlationId };
     const transformed = await this.plugins.runOnRequest(request);
-    if (transformed.tenant.organizationId !== request.tenant.organizationId ||
-      transformed.tenant.workspaceId !== request.tenant.workspaceId ||
-      transformed.tenant.projectId !== request.tenant.projectId ||
-      transformed.tenant.applicationId !== request.tenant.applicationId ||
-      transformed.tenant.userId !== request.tenant.userId ||
-      transformed.requestId !== request.requestId || transformed.correlationId !== request.correlationId) {
+    if (transformed.tenant.organizationId !== identity.organizationId ||
+      transformed.tenant.workspaceId !== identity.workspaceId ||
+      transformed.tenant.projectId !== identity.projectId ||
+      transformed.tenant.applicationId !== identity.applicationId ||
+      transformed.tenant.userId !== identity.userId ||
+      transformed.requestId !== identity.requestId || transformed.correlationId !== identity.correlationId) {
       throw new Error("Plugin attempted to modify immutable execution identity or tenant scope.");
     }
     const response = await this.inner.execute(transformed, authorization, signal);
