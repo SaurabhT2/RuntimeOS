@@ -21,6 +21,8 @@ const DEPENDENCY_TABLE = {
   "core-contracts": [],
   "agent-registry": [],
   "agent-orchestration": [],
+  // R-36: the bounded executor composes declarative plans, versioned agent manifests and policy identity contracts.
+  "agent-runtime": ["agent-orchestration", "agent-registry", "policy-engine"],
   config: ["core-contracts"],
   telemetry: ["core-contracts"],
   "providers/provider-sdk": ["core-contracts"],
@@ -95,6 +97,9 @@ const DEPENDENCY_TABLE = {
     // orchestrator, exposed via the new `/v1/execute/pipeline` route.
     "budget-governance",
     "pipeline-orchestrator",
+    // R-36: GatewayApp exposes the bounded agent runtime through the same shared composition root.
+    "agent-runtime",
+    "agent-registry",
   ],
   "apps/gateway-server": ["gateway-runtime", "config", "middleware", "telemetry"],
   // EM-5.5: additive second composition root (Vercel target), approved
